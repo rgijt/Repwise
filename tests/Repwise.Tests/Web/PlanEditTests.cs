@@ -134,4 +134,20 @@ public class PlanEditTests : AppTestContext
         Assert.DoesNotContain("Chest day", archived.TextContent);
         Assert.Equal("settings/plans/new", cut.Find("[data-testid=new-plan]").GetAttribute("href"));
     }
+
+    [Fact]
+    public async Task NewPlan_DoubleTapSave_CreatesOnePlan()
+    {
+        var cut = Render<PlanEdit>();
+        cut.Find("[data-testid=plan-name]").Change("Chest day");
+        Add(cut, "Dumbbell Fly");
+        Store.Hold();
+
+        cut.Find("[data-testid=save-plan]").Click();
+        cut.Find("[data-testid=save-plan]").Click();
+        Store.Release();
+
+        cut.WaitForState(() => Uri.EndsWith("/settings"));
+        Assert.Single(await Plans.GetAllAsync());
+    }
 }

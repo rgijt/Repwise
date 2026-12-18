@@ -63,7 +63,7 @@ else if (_loaded)
             <p data-testid="plan-error" class="text-sm text-red-400">@_error</p>
         }
 
-        <button type="button" data-testid="save-plan" @onclick="Save"
+        <button type="button" data-testid="save-plan" @onclick="Save" disabled="@_saving"
                 class="min-h-14 w-full rounded-xl bg-lime-400 text-lg font-bold text-neutral-950">Save</button>
 
         @if (_existing is not null)
@@ -98,6 +98,7 @@ else if (_loaded)
     private bool _picking;
     private bool _confirmDelete;
     private string? _error;
+    private bool _saving;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -131,7 +132,10 @@ else if (_loaded)
 
     private async Task Save()
     {
+        // A second tap while the first save is still being written must not create a second plan.
+        if (_saving) return;
         if (string.IsNullOrWhiteSpace(_name)) { _error = "Give the plan a name."; return; }
+        _saving = true;
         var plan = _existing is not null
             ? _existing with { Name = _name, ExerciseIds = _exerciseIds.ToList() }
             : new WorkoutPlan { Id = Guid.NewGuid(), Name = _name, ExerciseIds = _exerciseIds.ToList() };
