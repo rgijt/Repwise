@@ -6,73 +6,73 @@
 
 <PageTitle>Upcoming · Repwise</PageTitle>
 
-<a href="" class="mb-2 inline-flex min-h-10 items-center text-sm text-neutral-400">‹ Workout</a>
+<a href="" class="mb-2 inline-flex min-h-10 items-center text-sm text-stone-400">‹ Workout</a>
 
 @if (!_loaded)
 {
-    <p class="text-neutral-500">Loading…</p>
+    <p class="text-stone-500">Loading…</p>
 }
 else if (_routine is null)
 {
     <h1 class="mb-4 text-2xl font-bold">Upcoming</h1>
-    <p data-testid="no-routine" class="text-neutral-400">
-        No routine is running. Create one in <a href="settings" class="font-semibold text-lime-300 underline">Settings</a>.
+    <p data-testid="no-routine" class="text-stone-400">
+        No routine is running. Create one in <a href="settings" class="font-semibold text-accent-300 underline">Settings</a>.
     </p>
 }
 else
 {
     <h1 class="text-2xl font-bold">@_routine.Name</h1>
-    <p class="mb-4 text-sm text-neutral-400">The next @_days.Count @(_days.Count == 1 ? "day" : "days"). Changes apply to one date only; the routine itself stays the same.</p>
+    <p class="mb-4 text-sm text-stone-400">The next @_days.Count @(_days.Count == 1 ? "day" : "days"). Changes apply to one date only; the routine itself stays the same.</p>
 
     @if (_error is not null)
     {
         <p data-testid="upcoming-error" class="mb-3 text-sm text-red-400">@_error</p>
     }
 
-    <ol class="divide-y divide-neutral-800 rounded-2xl bg-neutral-900">
+    <ol class="divide-y divide-stone-800 rounded-2xl bg-stone-900">
         @foreach (var day in _days)
         {
             var date = day.Date;
             <li data-testid="upcoming-day" data-date="@Iso(date)" class="px-4 py-2">
                 <div class="relative flex min-h-12 items-center gap-3">
-                    <span data-testid="day-label" class="w-24 text-sm @(date == _today ? "font-semibold text-lime-300" : "text-neutral-400")">@Label(date)</span>
-                    <span data-testid="day-what" class="flex-1 @(day.Kind == RoutineDayKind.Train && PlanExists(day.PlanId) ? "font-semibold" : "text-neutral-400")">@What(day)</span>
+                    <span data-testid="day-label" class="w-24 text-sm @(date == _today ? "font-semibold text-accent-300" : "text-stone-400")">@Label(date)</span>
+                    <span data-testid="day-what" class="flex-1 @(day.Kind == RoutineDayKind.Train && PlanExists(day.PlanId) ? "font-semibold" : "text-stone-400")">@What(day)</span>
                     @if (day.IsChanged)
                     {
-                        <span data-testid="day-changed" class="rounded bg-neutral-700 px-1.5 text-xs text-neutral-300">changed</span>
+                        <span data-testid="day-changed" class="rounded bg-stone-700 px-1.5 text-xs text-stone-300">changed</span>
                         <button type="button" data-testid="day-undo" @onclick="() => Undo(date)"
-                                class="min-h-11 rounded-xl px-3 text-sm font-semibold text-neutral-200 active:bg-neutral-800">Undo</button>
+                                class="min-h-11 rounded-xl px-3 text-sm font-semibold text-stone-200 active:bg-stone-800">Undo</button>
                     }
                     else
                     {
                         <button type="button" data-testid="day-menu" aria-label="Change @Label(date)" aria-haspopup="menu" aria-expanded="@(_menu == date ? "true" : "false")"
                                 @onclick="() => ToggleMenu(date)"
-                                class="flex h-11 w-11 items-center justify-center rounded-lg text-2xl leading-none text-neutral-400 active:bg-neutral-800">⋯</button>
+                                class="flex h-11 w-11 items-center justify-center rounded-lg text-2xl leading-none text-stone-400 active:bg-stone-800">⋯</button>
                         @if (_menu == date)
                         {
                             <div data-testid="menu-backdrop" class="fixed inset-0 z-10" @onclick="() => _menu = null"></div>
-                            <div role="menu" class="absolute right-0 top-12 z-20 w-40 overflow-hidden rounded-xl border border-neutral-700 bg-neutral-800 shadow-lg">
+                            <div role="menu" class="absolute right-0 top-12 z-20 w-40 overflow-hidden rounded-xl border border-stone-700 bg-stone-800 shadow-lg">
                                 <button type="button" role="menuitem" data-testid="change-skip" @onclick="() => Skip(date)"
-                                        class="block min-h-12 w-full px-4 text-left font-medium active:bg-neutral-700">Skip</button>
+                                        class="block min-h-12 w-full px-4 text-left font-medium active:bg-stone-700">Skip</button>
                                 <button type="button" role="menuitem" data-testid="change-replace" @onclick="() => StartReplace(date)"
-                                        class="block min-h-12 w-full border-t border-neutral-700 px-4 text-left font-medium active:bg-neutral-700">Replace…</button>
+                                        class="block min-h-12 w-full border-t border-stone-700 px-4 text-left font-medium active:bg-stone-700">Replace…</button>
                             </div>
                         }
                     }
                 </div>
                 @if (_replacing == date && !day.IsChanged)
                 {
-                    <div class="mb-2 mt-1 overflow-hidden rounded-xl border border-lime-400/40">
-                        <p class="px-4 pt-3 text-xs font-medium uppercase tracking-wide text-neutral-400">Replace with</p>
+                    <div class="mb-2 mt-1 overflow-hidden rounded-xl border border-accent-400/40">
+                        <p class="px-4 pt-3 text-xs font-medium uppercase tracking-wide text-stone-400">Replace with</p>
                         <button type="button" data-testid="replace-option" @onclick="() => Replace(date, null)"
-                                class="flex min-h-12 w-full items-center px-4 text-left text-neutral-300 active:bg-neutral-800">Rest</button>
+                                class="flex min-h-12 w-full items-center px-4 text-left text-stone-300 active:bg-stone-800">Rest</button>
                         @foreach (var plan in _plans.Values.Where(p => !p.IsArchived))
                         {
                             <button type="button" data-testid="replace-option" @onclick="() => Replace(date, plan.Id)"
-                                    class="flex min-h-12 w-full items-center border-t border-neutral-800 px-4 text-left active:bg-neutral-800">@plan.Name</button>
+                                    class="flex min-h-12 w-full items-center border-t border-stone-800 px-4 text-left active:bg-stone-800">@plan.Name</button>
                         }
                         <button type="button" data-testid="replace-cancel" @onclick="() => _replacing = null"
-                                class="flex min-h-12 w-full items-center justify-center border-t border-neutral-800 text-sm text-neutral-500 active:bg-neutral-800">Cancel</button>
+                                class="flex min-h-12 w-full items-center justify-center border-t border-stone-800 text-sm text-stone-500 active:bg-stone-800">Cancel</button>
                     </div>
                 }
             </li>

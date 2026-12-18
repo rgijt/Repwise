@@ -1,12 +1,12 @@
 @inject IExerciseRepository ExerciseRepo
 @inject IWorkoutRepository WorkoutRepo
 
-<section data-testid="summary" class="space-y-4 rounded-2xl bg-neutral-900 p-4">
+<section data-testid="summary" class="space-y-4 rounded-2xl bg-stone-900 p-4">
     <h2 class="text-xl font-bold">Workout done 💪</h2>
     @if (_report is not null)
     {
         <div>
-            <h3 class="mb-1 text-xs font-semibold uppercase tracking-wide text-neutral-500">Sets per body part</h3>
+            <h3 class="mb-1 text-xs font-semibold uppercase tracking-wide text-stone-500">Sets per body part</h3>
             <ul class="space-y-1">
                 @foreach (var part in _report.BodyParts.Where(b => b.Sets > 0).OrderByDescending(b => b.Sets))
                 {
@@ -18,11 +18,11 @@
     @if (_prExercises.Count > 0)
     {
         <div>
-            <h3 class="mb-1 text-xs font-semibold uppercase tracking-wide text-neutral-500">New records</h3>
+            <h3 class="mb-1 text-xs font-semibold uppercase tracking-wide text-stone-500">New records</h3>
             <ul>
                 @foreach (var name in _prExercises)
                 {
-                    <li class="text-lime-300">🏆 @name</li>
+                    <li class="text-accent-300">🏆 @name</li>
                 }
             </ul>
         </div>

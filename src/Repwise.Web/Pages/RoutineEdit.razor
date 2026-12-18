@@ -7,44 +7,44 @@
 
 <PageTitle>Routine · Repwise</PageTitle>
 
-<a href="settings" class="mb-2 inline-flex min-h-10 items-center text-sm text-neutral-400">‹ Settings</a>
+<a href="settings" class="mb-2 inline-flex min-h-10 items-center text-sm text-stone-400">‹ Settings</a>
 <h1 class="mb-4 text-2xl font-bold">@(_existing is null ? "New routine" : _existing.Name)</h1>
 
 @if (Id is not null && _existing is null)
 {
-    <p class="text-neutral-500">@(_loaded ? "Routine not found." : "Loading…")</p>
+    <p class="text-stone-500">@(_loaded ? "Routine not found." : "Loading…")</p>
 }
 else if (_loaded)
 {
     <div class="space-y-4">
         <label class="block">
-            <span class="text-xs font-medium uppercase tracking-wide text-neutral-400">Name</span>
+            <span class="text-xs font-medium uppercase tracking-wide text-stone-400">Name</span>
             <input data-testid="routine-name" type="text" value="@_name" @onchange="e => _name = e.Value?.ToString() ?? string.Empty"
                    placeholder="e.g. PPL 9-day"
-                   class="mt-1 h-12 w-full rounded-xl border border-neutral-700 bg-neutral-800 px-3 text-base focus:border-lime-400 focus:outline-none" />
+                   class="mt-1 h-12 w-full rounded-xl border border-stone-700 bg-stone-800 px-3 text-base focus:border-accent-400 focus:outline-none" />
         </label>
 
         <div class="grid grid-cols-2 gap-3">
             <label class="block">
-                <span class="text-xs font-medium uppercase tracking-wide text-neutral-400">Start date</span>
+                <span class="text-xs font-medium uppercase tracking-wide text-stone-400">Start date</span>
                 <input data-testid="routine-start" type="date" value="@Format(_start)" @onchange="e => _start = Parse(e.Value)"
-                       class="mt-1 h-12 w-full rounded-xl border border-neutral-700 bg-neutral-800 px-3 text-base focus:border-lime-400 focus:outline-none" />
+                       class="mt-1 h-12 w-full rounded-xl border border-stone-700 bg-stone-800 px-3 text-base focus:border-accent-400 focus:outline-none" />
             </label>
             <label class="block">
-                <span class="text-xs font-medium uppercase tracking-wide text-neutral-400">End date</span>
+                <span class="text-xs font-medium uppercase tracking-wide text-stone-400">End date</span>
                 <input data-testid="routine-end" type="date" value="@Format(_end)" @onchange="e => _end = Parse(e.Value)"
-                       class="mt-1 h-12 w-full rounded-xl border border-neutral-700 bg-neutral-800 px-3 text-base focus:border-lime-400 focus:outline-none" />
+                       class="mt-1 h-12 w-full rounded-xl border border-stone-700 bg-stone-800 px-3 text-base focus:border-accent-400 focus:outline-none" />
             </label>
         </div>
-        <p class="text-xs text-neutral-500">Day 1 falls on the start date, then the days repeat. Without a start date the routine is saved but not scheduled. Without an end date it keeps running.</p>
+        <p class="text-xs text-stone-500">Day 1 falls on the start date, then the days repeat. Without a start date the routine is saved but not scheduled. Without an end date it keeps running.</p>
 
         <section>
-            <h2 class="mb-2 text-xs font-medium uppercase tracking-wide text-neutral-400">Days, in order</h2>
+            <h2 class="mb-2 text-xs font-medium uppercase tracking-wide text-stone-400">Days, in order</h2>
             @if (_days.Count == 0)
             {
-                <p class="mb-2 text-sm text-neutral-500">No days yet.</p>
+                <p class="mb-2 text-sm text-stone-500">No days yet.</p>
             }
-            <ol data-testid="routine-days" class="select-none rounded-2xl bg-neutral-900 px-1"
+            <ol data-testid="routine-days" class="select-none rounded-2xl bg-stone-900 px-1"
                 @onpointermove="e => _drag.Move(e.ClientY, _days.Count)" @onpointerup="() => _drag.End(_days)" @onpointercancel="_drag.Cancel">
                 @{ var rows = _drag.Rows(_days); }
                 @for (var i = 0; i < rows.Count; i++)
@@ -53,40 +53,40 @@ else if (_loaded)
                     var missing = day is { } pid && !_plans.ContainsKey(pid);
                     var isDragged = _drag.IsDragged(index);
                     <li data-testid="routine-day"
-                        class="relative flex h-14 items-center gap-1 rounded-xl @(isDragged ? "z-10 bg-neutral-700 shadow-lg ring-1 ring-lime-400/60" : "")"
+                        class="relative flex h-14 items-center gap-1 rounded-xl @(isDragged ? "z-10 bg-stone-700 shadow-lg ring-1 ring-accent-400/60" : "")"
                         style="@_drag.OffsetStyle(index)">
                         <span data-testid="drag-handle" aria-label="Drag day @(index + 1) to reorder" role="button"
                               @onpointerdown="e => _drag.Start(index, e.ClientY)"
-                              class="flex size-11 shrink-0 cursor-grab touch-none items-center justify-center text-xl leading-none text-neutral-500">⠿</span>
-                        <span class="w-12 text-sm text-neutral-500">Day @(i + 1)</span>
-                        <span data-testid="routine-day-name" class="min-w-0 flex-1 truncate @(day is null ? "text-neutral-400" : "") @(missing ? "text-red-400" : "")">@NameOf(day)</span>
+                              class="flex size-11 shrink-0 cursor-grab touch-none items-center justify-center text-xl leading-none text-stone-500">⠿</span>
+                        <span class="w-12 text-sm text-stone-500">Day @(i + 1)</span>
+                        <span data-testid="routine-day-name" class="min-w-0 flex-1 truncate @(day is null ? "text-stone-400" : "") @(missing ? "text-red-400" : "")">@NameOf(day)</span>
                         @if (missing)
                         {
                             <span data-testid="routine-day-missing" class="rounded bg-red-500/15 px-1.5 text-xs text-red-300">fix</span>
                         }
                         <button type="button" data-testid="day-remove" aria-label="Remove" @onclick="() => _days.RemoveAt(index)"
-                                class="size-11 shrink-0 rounded-xl text-lg text-neutral-500 active:bg-neutral-800">✕</button>
+                                class="size-11 shrink-0 rounded-xl text-lg text-stone-500 active:bg-stone-800">✕</button>
                     </li>
                 }
             </ol>
             @if (_adding)
             {
-                <div class="mt-2 overflow-hidden rounded-2xl border border-neutral-700">
+                <div class="mt-2 overflow-hidden rounded-2xl border border-stone-700">
                     <button type="button" data-testid="add-day-option" @onclick="() => Add(null)"
-                            class="flex min-h-12 w-full items-center px-4 text-left text-neutral-300 active:bg-neutral-800">Rest</button>
+                            class="flex min-h-12 w-full items-center px-4 text-left text-stone-300 active:bg-stone-800">Rest</button>
                     @foreach (var plan in _plans.Values.Where(p => !p.IsArchived))
                     {
                         <button type="button" data-testid="add-day-option" @onclick="() => Add(plan.Id)"
-                                class="flex min-h-12 w-full items-center border-t border-neutral-800 px-4 text-left active:bg-neutral-800">@plan.Name</button>
+                                class="flex min-h-12 w-full items-center border-t border-stone-800 px-4 text-left active:bg-stone-800">@plan.Name</button>
                     }
                     <button type="button" @onclick="() => _adding = false"
-                            class="flex min-h-12 w-full items-center justify-center border-t border-neutral-800 text-sm text-neutral-500">Cancel</button>
+                            class="flex min-h-12 w-full items-center justify-center border-t border-stone-800 text-sm text-stone-500">Cancel</button>
                 </div>
             }
             else
             {
                 <button type="button" data-testid="add-day" @onclick="() => _adding = true"
-                        class="mt-2 flex min-h-12 w-full items-center justify-center rounded-xl border-2 border-dashed border-neutral-700 font-semibold text-neutral-200 active:bg-neutral-900">
+                        class="mt-2 flex min-h-12 w-full items-center justify-center rounded-xl border-2 border-dashed border-stone-700 font-semibold text-stone-200 active:bg-stone-900">
                     + Add day
                 </button>
             }
@@ -98,7 +98,7 @@ else if (_loaded)
         }
 
         <button type="button" data-testid="save-routine" @onclick="Save" disabled="@_saving"
-                class="min-h-14 w-full rounded-xl bg-lime-400 text-lg font-bold text-neutral-950">Save</button>
+                class="min-h-14 w-full rounded-xl bg-accent-400 text-lg font-bold text-stone-950">Save</button>
 
         @if (_existing is not null)
         {
@@ -106,7 +106,7 @@ else if (_loaded)
                     class="min-h-12 w-full rounded-xl border border-red-500/50 font-semibold text-red-400 @(_confirmDelete ? "bg-red-500/15" : "")">
                 @(_confirmDelete ? "Tap again to delete this routine" : "Delete routine")
             </button>
-            <p class="text-xs text-neutral-500">Changes apply right away, including today. Days you changed on the Upcoming page keep their change.</p>
+            <p class="text-xs text-stone-500">Changes apply right away, including today. Days you changed on the Upcoming page keep their change.</p>
         }
     </div>
 }

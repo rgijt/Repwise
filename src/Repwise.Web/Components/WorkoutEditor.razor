@@ -17,11 +17,11 @@
 
         @if (_skipped.Count > 0)
         {
-            <p data-testid="skipped" class="rounded-2xl border border-dashed border-neutral-800 px-4 py-3 text-sm text-neutral-400">Skipped: @string.Join(", ", _skipped)</p>
+            <p data-testid="skipped" class="rounded-2xl border border-dashed border-stone-800 px-4 py-3 text-sm text-stone-400">Skipped: @string.Join(", ", _skipped)</p>
         }
 
         <button type="button" data-testid="add-exercise" @onclick="StartAdd"
-                class="flex min-h-14 w-full items-center justify-center rounded-2xl border-2 border-dashed border-neutral-700 text-lg font-semibold text-neutral-200 active:bg-neutral-900">
+                class="flex min-h-14 w-full items-center justify-center rounded-2xl border-2 border-dashed border-stone-700 text-lg font-semibold text-stone-200 active:bg-stone-900">
             + Add exercise
         </button>
     </div>

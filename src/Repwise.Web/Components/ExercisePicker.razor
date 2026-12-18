@@ -1,12 +1,12 @@
 @inject IExerciseRepository ExerciseRepo
 @inject IWorkoutRepository WorkoutRepo
 
-<div class="fixed inset-0 z-50 flex flex-col bg-neutral-950" role="dialog" aria-label="Pick an exercise">
-    <div class="flex items-center gap-2 border-b border-neutral-800 p-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+<div class="fixed inset-0 z-50 flex flex-col bg-stone-950" role="dialog" aria-label="Pick an exercise">
+    <div class="flex items-center gap-2 border-b border-stone-800 p-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <input data-testid="picker-search" type="search" placeholder="Search exercises" autocomplete="off"
                value="@_query" @oninput="e => _query = e.Value?.ToString() ?? string.Empty"
-               class="h-12 flex-1 rounded-xl border border-neutral-700 bg-neutral-800 px-3 text-base focus:border-lime-400 focus:outline-none" />
-        <button type="button" data-testid="picker-cancel" @onclick="OnCancel" class="min-h-12 px-3 text-neutral-300">Cancel</button>
+               class="h-12 flex-1 rounded-xl border border-stone-700 bg-stone-800 px-3 text-base focus:border-accent-400 focus:outline-none" />
+        <button type="button" data-testid="picker-cancel" @onclick="OnCancel" class="min-h-12 px-3 text-stone-300">Cancel</button>
     </div>
 
     <div class="flex-1 overflow-y-auto p-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
@@ -15,7 +15,7 @@
             var matches = _all.Where(e => e.Name.Contains(_query.Trim(), StringComparison.CurrentCultureIgnoreCase)).ToList();
             @if (matches.Count == 0)
             {
-                <p class="p-3 text-neutral-400">No exercise called “@_query”.</p>
+                <p class="p-3 text-stone-400">No exercise called “@_query”.</p>
             }
             @foreach (var e in matches)
             {
@@ -26,7 +26,7 @@
         {
             @if (_recent.Count > 0)
             {
-                <h2 class="px-2 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-neutral-500">Recent</h2>
+                <h2 class="px-2 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-stone-500">Recent</h2>
                 @foreach (var e in _recent)
                 {
                     @Item(e)
@@ -34,14 +34,14 @@
             }
             @foreach (var group in _all.GroupBy(PrimaryBodyPart).OrderBy(g => g.Key))
             {
-                <h2 class="px-2 pb-1 pt-4 text-xs font-semibold uppercase tracking-wide text-neutral-500">@group.Key</h2>
+                <h2 class="px-2 pb-1 pt-4 text-xs font-semibold uppercase tracking-wide text-stone-500">@group.Key</h2>
                 @foreach (var e in group)
                 {
                     @Item(e)
                 }
             }
         }
-        <a href="settings/exercises/new" class="mt-4 flex min-h-12 items-center justify-center rounded-xl border border-dashed border-neutral-700 text-neutral-300">
+        <a href="settings/exercises/new" class="mt-4 flex min-h-12 items-center justify-center rounded-xl border border-dashed border-stone-700 text-stone-300">
             + Add custom exercise
         </a>
     </div>
@@ -77,5 +77,5 @@
 
     private RenderFragment Item(Exercise e) =>
         @<button type="button" data-testid="picker-item" @onclick="() => OnPicked.InvokeAsync(e)"
-                 class="flex min-h-12 w-full items-center rounded-xl px-3 text-left text-base active:bg-neutral-800">@e.Name</button>;
+                 class="flex min-h-12 w-full items-center rounded-xl px-3 text-left text-base active:bg-stone-800">@e.Name</button>;
 }

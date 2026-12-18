@@ -51,6 +51,7 @@ public class RoutineStartTests : AppTestContext
         await Routine(1, legs.Id);
 
         var cut = Render<WorkoutPage>();
+        cut.Find("[data-testid=other-workout]").Click();
 
         var listed = cut.FindAll("[data-testid=start-plan]").Select(b => b.TextContent).ToList();
         Assert.Single(listed);
@@ -65,6 +66,9 @@ public class RoutineStartTests : AppTestContext
         await Routine(1, legs.Id);
 
         var cut = Render<WorkoutPage>();
+
+        Assert.Contains("· empty", cut.Find("[data-testid=other-workout]").TextContent);
+        cut.Find("[data-testid=other-workout]").Click();
 
         Assert.Empty(cut.FindAll("[data-testid=start-plan]"));
         Assert.Equal("Empty workout", cut.Find("[data-testid=start-workout]").TextContent.Trim());
@@ -170,6 +174,41 @@ public class RoutineStartTests : AppTestContext
 
         Assert.Contains("Plan removed · Day 3 of PPL", cut.Find("[data-testid=today-rest]").TextContent);
         Assert.Empty(cut.FindAll("[data-testid=start-today]"));
+    }
+
+    [Fact]
+    public async Task TrainingDay_FoldsOtherPlans_UntilAsked()
+    {
+        var legs = await Plan("Legs A");
+        await Plan("Chest A");
+        await Plan("Back A");
+        await Routine(1, legs.Id);
+
+        var cut = Render<WorkoutPage>();
+
+        Assert.Empty(cut.FindAll("[data-testid=start-plan]"));
+        Assert.Empty(cut.FindAll("[data-testid=start-workout]"));
+        Assert.Contains("2 plans or empty", cut.Find("[data-testid=other-workout]").TextContent);
+
+        cut.Find("[data-testid=other-workout]").Click();
+
+        Assert.Equal(2, cut.FindAll("[data-testid=start-plan]").Count);
+        Assert.Empty(cut.FindAll("[data-testid=other-workout]"));
+    }
+
+    [Fact]
+    public async Task ComingUp_ShowsTheNextFourDays()
+    {
+        using var _ = new Repwise.Tests.Support.CultureScope("en-GB");
+        var legs = await Plan("Legs A");
+        var push = await Plan("Push A");
+        await Routine(1, legs.Id, null, push.Id);
+
+        var cut = Render<WorkoutPage>();
+
+        var days = cut.FindAll("[data-testid=upcoming-day]")
+            .Select(d => System.Text.RegularExpressions.Regex.Replace(d.TextContent, @"\s+", " ").Trim()).ToList();
+        Assert.Equal(["Sat Rest", "Sun Push A", "Mon Legs A", "Tue Rest"], days);
     }
 
     [Fact]

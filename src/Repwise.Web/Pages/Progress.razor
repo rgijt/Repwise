@@ -11,23 +11,23 @@
     <h1 class="mb-4 text-2xl font-bold">Progress</h1>
     @if (_list is null)
     {
-        <p class="text-neutral-500">Loading…</p>
+        <p class="text-stone-500">Loading…</p>
     }
     else if (_list.Count == 0)
     {
-        <p class="text-neutral-400">Log a workout to see your progress here.</p>
+        <p class="text-stone-400">Log a workout to see your progress here.</p>
     }
     else
     {
         <input type="search" placeholder="Search exercises" value="@_query" @oninput="e => _query = e.Value?.ToString() ?? string.Empty"
-               class="mb-3 h-12 w-full rounded-xl border border-neutral-700 bg-neutral-800 px-3 text-base focus:border-lime-400 focus:outline-none" />
+               class="mb-3 h-12 w-full rounded-xl border border-stone-700 bg-stone-800 px-3 text-base focus:border-accent-400 focus:outline-none" />
         <ul class="space-y-2">
             @foreach (var item in _list.Where(i => string.IsNullOrWhiteSpace(_query) || i.Exercise.Name.Contains(_query.Trim(), StringComparison.CurrentCultureIgnoreCase)))
             {
                 <li>
-                    <a data-testid="progress-exercise" href="progress/@item.Exercise.Id" class="block rounded-2xl bg-neutral-900 p-4 active:bg-neutral-800">
+                    <a data-testid="progress-exercise" href="progress/@item.Exercise.Id" class="block rounded-2xl bg-stone-900 p-4 active:bg-stone-800">
                         <span data-testid="progress-exercise-name" class="block font-semibold">@item.Exercise.Name</span>
-                        <span class="block text-sm text-neutral-400">@item.Latest.Date.ToLocalTime().ToString("d MMM") · @BestText(item.Latest) · @item.Count sessions</span>
+                        <span class="block text-sm text-stone-400">@item.Latest.Date.ToLocalTime().ToString("d MMM") · @BestText(item.Latest) · @item.Count sessions</span>
                     </a>
                 </li>
             }
@@ -36,21 +36,21 @@
 }
 else if (_exercise is null)
 {
-    <p class="text-neutral-500">@(_missing ? "Exercise not found." : "Loading…")</p>
+    <p class="text-stone-500">@(_missing ? "Exercise not found." : "Loading…")</p>
 }
 else
 {
-    <a href="progress" class="mb-2 inline-flex min-h-10 items-center text-sm text-neutral-400">‹ All exercises</a>
+    <a href="progress" class="mb-2 inline-flex min-h-10 items-center text-sm text-stone-400">‹ All exercises</a>
     <h1 class="text-2xl font-bold">@_exercise.Name</h1>
 
     @if (_sessions.Count == 0)
     {
-        <p class="mt-4 text-neutral-400">No sessions logged yet.</p>
+        <p class="mt-4 text-stone-400">No sessions logged yet.</p>
     }
     else
     {
         var latest = _sessions[^1];
-        <p class="text-sm text-neutral-400">Latest: @PrimaryText(latest.Metric, latest.PrimaryValue) · best set @BestText(latest)</p>
+        <p class="text-sm text-stone-400">Latest: @PrimaryText(latest.Metric, latest.PrimaryValue) · best set @BestText(latest)</p>
 
         <div data-testid="trend" class="mt-3 grid grid-cols-3 gap-2 text-center">
             @TrendCell("vs last", _trend.VsPrevious, latest.Metric)
@@ -58,38 +58,38 @@ else
             @TrendCell("vs 12 wks", _trend.VsTwelveWeeksAgo, latest.Metric)
         </div>
 
-        <div data-testid="metric-toggle" class="mt-4 flex gap-1 overflow-x-auto rounded-xl bg-neutral-900 p-1">
+        <div data-testid="metric-toggle" class="mt-4 flex gap-1 overflow-x-auto rounded-xl bg-stone-900 p-1">
             @foreach (var option in _options)
             {
                 <button type="button" @onclick="() => _metric = option"
-                        class="min-h-10 flex-1 whitespace-nowrap rounded-lg px-3 text-sm font-medium @(_metric == option ? "bg-neutral-700 text-white" : "text-neutral-400")">@Label(option)</button>
+                        class="min-h-10 flex-1 whitespace-nowrap rounded-lg px-3 text-sm font-medium @(_metric == option ? "bg-stone-700 text-white" : "text-stone-400")">@Label(option)</button>
             }
         </div>
 
-        <div class="mt-3 rounded-2xl bg-neutral-900 p-3">
+        <div class="mt-3 rounded-2xl bg-stone-900 p-3">
             <LineChart Series="ChartSeriesFor(_metric)" InvertY="_metric == ChartMetric.Assistance" />
         </div>
 
         <div class="mb-2 mt-6 flex items-center justify-between gap-2">
-            <h2 class="text-xs font-semibold uppercase tracking-wide text-neutral-500">Sessions</h2>
-            <a data-testid="all-logs" href="exercises/@_exercise.Id/log" class="-my-2 inline-flex min-h-11 items-center px-1 text-sm font-semibold text-lime-300">All logs ›</a>
+            <h2 class="text-xs font-semibold uppercase tracking-wide text-stone-500">Sessions</h2>
+            <a data-testid="all-logs" href="exercises/@_exercise.Id/log" class="-my-2 inline-flex min-h-11 items-center px-1 text-sm font-semibold text-accent-300">All logs ›</a>
         </div>
         <ul class="space-y-2">
             @foreach (var s in Enumerable.Reverse(_sessions))
             {
-                <li data-testid="session-row" class="rounded-2xl bg-neutral-900 p-3">
+                <li data-testid="session-row" class="rounded-2xl bg-stone-900 p-3">
                     <div class="flex items-baseline justify-between gap-2">
                         <span class="font-semibold">@s.Date.ToLocalTime().ToString("ddd d MMM yyyy")</span>
                         <span class="text-sm">
-                            @if (s.HasPr) { <span class="mr-1 rounded bg-lime-400/20 px-1.5 text-xs font-bold text-lime-300">PR</span> }
+                            @if (s.HasPr) { <span class="mr-1 rounded bg-accent-400/20 px-1.5 text-xs font-bold text-accent-300">PR</span> }
                             @if (s.ChangeFromPrevious is { } c)
                             {
                                 <span class="@ChangeClass(c, s.Metric)">@Signed(c) @Unit(s.Metric)</span>
                             }
                         </span>
                     </div>
-                    <p class="text-sm tabular-nums text-neutral-300">@SetFormat.Compact(s.WorkingSets)</p>
-                    <p class="text-xs text-neutral-500">best set @BestText(s)</p>
+                    <p class="text-sm tabular-nums text-stone-300">@SetFormat.Compact(s.WorkingSets)</p>
+                    <p class="text-xs text-stone-500">best set @BestText(s)</p>
                 </li>
             }
         </ul>
@@ -190,7 +190,7 @@ else
     private static bool Better(decimal change, PrimaryMetric m) => m == PrimaryMetric.Assistance ? change < 0 : change > 0;
 
     private static string ChangeClass(decimal change, PrimaryMetric m) =>
-        change == 0 ? "text-neutral-400" : Better(change, m) ? "text-lime-300" : "text-red-300";
+        change == 0 ? "text-stone-400" : Better(change, m) ? "text-accent-300" : "text-red-300";
 
     private static string PrimaryText(PrimaryMetric m, decimal v) => m switch
     {
@@ -206,16 +206,16 @@ else
     }
 
     private RenderFragment TrendCell(string label, decimal? change, PrimaryMetric metric) =>
-        @<div class="rounded-xl bg-neutral-900 p-2">
-            <div class="text-xs text-neutral-500">@label</div>
+        @<div class="rounded-xl bg-stone-900 p-2">
+            <div class="text-xs text-stone-500">@label</div>
             @if (change is { } c)
             {
                 <div class="font-semibold @ChangeClass(c, metric)">@Signed(c)</div>
-                <div class="text-[10px] text-neutral-500">@Unit(metric)</div>
+                <div class="text-[10px] text-stone-500">@Unit(metric)</div>
             }
             else
             {
-                <div class="font-semibold text-neutral-600">—</div>
+                <div class="font-semibold text-stone-600">—</div>
             }
         </div>;
 }

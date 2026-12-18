@@ -3,18 +3,18 @@
 
 @if (_all.Count == 0)
 {
-    <p class="py-10 text-center text-sm text-neutral-500">No data yet.</p>
+    <p class="py-10 text-center text-sm text-stone-500">No data yet.</p>
 }
 else
 {
     <svg viewBox="0 0 @W @H" class="w-full" role="img" aria-label="Progress chart">
         @* grid + y labels *@
-        <line x1="@PadL" y1="@PadT" x2="@(W - PadR)" y2="@PadT" class="stroke-neutral-800" stroke-width="1" />
-        <line x1="@PadL" y1="@(H - PadB)" x2="@(W - PadR)" y2="@(H - PadB)" class="stroke-neutral-800" stroke-width="1" />
-        <text x="@(PadL - 6)" y="@(PadT + 4)" text-anchor="end" class="fill-neutral-500 text-[10px]">@Fmt(InvertY ? _minY : _maxY)</text>
-        <text x="@(PadL - 6)" y="@(H - PadB + 4)" text-anchor="end" class="fill-neutral-500 text-[10px]">@Fmt(InvertY ? _maxY : _minY)</text>
-        <text x="@PadL" y="@(H - 6)" class="fill-neutral-500 text-[10px]">@_minX.ToLocalTime().ToString("d MMM")</text>
-        <text x="@(W - PadR)" y="@(H - 6)" text-anchor="end" visibility="@(_maxX > _minX ? "visible" : "hidden")" class="fill-neutral-500 text-[10px]">@_maxX.ToLocalTime().ToString("d MMM")</text>
+        <line x1="@PadL" y1="@PadT" x2="@(W - PadR)" y2="@PadT" class="stroke-stone-800" stroke-width="1" />
+        <line x1="@PadL" y1="@(H - PadB)" x2="@(W - PadR)" y2="@(H - PadB)" class="stroke-stone-800" stroke-width="1" />
+        <text x="@(PadL - 6)" y="@(PadT + 4)" text-anchor="end" class="fill-stone-500 text-[10px]">@Fmt(InvertY ? _minY : _maxY)</text>
+        <text x="@(PadL - 6)" y="@(H - PadB + 4)" text-anchor="end" class="fill-stone-500 text-[10px]">@Fmt(InvertY ? _maxY : _minY)</text>
+        <text x="@PadL" y="@(H - 6)" class="fill-stone-500 text-[10px]">@_minX.ToLocalTime().ToString("d MMM")</text>
+        <text x="@(W - PadR)" y="@(H - 6)" text-anchor="end" visibility="@(_maxX > _minX ? "visible" : "hidden")" class="fill-stone-500 text-[10px]">@_maxX.ToLocalTime().ToString("d MMM")</text>
 
         @for (var s = 0; s < Series.Count; s++)
         {
@@ -30,7 +30,7 @@ else
             {
                 <circle data-testid="chart-point" class="@(p.Marked ? "pt pr" : "pt")"
                         cx="@N(X(p.X))" cy="@N(Y(p.Y))" r="@(p.Marked ? "5" : "3.5")"
-                        fill="@(p.Marked ? "#fbbf24" : color)" stroke="#0a0a0a" stroke-width="1.5">
+                        fill="@(p.Marked ? "#fef3c7" : color)" stroke="#0c0a09" stroke-width="1.5">
                     <title>@p.X.ToLocalTime().ToString("d MMM yyyy"): @p.Label</title>
                 </circle>
             }
@@ -38,7 +38,7 @@ else
     </svg>
     @if (Series.Count(s => s.Points.Count > 0) > 1)
     {
-        <div class="mt-1 flex flex-wrap gap-3 text-xs text-neutral-400">
+        <div class="mt-1 flex flex-wrap gap-3 text-xs text-stone-400">
             @for (var s = 0; s < Series.Count; s++)
             {
                 <span class="flex items-center gap-1"><span class="inline-block h-2 w-3 rounded" style="background:@Colors[s % Colors.Length]"></span>@Series[s].Name</span>
@@ -53,7 +53,7 @@ else
     [Parameter] public bool InvertY { get; set; }
 
     private const double W = 320, H = 180, PadL = 40, PadR = 12, PadT = 12, PadB = 24;
-    private static readonly string[] Colors = ["#a3e635", "#38bdf8"];
+    private static readonly string[] Colors = ["#ff8a3d", "#38bdf8"];
 
     private List<ChartPoint> _all = [];
     private decimal _minY, _maxY;

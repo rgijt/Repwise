@@ -13,10 +13,10 @@ function showNotice(id, text, withReload) {
     el.id = id;
     el.setAttribute("role", "alert");
     el.style.cssText = "position:fixed;left:12px;right:12px;top:max(12px,env(safe-area-inset-top));z-index:110;" +
-        "display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:16px;background:#1f2937;color:#f5f5f5;" +
+        "display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:16px;background:#292524;color:#f5f5f4;" +
         "font:500 15px system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.5)";
     el.innerHTML = `<span style="flex:1">${text}</span>` + (withReload
-        ? '<button type="button" style="min-height:44px;padding:0 16px;border:0;border-radius:12px;background:#a3e635;color:#0a0a0a;font-weight:700">Reload</button>'
+        ? '<button type="button" style="min-height:44px;padding:0 16px;border:0;border-radius:12px;background:#ff8a3d;color:#0c0a09;font-weight:700">Reload</button>'
         : "");
     el.querySelector("button")?.addEventListener("click", () => location.reload());
     document.body.appendChild(el);

@@ -2,21 +2,21 @@
 <div class="space-y-3">
     <div class="grid grid-cols-2 gap-3">
         <label class="block">
-            <span class="text-xs font-medium uppercase tracking-wide text-neutral-400">Weight (kg)</span>
+            <span class="text-xs font-medium uppercase tracking-wide text-stone-400">Weight (kg)</span>
             <input data-testid="weight-input" @ontouchstart:stopPropagation="true" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done"
                    value="@_weight" @oninput="e => _weight = e.Value?.ToString() ?? string.Empty" onfocus="this.select()"
-                   class="mt-1 h-14 w-full rounded-xl border border-neutral-700 bg-neutral-800 px-3 text-center text-2xl font-semibold tabular-nums focus:border-lime-400 focus:outline-none" />
+                   class="mt-1 h-14 w-full rounded-xl border border-stone-700 bg-stone-800 px-3 text-center text-2xl font-semibold tabular-nums focus:border-accent-400 focus:outline-none" />
         </label>
         <div>
-            <span class="text-xs font-medium uppercase tracking-wide text-neutral-400">Reps</span>
-            <div class="mt-1 flex h-14 overflow-hidden rounded-xl border border-neutral-700 bg-neutral-800 focus-within:border-lime-400">
+            <span class="text-xs font-medium uppercase tracking-wide text-stone-400">Reps</span>
+            <div class="mt-1 flex h-14 overflow-hidden rounded-xl border border-stone-700 bg-stone-800 focus-within:border-accent-400">
                 <button type="button" data-testid="reps-minus" aria-label="One rep less" @onclick="() => StepReps(-1)"
-                        class="w-12 shrink-0 text-2xl text-neutral-300 active:bg-neutral-700">−</button>
+                        class="w-12 shrink-0 text-2xl text-stone-300 active:bg-stone-700">−</button>
                 <input data-testid="reps-input" @ontouchstart:stopPropagation="true" type="number" inputmode="numeric" min="1" step="1" autocomplete="off"
                        @bind="_reps" @bind:event="oninput" onfocus="this.select()"
                        class="w-full min-w-0 bg-transparent text-center text-2xl font-semibold tabular-nums focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" />
                 <button type="button" data-testid="reps-plus" aria-label="One rep more" @onclick="() => StepReps(1)"
-                        class="w-12 shrink-0 text-2xl text-neutral-300 active:bg-neutral-700">+</button>
+                        class="w-12 shrink-0 text-2xl text-stone-300 active:bg-stone-700">+</button>
             </div>
         </div>
     </div>
@@ -28,11 +28,11 @@
 
     <div class="flex gap-2">
         <button type="button" data-testid="warmup-toggle" aria-pressed="@(_isWarmup ? "true" : "false")" @onclick="() => _isWarmup = !_isWarmup"
-                class="min-h-14 rounded-xl border px-4 text-sm font-medium @(_isWarmup ? "border-amber-400 bg-amber-400/15 text-amber-300" : "border-neutral-700 text-neutral-400")">
+                class="min-h-14 rounded-xl border px-4 text-sm font-medium @(_isWarmup ? "border-amber-400 bg-amber-400/15 text-amber-300" : "border-stone-700 text-stone-400")">
             Warm-up
         </button>
         <button type="button" data-testid="log-set" @onclick="Submit" disabled="@_submitting"
-                class="min-h-14 flex-1 rounded-xl bg-lime-400 text-lg font-bold text-neutral-950 active:bg-lime-300">
+                class="min-h-14 flex-1 rounded-xl bg-accent-400 text-lg font-bold text-stone-950 active:bg-accent-300">
             @(IsEdit ? "Save set" : "✓ Log set")
         </button>
     </div>
@@ -43,7 +43,7 @@
             <button type="button" data-testid="delete-set" @onclick="Delete" disabled="@_submitting"
                     class="min-h-12 flex-1 rounded-xl border border-red-500/50 text-red-400">Delete set</button>
             <button type="button" data-testid="cancel-edit" @onclick="OnCancel"
-                    class="min-h-12 flex-1 rounded-xl border border-neutral-700 text-neutral-300">Cancel</button>
+                    class="min-h-12 flex-1 rounded-xl border border-stone-700 text-stone-300">Cancel</button>
         </div>
     }
 </div>
