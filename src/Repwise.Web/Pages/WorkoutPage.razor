@@ -28,7 +28,7 @@ else if (_active is null)
         <section class="mt-6 rounded-2xl bg-neutral-900 p-4">
             <h2 class="text-xs font-semibold uppercase tracking-wide text-neutral-500">Last workout</h2>
             <p class="mt-1 font-semibold">@_last.StartedAt.ToLocalTime().ToString("dddd d MMMM")</p>
-            <p class="text-sm text-neutral-400">@_lastSetCount sets · @string.Join(", ", _lastNames)</p>
+            <p class="text-sm text-neutral-400">@_lastSetCount @(_lastSetCount == 1 ? "set" : "sets") · @string.Join(", ", _lastNames)</p>
         </section>
     }
 }
