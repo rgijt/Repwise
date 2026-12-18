@@ -1,0 +1,57 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@if (_visible)
+{
+    <aside data-testid="install-hint" class="mb-4 rounded-2xl border border-sky-400/40 bg-sky-400/10 p-3 text-sm text-sky-100">
+        <div class="flex items-start gap-3">
+            <p class="flex-1">
+                @if (_platform == "ios")
+                {
+                    <span>Install Repwise: tap <strong>Share</strong> → <strong>Add to Home Screen</strong>. Safari can clear the data of websites that aren't on your Home Screen.</span>
+                }
+                else if (_platform == "android")
+                {
+                    <span>Install Repwise: open the browser menu → <strong>Install app</strong> (or "Add to Home screen"), so it opens like an app and keeps working offline.</span>
+                }
+                else
+                {
+                    <span>Install Repwise from your browser's menu (<strong>Install app</strong>), so it opens like an app and keeps working offline.</span>
+                }
+            </p>
+            <button type="button" data-testid="install-hint-dismiss" aria-label="Dismiss" @onclick="Dismiss"
+                    class="-m-2 h-10 w-10 shrink-0 text-sky-200">✕</button>
+        </div>
+    </aside>
+}
+
+@code {
+    private IJSObjectReference? _module;
+    private bool _visible;
+    private string _platform = "other";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/pwa.js");
+        var state = await _module.InvokeAsync<InstallState?>("installState");
+        if (state is null || state.Standalone || state.Dismissed) return;
+        _platform = state.Platform;
+        _visible = true;
+        StateHasChanged();
+    }
+
+    private async Task Dismiss()
+    {
+        _visible = false;
+        if (_module is not null) await _module.InvokeVoidAsync("dismissInstallHint");
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_module is not null)
+        {
+            try { await _module.DisposeAsync(); } catch (JSDisconnectedException) { }
+        }
+    }
+}

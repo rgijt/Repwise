@@ -1,0 +1,218 @@
+@page "/progress"
+@page "/progress/{ExerciseId:guid}"
+@inject IWorkoutRepository WorkoutRepo
+@inject IExerciseRepository ExerciseRepo
+@inject TimeProvider Time
+
+<PageTitle>Progress · Repwise</PageTitle>
+
+@if (ExerciseId is null)
+{
+    <h1 class="mb-4 text-2xl font-bold">Progress</h1>
+    @if (_list is null)
+    {
+        <p class="text-neutral-500">Loading…</p>
+    }
+    else if (_list.Count == 0)
+    {
+        <p class="text-neutral-400">Log a workout to see your progress here.</p>
+    }
+    else
+    {
+        <input type="search" placeholder="Search exercises" value="@_query" @oninput="e => _query = e.Value?.ToString() ?? string.Empty"
+               class="mb-3 h-12 w-full rounded-xl border border-neutral-700 bg-neutral-800 px-3 text-base focus:border-lime-400 focus:outline-none" />
+        <ul class="space-y-2">
+            @foreach (var item in _list.Where(i => string.IsNullOrWhiteSpace(_query) || i.Exercise.Name.Contains(_query.Trim(), StringComparison.CurrentCultureIgnoreCase)))
+            {
+                <li>
+                    <a data-testid="progress-exercise" href="progress/@item.Exercise.Id" class="block rounded-2xl bg-neutral-900 p-4 active:bg-neutral-800">
+                        <span data-testid="progress-exercise-name" class="block font-semibold">@item.Exercise.Name</span>
+                        <span class="block text-sm text-neutral-400">@item.Latest.Date.ToLocalTime().ToString("d MMM") · @BestText(item.Latest) · @item.Count sessions</span>
+                    </a>
+                </li>
+            }
+        </ul>
+    }
+}
+else if (_exercise is null)
+{
+    <p class="text-neutral-500">@(_missing ? "Exercise not found." : "Loading…")</p>
+}
+else
+{
+    <a href="progress" class="mb-2 inline-flex min-h-10 items-center text-sm text-neutral-400">‹ All exercises</a>
+    <h1 class="text-2xl font-bold">@_exercise.Name</h1>
+
+    @if (_sessions.Count == 0)
+    {
+        <p class="mt-4 text-neutral-400">No sessions logged yet.</p>
+    }
+    else
+    {
+        var latest = _sessions[^1];
+        <p class="text-sm text-neutral-400">Latest: @PrimaryText(latest.Metric, latest.PrimaryValue) · best set @BestText(latest)</p>
+
+        <div data-testid="trend" class="mt-3 grid grid-cols-3 gap-2 text-center">
+            @TrendCell("vs last", _trend.VsPrevious, latest.Metric)
+            @TrendCell("vs 4 wks", _trend.VsFourWeeksAgo, latest.Metric)
+            @TrendCell("vs 12 wks", _trend.VsTwelveWeeksAgo, latest.Metric)
+        </div>
+
+        <div data-testid="metric-toggle" class="mt-4 flex gap-1 overflow-x-auto rounded-xl bg-neutral-900 p-1">
+            @foreach (var option in _options)
+            {
+                <button type="button" @onclick="() => _metric = option"
+                        class="min-h-10 flex-1 whitespace-nowrap rounded-lg px-3 text-sm font-medium @(_metric == option ? "bg-neutral-700 text-white" : "text-neutral-400")">@Label(option)</button>
+            }
+        </div>
+
+        <div class="mt-3 rounded-2xl bg-neutral-900 p-3">
+            <LineChart Series="ChartSeriesFor(_metric)" InvertY="_metric == ChartMetric.Assistance" />
+        </div>
+
+        <h2 class="mb-2 mt-6 text-xs font-semibold uppercase tracking-wide text-neutral-500">Sessions</h2>
+        <ul class="space-y-2">
+            @foreach (var s in Enumerable.Reverse(_sessions))
+            {
+                <li data-testid="session-row" class="rounded-2xl bg-neutral-900 p-3">
+                    <div class="flex items-baseline justify-between gap-2">
+                        <span class="font-semibold">@s.Date.ToLocalTime().ToString("ddd d MMM yyyy")</span>
+                        <span class="text-sm">
+                            @if (s.HasPr) { <span class="mr-1 rounded bg-lime-400/20 px-1.5 text-xs font-bold text-lime-300">PR</span> }
+                            @if (s.ChangeFromPrevious is { } c)
+                            {
+                                <span class="@ChangeClass(c, s.Metric)">@Signed(c) @Unit(s.Metric)</span>
+                            }
+                        </span>
+                    </div>
+                    <p class="text-sm tabular-nums text-neutral-300">@SetFormat.Compact(s.WorkingSets)</p>
+                    <p class="text-xs text-neutral-500">best set @BestText(s)</p>
+                </li>
+            }
+        </ul>
+    }
+}
+
+@code {
+    [Parameter] public Guid? ExerciseId { get; set; }
+
+    private enum ChartMetric { Score, Heaviest, Volume, MaxReps, TotalReps, AddedScore, Assistance }
+    private sealed record ListItem(Exercise Exercise, SessionProgress Latest, int Count);
+
+    private List<ListItem>? _list;
+    private string _query = "";
+    private Exercise? _exercise;
+    private bool _missing;
+    private List<SessionProgress> _sessions = [];
+    private TrendSummary _trend = new(null, null, null);
+    private List<ChartMetric> _options = [];
+    private ChartMetric _metric;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var workouts = await WorkoutRepo.GetAllAsync();
+        var sets = await WorkoutRepo.GetAllSetsAsync();
+        var exercises = await ExerciseRepo.GetAllAsync(includeArchived: true);
+
+        if (ExerciseId is null)
+        {
+            _list = exercises
+                .Select(e => (e, sessions: ExerciseProgress.Build(e, workouts, sets)))
+                .Where(x => x.sessions.Count > 0)
+                .Select(x => new ListItem(x.e, x.sessions[^1], x.sessions.Count))
+                .OrderByDescending(i => i.Latest.Date)
+                .ToList();
+            return;
+        }
+
+        _exercise = exercises.FirstOrDefault(e => e.Id == ExerciseId);
+        _missing = _exercise is null;
+        if (_exercise is null) return;
+
+        _sessions = ExerciseProgress.Build(_exercise, workouts, sets).ToList();
+        _trend = ProgressTrend.Compute(_sessions, Time.GetUtcNow());
+        _options = _exercise.ProgressionType switch
+        {
+            ProgressionType.Assisted => [ChartMetric.Assistance],
+            ProgressionType.Bodyweight => _sessions.Any(s => s.BestScore is not null)
+                ? [ChartMetric.MaxReps, ChartMetric.TotalReps, ChartMetric.AddedScore]
+                : [ChartMetric.MaxReps, ChartMetric.TotalReps],
+            _ => [ChartMetric.Score, ChartMetric.Heaviest, ChartMetric.Volume],
+        };
+        _metric = _options[0];
+    }
+
+    private IReadOnlyList<ChartSeries> ChartSeriesFor(ChartMetric metric)
+    {
+        ChartSeries Line(string name, Func<SessionProgress, decimal?> value) => new(name,
+            _sessions.Where(s => value(s) is not null)
+                .Select(s => new ChartPoint(s.Date, value(s)!.Value, s.HasPr, $"{value(s)!.Value:0.#} · best {BestText(s)}"))
+                .ToList());
+
+        return metric switch
+        {
+            ChartMetric.Heaviest => [Line("Heaviest (kg)", s => s.HeaviestKg)],
+            ChartMetric.Volume => [Line("Volume (kg)", s => s.VolumeKg)],
+            ChartMetric.MaxReps => _options.Contains(ChartMetric.AddedScore)
+                ? [Line("Max reps", s => s.MaxReps), Line("Score (added weight)", s => s.BestScore)]
+                : [Line("Max reps", s => s.MaxReps)],
+            ChartMetric.TotalReps => [Line("Total reps", s => s.TotalReps)],
+            ChartMetric.AddedScore => [Line("Score (added weight)", s => s.BestScore)],
+            ChartMetric.Assistance => [Line("Assistance (kg)", s => s.LowestAssistanceKg)],
+            _ => [Line("Score", s => s.BestScore)],
+        };
+    }
+
+    private static string Label(ChartMetric m) => m switch
+    {
+        ChartMetric.Score => "Score",
+        ChartMetric.Heaviest => "Heaviest",
+        ChartMetric.Volume => "Volume",
+        ChartMetric.MaxReps => "Max reps",
+        ChartMetric.TotalReps => "Total reps",
+        ChartMetric.AddedScore => "Score (+kg)",
+        ChartMetric.Assistance => "Assistance",
+        _ => m.ToString(),
+    };
+
+    private static string Unit(PrimaryMetric m) => m switch
+    {
+        PrimaryMetric.Reps => "reps",
+        PrimaryMetric.Assistance => "kg assist",
+        _ => "kg score",
+    };
+
+    private static string Signed(decimal v) => v == 0 ? "±0" : (v > 0 ? "+" : "") + v.ToString("0.#");
+
+    private static bool Better(decimal change, PrimaryMetric m) => m == PrimaryMetric.Assistance ? change < 0 : change > 0;
+
+    private static string ChangeClass(decimal change, PrimaryMetric m) =>
+        change == 0 ? "text-neutral-400" : Better(change, m) ? "text-lime-300" : "text-red-300";
+
+    private static string PrimaryText(PrimaryMetric m, decimal v) => m switch
+    {
+        PrimaryMetric.Reps => $"{v:0} reps",
+        PrimaryMetric.Assistance => $"{SetFormat.Kg(v)} kg assistance",
+        _ => $"score {v:0.#}",
+    };
+
+    private static string BestText(SessionProgress s)
+    {
+        var set = $"{SetFormat.Kg(s.BestSet.WeightKg)}×{s.BestSet.Reps}";
+        return s.Metric == PrimaryMetric.Score ? $"{set} (score {SetScore.Calculate(s.BestSet.WeightKg, s.BestSet.Reps):0.#})" : set;
+    }
+
+    private RenderFragment TrendCell(string label, decimal? change, PrimaryMetric metric) =>
+        @<div class="rounded-xl bg-neutral-900 p-2">
+            <div class="text-xs text-neutral-500">@label</div>
+            @if (change is { } c)
+            {
+                <div class="font-semibold @ChangeClass(c, metric)">@Signed(c)</div>
+                <div class="text-[10px] text-neutral-500">@Unit(metric)</div>
+            }
+            else
+            {
+                <div class="font-semibold text-neutral-600">—</div>
+            }
+        </div>;
+}

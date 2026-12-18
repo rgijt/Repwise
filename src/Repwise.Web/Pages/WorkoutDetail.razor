@@ -1,0 +1,93 @@
+@page "/history/{Id:guid}"
+@inject IWorkoutRepository WorkoutRepo
+@inject NavigationManager Nav
+
+<PageTitle>Workout · Repwise</PageTitle>
+
+<a href="history" class="mb-2 inline-flex min-h-10 items-center text-sm text-neutral-400">‹ History</a>
+
+@if (_workout is null)
+{
+    <p class="text-neutral-500">@(_missing ? "This workout no longer exists." : "Loading…")</p>
+}
+else
+{
+    <h1 class="mb-4 text-2xl font-bold">@LocalTime.ToLocal(_workout.StartedAt).ToString("dddd d MMMM yyyy")</h1>
+
+    @if (_workout.IsActive)
+    {
+        <a href="" class="mb-4 flex min-h-14 items-center justify-center rounded-xl bg-lime-400 font-bold text-neutral-950">This workout is in progress — open it</a>
+    }
+    else
+    {
+        <section class="mb-4 space-y-3 rounded-2xl bg-neutral-900 p-4">
+            <label class="block">
+                <span class="text-xs font-medium uppercase tracking-wide text-neutral-400">Date and time</span>
+                <input data-testid="workout-date" type="datetime-local" @bind="_date"
+                       class="mt-1 h-12 w-full rounded-xl border border-neutral-700 bg-neutral-800 px-3 text-base [color-scheme:dark]" />
+            </label>
+            <label class="block">
+                <span class="text-xs font-medium uppercase tracking-wide text-neutral-400">Notes</span>
+                <textarea data-testid="workout-notes" rows="2" @bind="_notes"
+                          class="mt-1 w-full rounded-xl border border-neutral-700 bg-neutral-800 p-3 text-base"></textarea>
+            </label>
+            <button type="button" data-testid="save-workout" @onclick="Save"
+                    class="min-h-12 w-full rounded-xl border border-neutral-700 font-semibold">@(_saved ? "Saved ✓" : "Save date & notes")</button>
+        </section>
+
+        <WorkoutEditor WorkoutId="_workout.Id" />
+
+        <button type="button" data-testid="delete-workout" @onclick="Delete"
+                class="mt-8 min-h-12 w-full rounded-xl border border-red-500/50 font-semibold text-red-400 @(_confirmDelete ? "bg-red-500/15" : "")">
+            @(_confirmDelete ? "Tap again to delete this workout" : "Delete workout")
+        </button>
+    }
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private Workout? _workout;
+    private bool _missing;
+    private DateTime _date;
+    private string? _notes;
+    private bool _saved;
+    private bool _confirmDelete;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _workout = (await WorkoutRepo.GetAllAsync()).FirstOrDefault(w => w.Id == Id);
+        _missing = _workout is null;
+        if (_workout is not null)
+        {
+            _date = LocalTime.ToLocal(_workout.StartedAt);
+            _notes = _workout.Notes;
+        }
+    }
+
+    private async Task Save()
+    {
+        if (_workout is null) return;
+        var start = LocalTime.FromLocal(_date);
+        var duration = (_workout.EndedAt ?? _workout.StartedAt) - _workout.StartedAt;
+        _workout = await WorkoutRepo.SaveAsync(_workout with
+        {
+            StartedAt = start,
+            EndedAt = start + duration,
+            Notes = string.IsNullOrWhiteSpace(_notes) ? null : _notes.Trim(),
+        });
+        _saved = true;
+    }
+
+    private async Task Delete()
+    {
+        if (_workout is null) return;
+        if (!_confirmDelete)
+        {
+            _confirmDelete = true;
+            return;
+        }
+        await WorkoutRepo.DeleteAsync(_workout.Id);
+        Nav.NavigateTo("history");
+    }
+}

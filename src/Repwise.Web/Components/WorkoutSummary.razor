@@ -1,0 +1,53 @@
+@inject IExerciseRepository ExerciseRepo
+@inject IWorkoutRepository WorkoutRepo
+
+<section data-testid="summary" class="space-y-4 rounded-2xl bg-neutral-900 p-4">
+    <h2 class="text-xl font-bold">Workout done 💪</h2>
+    @if (_report is not null)
+    {
+        <div>
+            <h3 class="mb-1 text-xs font-semibold uppercase tracking-wide text-neutral-500">Sets per body part</h3>
+            <ul class="space-y-1">
+                @foreach (var part in _report.BodyParts.Where(b => b.Sets > 0).OrderByDescending(b => b.Sets))
+                {
+                    <li class="flex justify-between text-lg"><span>@part.BodyPart</span><span class="tabular-nums">@part.Sets.ToString("0.#") sets</span></li>
+                }
+            </ul>
+        </div>
+    }
+    @if (_prExercises.Count > 0)
+    {
+        <div>
+            <h3 class="mb-1 text-xs font-semibold uppercase tracking-wide text-neutral-500">New records</h3>
+            <ul>
+                @foreach (var name in _prExercises)
+                {
+                    <li class="text-lime-300">🏆 @name</li>
+                }
+            </ul>
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Guid WorkoutId { get; set; }
+
+    private MuscleReport? _report;
+    private List<string> _prExercises = [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var workouts = await WorkoutRepo.GetAllAsync();
+        var workout = workouts.Single(w => w.Id == WorkoutId);
+        var allSets = await WorkoutRepo.GetAllSetsAsync();
+        var exercises = (await ExerciseRepo.GetAllAsync(includeArchived: true)).ToDictionary(e => e.Id);
+        var day = Periods.LocalDate(workout.StartedAt, TimeZoneInfo.Local);
+
+        _report = MuscleVolume.Compute(new Period(day, day), [workout], allSets, exercises, TimeZoneInfo.Local);
+        _prExercises = allSets.Where(s => s.WorkoutId == WorkoutId).Select(s => s.ExerciseId).Distinct()
+            .Where(exercises.ContainsKey).Select(id => exercises[id])
+            .Where(e => ExerciseProgress.Build(e, workouts, allSets).Any(p => p.WorkoutId == WorkoutId && p.HasPr))
+            .Select(e => e.Name)
+            .ToList();
+    }
+}
