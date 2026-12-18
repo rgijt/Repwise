@@ -49,41 +49,70 @@
         </div>
     }
 
+    <button type="button" data-testid="panel-handle" aria-label="Show exercises" @onclick="() => _listOpen = true"
+            @onpointerdown="HandleDown" @onpointerup="HandleUp"
+            class="fixed inset-x-0 bottom-[calc(7.75rem+env(safe-area-inset-bottom))] z-30 hidden h-7 touch-none items-center justify-center pointer-coarse:flex">
+        <span class="h-1.5 w-12 rounded-full bg-neutral-600"></span>
+    </button>
+
     @if (_listOpen)
     {
-        <div class="fixed inset-x-0 top-0 bottom-[calc(7.75rem+env(safe-area-inset-bottom))] z-40 flex items-end bg-black/60" @onclick="() => _listOpen = false">
+        <div class="fixed inset-0 z-50 flex items-end overflow-hidden bg-black/60" @onclick="() => _listOpen = false">
             <div data-testid="exercise-list" @onclick:stopPropagation="true"
-                 class="max-h-full w-full overflow-y-auto rounded-2xl bg-neutral-900 p-4 shadow-2xl">
-                <div class="mb-3 flex items-center justify-between">
+                 class="flex max-h-[75vh] w-full animate-slide-up flex-col rounded-t-2xl bg-neutral-900 shadow-2xl">
+                <div class="flex shrink-0 items-center justify-between px-4 pb-2 pt-3">
                     <h2 class="text-lg font-bold">@(_workout.PlanName ?? "Exercises")</h2>
                     <button type="button" data-testid="close-list" @onclick="() => _listOpen = false"
                             class="min-h-11 px-3 font-semibold text-neutral-400">Close</button>
                 </div>
-                <ol class="space-y-1">
-                    @for (var i = 0; i < _order.Count; i++)
+                <ol data-testid="list-rows" class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4"
+                    @onpointermove="DragMove" @onpointerup="DragEnd" @onpointercancel="DragCancel">
+                    @{ var rows = ListOrder(); }
+                    @for (var i = 0; i < rows.Count; i++)
                     {
-                        var position = i;
-                        var item = _order[i];
-                        var isCurrent = i == _index;
+                        var item = rows[i];
+                        var position = _order.IndexOf(item);
+                        var isCurrent = position == _index;
                         var isDone = _sets.Any(s => s.ExerciseId == item.Id);
-                        <li @key="item.Id">
+                        var listed = _workout.ExerciseIds.Contains(item.Id);
+                        var isDragged = _drag?.ExerciseId == item.Id;
+                        <li @key="item.Id" data-testid="list-row"
+                            class="relative flex h-14 items-center gap-1 rounded-xl @(isCurrent ? "bg-neutral-800" : "") @(isDragged ? "z-10 bg-neutral-700 shadow-lg ring-1 ring-lime-400/60" : "")"
+                            style="@(isDragged ? DragOffsetStyle() : null)">
+                            @if (listed)
+                            {
+                                <span data-testid="drag-handle" aria-label="Drag @item.Name to reorder" role="button"
+                                      @onpointerdown="e => DragStart(item.Id, e)"
+                                      class="flex size-11 shrink-0 cursor-grab touch-none items-center justify-center text-xl leading-none text-neutral-500">⠿</span>
+                            }
+                            else
+                            {
+                                <span class="size-11 shrink-0"></span>
+                            }
                             <button type="button" data-testid="list-item" @onclick="() => JumpTo(position)"
                                     aria-current="@(isCurrent ? "true" : null)" data-done="@(isDone ? "true" : null)"
-                                    class="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left active:bg-neutral-800 @(isCurrent ? "bg-neutral-800" : "")">
+                                    class="flex h-full min-w-0 flex-1 items-center gap-3 rounded-xl pr-2 text-left active:bg-neutral-700">
                                 <span class="w-5 text-sm text-neutral-500">@(i + 1)</span>
-                                <span class="flex-1 font-medium">@item.Name</span>
+                                <span class="min-w-0 flex-1 truncate font-medium">@item.Name</span>
                                 @if (isDone)
                                 {
                                     <span class="font-bold text-lime-300">✓</span>
                                 }
                             </button>
+                            @if (!isDone)
+                            {
+                                <button type="button" data-testid="remove-from-list" aria-label="Remove @item.Name" @onclick="() => RemoveFromList(item.Id)"
+                                        class="size-11 shrink-0 rounded-xl text-lg text-neutral-500 active:bg-neutral-700">✕</button>
+                            }
                         </li>
                     }
                 </ol>
-                <button type="button" data-testid="add-exercise" @onclick="StartAdd"
-                        class="mt-3 flex min-h-12 w-full items-center justify-center rounded-xl border-2 border-dashed border-neutral-700 font-semibold text-neutral-200 active:bg-neutral-800">
-                    + Add exercise
-                </button>
+                <div class="shrink-0 border-t border-neutral-800 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+                    <button type="button" data-testid="add-exercise" @onclick="StartAdd"
+                            class="flex min-h-12 w-full items-center justify-center rounded-xl border-2 border-dashed border-neutral-700 font-semibold text-neutral-200 active:bg-neutral-800">
+                        + Add exercise
+                    </button>
+                </div>
             </div>
         </div>
     }
@@ -206,6 +235,79 @@
         await Load();
     }
 
+    private async Task RemoveFromList(Guid exerciseId)
+    {
+        if (exerciseId == _order[_index].Id)
+        {
+            await Remove();
+            return;
+        }
+        await WorkoutRepo.RemoveExerciseAsync(WorkoutId, exerciseId);
+        await StayOnCurrent(Load);
+    }
+
+    private const double RowHeightPx = 56;
+
+    private sealed record DragState(Guid ExerciseId, int Start, double StartY, double Dy, int Target);
+
+    private DragState? _drag;
+    private double _handleX, _handleY;
+
+    private void HandleDown(PointerEventArgs e)
+    {
+        _handleX = e.ClientX;
+        _handleY = e.ClientY;
+    }
+
+    private void HandleUp(PointerEventArgs e)
+    {
+        if (WorkoutFocus.IsSwipeUp(e.ClientX - _handleX, e.ClientY - _handleY)) _listOpen = true;
+    }
+
+    /// <summary>The panel's rows; while dragging, with the dragged exercise at the row it would land on.</summary>
+    private List<Exercise> ListOrder()
+    {
+        if (_drag is null) return _order;
+        var rows = _order.ToList();
+        var dragged = rows[_drag.Start];
+        rows.RemoveAt(_drag.Start);
+        rows.Insert(_drag.Target, dragged);
+        return rows;
+    }
+
+    /// <summary>Keeps the dragged row under the finger between whole-row steps.</summary>
+    private string DragOffsetStyle() =>
+        FormattableString.Invariant($"transform: translateY({_drag!.Dy - (_drag.Target - _drag.Start) * RowHeightPx}px)");
+
+    private void DragStart(Guid exerciseId, PointerEventArgs e) =>
+        _drag = new DragState(exerciseId, _order.FindIndex(x => x.Id == exerciseId), e.ClientY, 0, _order.FindIndex(x => x.Id == exerciseId));
+
+    private void DragMove(PointerEventArgs e)
+    {
+        if (_drag is null) return;
+        var dy = e.ClientY - _drag.StartY;
+        _drag = _drag with { Dy = dy, Target = WorkoutFocus.DragTarget(_drag.Start, _workout.ExerciseIds.Count, dy, RowHeightPx) };
+    }
+
+    private async Task DragEnd(PointerEventArgs e)
+    {
+        if (_drag is not { } drag) return;
+        _drag = null;
+        if (drag.Target == drag.Start) return;
+        await WorkoutRepo.MoveExerciseAsync(WorkoutId, drag.ExerciseId, drag.Target);
+        await StayOnCurrent(Load);
+    }
+
+    private void DragCancel() => _drag = null;
+
+    /// <summary>Runs <paramref name="change"/> and keeps showing the same exercise wherever it ends up in the list.</summary>
+    private async Task StayOnCurrent(Func<Task> change)
+    {
+        var current = _order[_index].Id;
+        await change();
+        _index = WorkoutFocus.Clamp(_order.FindIndex(e => e.Id == current), _order.Count);
+    }
+
     private async Task Log(Exercise exercise, LoggedValues v)
     {
         await WorkoutRepo.AddSetAsync(WorkoutId, exercise.Id, v.WeightKg, v.Reps, v.IsWarmup);
@@ -226,9 +328,7 @@
 
     private async Task Changed()
     {
-        var current = _order[_index].Id;
-        await Load();
-        _index = WorkoutFocus.Clamp(_order.FindIndex(e => e.Id == current), _order.Count);
+        await StayOnCurrent(Load);
         await OnChanged.InvokeAsync(_sets.Count);
     }
 }

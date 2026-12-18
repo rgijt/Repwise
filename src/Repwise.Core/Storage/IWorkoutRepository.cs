@@ -15,6 +15,8 @@ public interface IWorkoutRepository
     /// <summary>Puts <paramref name="toId"/> in <paramref name="fromId"/>'s place; if it is already listed, only removes fromId.</summary>
     Task<Workout> SwapExerciseAsync(Guid workoutId, Guid fromId, Guid toId);
     Task<Workout> RemoveExerciseAsync(Guid workoutId, Guid exerciseId);
+    /// <summary>Moves an exercise to <paramref name="toIndex"/> (clamped) in this workout's list; the plan is untouched.</summary>
+    Task<Workout> MoveExerciseAsync(Guid workoutId, Guid exerciseId, int toIndex);
     /// <summary>Changes start time (keeping the duration) and notes, on the latest stored workout.</summary>
     Task<Workout> UpdateDetailsAsync(Guid workoutId, DateTimeOffset startedAt, string? notes);
     /// <summary>Creates a finished workout in the past (EndedAt = startedAt).</summary>

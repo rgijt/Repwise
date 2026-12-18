@@ -204,6 +204,177 @@ public class FocusWorkoutTests : AppTestContext
         Assert.Null(items[2].GetAttribute("data-done"));
     }
 
+    private static List<string> ListNames(IRenderedComponent<WorkoutPage> cut) =>
+        cut.FindAll("[data-testid=list-item]").Select(e => e.Children[1].TextContent.Trim()).ToList();
+
+    private static AngleSharp.Dom.IElement Row(IRenderedComponent<WorkoutPage> cut, int index) =>
+        cut.FindAll("[data-testid=list-row]")[index];
+
+    [Fact]
+    public async Task List_SlidesUpFromTheBottom()
+    {
+        await StartChestDay();
+        var cut = Render<WorkoutPage>();
+        OpenList(cut);
+
+        Assert.Contains("animate-slide-up", cut.Find("[data-testid=exercise-list]").ClassList);
+    }
+
+    private static void DragRow(IRenderedComponent<WorkoutPage> cut, int row, double dy, bool release = true)
+    {
+        Row(cut, row).QuerySelector("[data-testid=drag-handle]")!.PointerDown(new PointerEventArgs { ClientY = 100, PointerId = 1 });
+        cut.Find("[data-testid=list-rows]").PointerMove(new PointerEventArgs { ClientY = 100 + dy, PointerId = 1 });
+        if (release) cut.Find("[data-testid=list-rows]").PointerUp(new PointerEventArgs { ClientY = 100 + dy, PointerId = 1 });
+    }
+
+    [Fact]
+    public async Task List_DragDown_Reorders_AndKeepsCurrentExercise()
+    {
+        var w = await StartChestDay();
+        var cut = Render<WorkoutPage>();
+        OpenList(cut);
+
+        DragRow(cut, 0, 120);
+
+        Assert.Equal(["Dumbbell Fly", "Cable Chest Press", "Incline Chest Press"], ListNames(cut));
+        Assert.Equal(ExerciseId("Incline Chest Press"), (await Workouts.GetActiveAsync())!.ExerciseIds[2]);
+        cut.Find("[data-testid=close-list]").Click();
+        Assert.Equal("Incline Chest Press", Current(cut));
+        Assert.Equal("3 of 3", cut.Find("[data-testid=focus-position]").TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task List_DragUp_Reorders()
+    {
+        await StartChestDay();
+        var cut = Render<WorkoutPage>();
+        OpenList(cut);
+
+        DragRow(cut, 2, -60);
+
+        Assert.Equal(["Incline Chest Press", "Cable Chest Press", "Dumbbell Fly"], ListNames(cut));
+    }
+
+    [Fact]
+    public async Task List_WhileDragging_ShowsNewOrder_ButSavesOnlyOnRelease()
+    {
+        await StartChestDay();
+        var cut = Render<WorkoutPage>();
+        OpenList(cut);
+
+        DragRow(cut, 0, 60, release: false);
+
+        Assert.Equal(["Dumbbell Fly", "Incline Chest Press", "Cable Chest Press"], ListNames(cut));
+        Assert.Equal(ExerciseId("Incline Chest Press"), (await Workouts.GetActiveAsync())!.ExerciseIds[0]);
+    }
+
+    [Fact]
+    public async Task List_HasDragHandles_NoArrows()
+    {
+        await StartChestDay();
+        var cut = Render<WorkoutPage>();
+        OpenList(cut);
+
+        Assert.Equal(3, cut.FindAll("[data-testid=drag-handle]").Count);
+        Assert.Empty(cut.FindAll("[data-testid=move-up]"));
+        Assert.Empty(cut.FindAll("[data-testid=move-down]"));
+    }
+
+    [Fact]
+    public async Task List_AddButton_IsOutsideTheScrollingRows()
+    {
+        await StartChestDay();
+        var cut = Render<WorkoutPage>();
+        OpenList(cut);
+
+        Assert.Empty(cut.FindAll("[data-testid=list-rows] [data-testid=add-exercise]"));
+        Assert.NotNull(cut.Find("[data-testid=exercise-list] [data-testid=add-exercise]"));
+    }
+
+    [Fact]
+    public async Task SwipeUpOnHandle_OpensList()
+    {
+        await StartChestDay();
+        var cut = Render<WorkoutPage>();
+
+        cut.Find("[data-testid=panel-handle]").PointerDown(new PointerEventArgs { ClientX = 200, ClientY = 700 });
+        cut.Find("[data-testid=panel-handle]").PointerUp(new PointerEventArgs { ClientX = 205, ClientY = 640 });
+
+        Assert.NotNull(cut.Find("[data-testid=exercise-list]"));
+    }
+
+    [Fact]
+    public async Task SwipeDownOnHandle_DoesNotOpenList()
+    {
+        await StartChestDay();
+        var cut = Render<WorkoutPage>();
+
+        cut.Find("[data-testid=panel-handle]").PointerDown(new PointerEventArgs { ClientX = 200, ClientY = 640 });
+        cut.Find("[data-testid=panel-handle]").PointerUp(new PointerEventArgs { ClientX = 200, ClientY = 700 });
+
+        Assert.Empty(cut.FindAll("[data-testid=exercise-list]"));
+    }
+
+    [Fact]
+    public async Task Handle_ShowsOnlyOnTouchScreens()
+    {
+        await StartChestDay();
+        var cut = Render<WorkoutPage>();
+
+        var classes = cut.Find("[data-testid=panel-handle]").ClassList;
+        Assert.Contains("hidden", classes);
+        Assert.Contains("pointer-coarse:flex", classes);
+    }
+
+    [Fact]
+    public async Task TapOnHandle_OpensList()
+    {
+        await StartChestDay();
+        var cut = Render<WorkoutPage>();
+
+        cut.Find("[data-testid=panel-handle]").Click();
+
+        Assert.NotNull(cut.Find("[data-testid=exercise-list]"));
+    }
+
+    [Fact]
+    public async Task List_Remove_OnlyForExercisesWithoutSets()
+    {
+        await StartChestDay();
+        var cut = Render<WorkoutPage>();
+        LogSet(cut, "50", "10");
+        OpenList(cut);
+
+        Assert.Null(Row(cut, 0).QuerySelector("[data-testid=remove-from-list]"));
+        Assert.NotNull(Row(cut, 1).QuerySelector("[data-testid=remove-from-list]"));
+    }
+
+    [Fact]
+    public async Task List_RemoveOther_KeepsCurrentExercise()
+    {
+        await StartChestDay();
+        var cut = Render<WorkoutPage>();
+        Drag(cut, -100);
+        OpenList(cut);
+
+        Row(cut, 0).QuerySelector("[data-testid=remove-from-list]")!.Click();
+
+        Assert.Equal(["Dumbbell Fly", "Cable Chest Press"], ListNames(cut));
+        Assert.Equal("Dumbbell Fly", Current(cut));
+    }
+
+    [Fact]
+    public async Task List_RemoveCurrent_ShowsTheOneTakingItsPlace()
+    {
+        await StartChestDay();
+        var cut = Render<WorkoutPage>();
+        OpenList(cut);
+
+        Row(cut, 0).QuerySelector("[data-testid=remove-from-list]")!.Click();
+
+        Assert.Equal("Dumbbell Fly", Current(cut));
+    }
+
     [Fact]
     public async Task AddFromList_JumpsToAddedExercise()
     {
