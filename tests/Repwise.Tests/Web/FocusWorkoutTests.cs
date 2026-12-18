@@ -126,6 +126,24 @@ public class FocusWorkoutTests : AppTestContext
     }
 
     [Fact]
+    public async Task TodaysSets_ThenInput_ThenRecentSets()
+    {
+        var press = ExerciseId("Incline Chest Press");
+        var past = await Workouts.CreatePastAsync(Time.GetUtcNow().AddDays(-3));
+        await Workouts.AddSetAsync(past.Id, press, 80, 8, false);
+        await StartChestDay();
+        var cut = Render<WorkoutPage>();
+
+        LogSet(cut, "82.5", "6");
+
+        var markup = cut.Find("[data-testid=exercise-card]").OuterHtml;
+        var logged = markup.IndexOf("data-testid=\"logged-set\"");
+        var input = markup.IndexOf("data-testid=\"log-set\"");
+        var recent = markup.IndexOf("data-testid=\"recent-set\"");
+        Assert.True(logged >= 0 && logged < input && input < recent, $"logged {logged}, input {input}, recent {recent}");
+    }
+
+    [Fact]
     public async Task NeverDone_ShowsNoRecentSets()
     {
         await StartChestDay();

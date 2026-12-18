@@ -31,19 +31,6 @@
         }
     </header>
 
-    @if (Recent is { Count: > 0 })
-    {
-        <div class="mb-3">
-            <h3 class="text-xs font-semibold uppercase tracking-wide text-neutral-500">Recent</h3>
-            <ul class="mt-1 space-y-0.5 text-sm tabular-nums text-neutral-300">
-                @foreach (var recent in Recent)
-                {
-                    <li data-testid="recent-set">@SetFormat.Recent(recent)</li>
-                }
-            </ul>
-        </div>
-    }
-
     @if (Sets.Count == 0 && (OnSwap.HasDelegate || OnRemove.HasDelegate))
     {
         <div class="mb-3 flex gap-2">
@@ -101,6 +88,19 @@
     {
         var prefill = SetPrefill.For(Exercise.Id, Sets, Previous?.WorkingSets ?? []);
         <SetLogger @key="Sets.Count" InitialWeightKg="prefill.WeightKg" InitialReps="prefill.Reps" OnSubmit="OnLog" />
+    }
+
+    @if (Recent is { Count: > 0 })
+    {
+        <div class="mt-4 border-t border-neutral-800 pt-3">
+            <h3 class="text-xs font-semibold uppercase tracking-wide text-neutral-500">Recent</h3>
+            <ul class="mt-1 space-y-0.5 text-sm tabular-nums text-neutral-300">
+                @foreach (var recent in Recent)
+                {
+                    <li data-testid="recent-set">@SetFormat.Recent(recent)</li>
+                }
+            </ul>
+        </div>
     }
 </section>
 
