@@ -28,9 +28,6 @@ public sealed class IndexedDbRecordStore(IJSRuntime js) : IRecordStore, IAsyncDi
     public async Task<bool> RequestPersistAsync() =>
         await (await Module()).InvokeAsync<bool>("requestPersist");
 
-    public async Task DownloadFileAsync(string fileName, string text) =>
-        await (await Module()).InvokeVoidAsync("downloadFile", fileName, text);
-
     public async ValueTask DisposeAsync()
     {
         if (_module is not null) await (await _module).DisposeAsync();

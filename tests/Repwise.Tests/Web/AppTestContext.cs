@@ -1,7 +1,9 @@
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Repwise.Core.Backup;
 using Repwise.Core.Storage;
+using Repwise.Web.Services;
 using Repwise.Tests.Support;
 
 namespace Repwise.Tests.Web;
@@ -22,6 +24,8 @@ public abstract class AppTestContext : BunitContext
         Services.AddSingleton<IRecordStore>(Store);
         Services.AddSingleton<IExerciseRepository>(Exercises);
         Services.AddSingleton<IWorkoutRepository>(Workouts);
+        Services.AddSingleton(new BackupService(Store, Time));
+        Services.AddSingleton<FileDownloader>();
         JSInterop.Mode = JSRuntimeMode.Loose;
         Exercises.EnsureSeededAsync().GetAwaiter().GetResult();
     }

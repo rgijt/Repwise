@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
+using Repwise.Core.Backup;
 using Repwise.Core.Storage;
 using Repwise.Web;
 using Repwise.Web.Services;
@@ -13,6 +14,8 @@ builder.Services.AddSingleton<IndexedDbRecordStore>();
 builder.Services.AddSingleton<IRecordStore>(sp => sp.GetRequiredService<IndexedDbRecordStore>());
 builder.Services.AddSingleton<IExerciseRepository, ExerciseRepository>();
 builder.Services.AddSingleton<IWorkoutRepository, WorkoutRepository>();
+builder.Services.AddSingleton<BackupService>();
+builder.Services.AddSingleton<FileDownloader>();
 
 var host = builder.Build();
 
