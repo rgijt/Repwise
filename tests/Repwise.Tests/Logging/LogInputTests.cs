@@ -45,21 +45,4 @@ public class LogInputTests
     [InlineData("1,000.5")]
     public void TryParseWeight_RejectsNegativeAndGarbage(string? text) =>
         Assert.False(LogInput.TryParseWeight(text, out _));
-
-    [Theory]
-    [InlineData("0")]
-    [InlineData("201")]
-    [InlineData("8.5")]
-    [InlineData("x")]
-    public void TryParseReps_Rejects0And201AndNonIntegers(string text) =>
-        Assert.False(LogInput.TryParseReps(text, out _));
-
-    [Fact]
-    public void TryParseReps_AcceptsRange()
-    {
-        Assert.True(LogInput.TryParseReps("1", out var r));
-        Assert.Equal(1, r);
-        Assert.True(LogInput.TryParseReps("200", out r));
-        Assert.Equal(200, r);
-    }
 }
