@@ -183,9 +183,8 @@ public class PlanWorkoutTests : AppTestContext
         var w = await FinishedChestDay_WithOnlyDumbbellFly();
         var cut = Render<WorkoutDetail>(p => p.Add(x => x.Id, w.Id));
 
-        Card(cut, "Dumbbell Fly").QuerySelector("[data-testid=logged-set]")!.Click();
-        cut.Find("[data-testid=delete-set]").Click();
-        if (cut.FindAll("[data-testid=delete-set]").Count > 0) cut.Find("[data-testid=delete-set]").Click();
+        Card(cut, "Dumbbell Fly").QuerySelector("[data-testid=set-menu]")!.Click();
+        cut.Find("[data-testid=set-remove]").Click();
 
         Assert.Empty(await Workouts.GetSetsAsync(w.Id));
         Assert.Equal(["Dumbbell Fly"], Names(cut));

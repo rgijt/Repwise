@@ -51,9 +51,9 @@
 
     @if (_listOpen)
     {
-        <div class="fixed inset-0 z-40 flex items-end bg-black/60" @onclick="() => _listOpen = false">
+        <div class="fixed inset-x-0 top-0 bottom-[calc(7.75rem+env(safe-area-inset-bottom))] z-40 flex items-end bg-black/60" @onclick="() => _listOpen = false">
             <div data-testid="exercise-list" @onclick:stopPropagation="true"
-                 class="max-h-[80vh] w-full overflow-y-auto rounded-t-2xl bg-neutral-900 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+                 class="max-h-full w-full overflow-y-auto rounded-2xl bg-neutral-900 p-4 shadow-2xl">
                 <div class="mb-3 flex items-center justify-between">
                     <h2 class="text-lg font-bold">@(_workout.PlanName ?? "Exercises")</h2>
                     <button type="button" data-testid="close-list" @onclick="() => _listOpen = false"
