@@ -30,14 +30,29 @@ public class RecentSetsTests
     }
 
     [Fact]
-    public void LeavesOutWarmups_CurrentAndLaterWorkouts_AndDeleted()
+    public void IncludesEverySet_WarmupsToo()
+    {
+        var dips = W(Today.AddDays(-2));
+        WorkoutSet[] sets =
+        [
+            S(0, 10, warmup: true, workout: dips.Id, exercise: Bench, order: 1),
+            S(10, 8, workout: dips.Id, exercise: Bench, order: 2),
+            S(10, 6, workout: dips.Id, exercise: Bench, order: 3),
+        ];
+
+        var recent = RecentSets.For(Bench, Current, [Current, dips], sets);
+
+        Assert.Equal([(10m, 6, false), (10m, 8, false), (0m, 10, true)], recent.Select(r => (r.Set.WeightKg, r.Set.Reps, r.Set.IsWarmup)));
+    }
+
+    [Fact]
+    public void LeavesOutCurrentAndLaterWorkouts_AndDeleted()
     {
         var earlier = W(Today.AddDays(-2));
         var deleted = W(Today.AddDays(-1), deleted: true);
         var later = W(Today.AddDays(1));
         WorkoutSet[] sets =
         [
-            S(60, 12, warmup: true, workout: earlier.Id, exercise: Bench, order: 2),
             S(80, 8, workout: earlier.Id, exercise: Bench, order: 1),
             S(80, 5, workout: earlier.Id, exercise: Bench, order: 3) with { DeletedAt = Today },
             S(85, 6, workout: deleted.Id, exercise: Bench),

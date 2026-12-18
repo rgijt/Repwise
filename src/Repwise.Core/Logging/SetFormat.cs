@@ -24,7 +24,16 @@ public static class SetFormat
         return elapsed.TotalHours >= 1 ? $@"{(int)elapsed.TotalHours}:{elapsed:mm\:ss}" : elapsed.ToString(@"m\:ss");
     }
 
-    /// <summary>"12 Dec · 80 kg × 8".</summary>
-    public static string Recent(RecentSet recent) =>
-        $"{recent.Date.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture)} · {Kg(recent.Set.WeightKg)} kg × {recent.Set.Reps}";
+    /// <summary>"12 Dec · 80 kg × 8", or "12 Dec · BW + 10 kg × 8" for a bodyweight exercise.</summary>
+    public static string Recent(RecentSet recent, ProgressionType type = ProgressionType.Weighted) =>
+        $"{recent.Date.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture)} · {Entry(recent.Set, type)}";
+
+    /// <summary>One set: "80 kg × 8"; bodyweight "BW × 10" or "BW + 10 kg × 8"; assisted "20 kg assist × 8".</summary>
+    public static string Entry(WorkoutSet set, ProgressionType type) => type switch
+    {
+        ProgressionType.Bodyweight when set.WeightKg == 0 => $"BW × {set.Reps}",
+        ProgressionType.Bodyweight => $"BW + {Kg(set.WeightKg)} kg × {set.Reps}",
+        ProgressionType.Assisted => $"{Kg(set.WeightKg)} kg assist × {set.Reps}",
+        _ => $"{Kg(set.WeightKg)} kg × {set.Reps}",
+    };
 }

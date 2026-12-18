@@ -64,8 +64,9 @@ During a workout the owner wants to look at **one exercise at a time**, not a lo
 
 ### Recent sets
 
-- The **three most recent working sets** (warm-ups left out) of that exercise from workouts that started before this one, newest first, across workouts.
-- Each line: short date and the set, e.g. `12 Dec · 80 kg × 8`.
+- The **three most recent sets**, warm-ups included (marked W), of that exercise from workouts that started before this one, newest first, across workouts. *(Owner correction: every set counts, e.g. a bodyweight warm-up plus two weighted sets of dips is three entries.)*
+- Each line: short date and the set, e.g. `12 Dec · 80 kg × 8`; bodyweight exercises read `BW × 10` or `BW + 10 kg × 8`.
+- An **All logs ›** link opens `/exercises/{id}/log?from=workout`: every set of the exercise, grouped per workout, newest first. Its **‹ Back to workout** button returns to `/?exercise={id}`, which opens the workout on that same exercise.
 - Never done: nothing shown (as today).
 
 ### Timer
@@ -96,7 +97,7 @@ During a workout the owner wants to look at **one exercise at a time**, not a lo
 
 ## Calls I made (owner may correct)
 
-- Recent sets leave warm-ups out and may span several workouts.
+- Recent sets may span several workouts. (Warm-ups were left out at first; the owner asked for them back.)
 - Progress counts the workout's current list, not the original plan, so a swapped exercise counts once done.
 - A small "3 of 7" position on the exercise screen, also in empty workouts.
 - The list button is labelled "Plan" in plan workouts and "Exercises" otherwise; add lives in that list.

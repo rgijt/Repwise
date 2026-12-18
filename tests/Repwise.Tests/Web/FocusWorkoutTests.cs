@@ -1,4 +1,6 @@
 using Bunit;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Components.Web;
 using Repwise.Core.Domain;
 using Repwise.Web.Pages;
@@ -122,7 +124,47 @@ public class FocusWorkoutTests : AppTestContext
         var cut = Render<WorkoutPage>();
 
         var lines = cut.FindAll("[data-testid=recent-set]").Select(e => e.TextContent.Trim().Split(" · ")[1]).ToList();
-        Assert.Equal(["80 kg × 7", "80 kg × 8", "72.5 kg × 9"], lines.Select(l => l.Replace(',', '.')));
+        Assert.Equal(["80 kg × 7", "80 kg × 8", "60 kg × 12 W"], lines.Select(l => l.Replace(',', '.')));
+    }
+
+    [Fact]
+    public async Task RecentSets_Bodyweight_ShowsEverySetOfLastWorkout()
+    {
+        var dip = ExerciseId("Dip");
+        var past = await Workouts.CreatePastAsync(Time.GetUtcNow().AddDays(-3));
+        await Workouts.AddSetAsync(past.Id, dip, 0, 10, true);
+        await Workouts.AddSetAsync(past.Id, dip, 10, 8, false);
+        await Workouts.AddSetAsync(past.Id, dip, 10, 6, false);
+        await Workouts.StartAsync(await Plans.SaveAsync(new WorkoutPlan { Id = Guid.NewGuid(), Name = "Dips", ExerciseIds = [dip] }));
+
+        var cut = Render<WorkoutPage>();
+
+        var lines = cut.FindAll("[data-testid=recent-set]").Select(e => e.TextContent.Trim().Split(" · ")[1]).ToList();
+        Assert.Equal(["BW + 10 kg × 6", "BW + 10 kg × 8", "BW × 10 W"], lines);
+    }
+
+    [Fact]
+    public async Task RecentSets_LinkToAllLogs_FromWorkout()
+    {
+        var press = ExerciseId("Incline Chest Press");
+        var past = await Workouts.CreatePastAsync(Time.GetUtcNow().AddDays(-3));
+        await Workouts.AddSetAsync(past.Id, press, 80, 8, false);
+        await StartChestDay();
+
+        var cut = Render<WorkoutPage>();
+
+        Assert.Equal($"exercises/{press}/log?from=workout", cut.Find("[data-testid=all-logs]").GetAttribute("href"));
+    }
+
+    [Fact]
+    public async Task ExerciseQuery_OpensThatExercise()
+    {
+        await StartChestDay();
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"/?exercise={ExerciseId("Cable Chest Press")}");
+
+        var cut = Render<WorkoutPage>();
+
+        Assert.Equal("Cable Chest Press", Current(cut));
     }
 
     [Fact]

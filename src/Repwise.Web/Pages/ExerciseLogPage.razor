@@ -1,0 +1,87 @@
+@page "/exercises/{ExerciseId:guid}/log"
+@inject IWorkoutRepository WorkoutRepo
+@inject IExerciseRepository ExerciseRepo
+
+<PageTitle>@(_exercise?.Name ?? "Exercise") log · Repwise</PageTitle>
+
+@if (FromWorkout)
+{
+    <a data-testid="log-back" href="./?exercise=@ExerciseId"
+       class="mb-3 inline-flex min-h-11 items-center rounded-xl border border-neutral-700 px-4 font-semibold text-lime-300 active:bg-neutral-800">‹ Back to workout</a>
+}
+else
+{
+    <a data-testid="log-back" href="progress/@ExerciseId" class="mb-2 inline-flex min-h-10 items-center text-sm text-neutral-400">‹ Progress</a>
+}
+
+@if (_exercise is null)
+{
+    <p class="text-neutral-500">@(_missing ? "Exercise not found." : "Loading…")</p>
+}
+else
+{
+    <h1 class="text-2xl font-bold">@_exercise.Name</h1>
+    @if (_sessions.Count == 0)
+    {
+        <p class="mt-4 text-neutral-400">No sets logged yet.</p>
+    }
+    else
+    {
+        var setCount = _sessions.Sum(s => s.Sets.Count);
+        <p class="text-sm text-neutral-400">All logs · @setCount @(setCount == 1 ? "set" : "sets") in @_sessions.Count @(_sessions.Count == 1 ? "workout" : "workouts")</p>
+
+        <ul class="mt-4 space-y-2">
+            @foreach (var session in _sessions)
+            {
+                <li data-testid="log-session" class="rounded-2xl bg-neutral-900 p-3">
+                    <div class="mb-1 flex items-baseline justify-between gap-2">
+                        <span class="font-semibold">@session.Workout.StartedAt.ToLocalTime().ToString("ddd d MMM yyyy")</span>
+                        @if (session.Workout.IsActive)
+                        {
+                            <span class="rounded bg-lime-400/20 px-1.5 text-xs font-bold text-lime-300">today</span>
+                        }
+                        else if (session.Workout.PlanName is { } plan)
+                        {
+                            <span class="truncate text-xs text-neutral-500">@plan</span>
+                        }
+                    </div>
+                    <ol class="space-y-0.5">
+                        @for (var i = 0; i < session.Sets.Count; i++)
+                        {
+                            var set = session.Sets[i];
+                            <li data-testid="log-set" class="flex items-center gap-3 tabular-nums">
+                                <span class="w-5 text-sm text-neutral-500">@(i + 1)</span>
+                                <span class="text-neutral-200">@SetFormat.Entry(set, _exercise.ProgressionType)</span>
+                                @if (set.IsWarmup)
+                                {
+                                    @(" ")<span class="rounded bg-amber-400/15 px-1.5 text-xs font-semibold text-amber-300">W</span>
+                                }
+                            </li>
+                        }
+                    </ol>
+                </li>
+            }
+        </ul>
+    }
+}
+
+@code {
+    [Parameter] public Guid ExerciseId { get; set; }
+    /// <summary>"workout" when opened from the active workout: the back link then returns to it.</summary>
+    [SupplyParameterFromQuery(Name = "from")] public string? From { get; set; }
+
+    private bool FromWorkout => From == "workout";
+
+    private Exercise? _exercise;
+    private bool _missing;
+    private IReadOnlyList<ExerciseLogSession> _sessions = [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var exercises = await ExerciseRepo.GetAllAsync(includeArchived: true);
+        _exercise = exercises.FirstOrDefault(e => e.Id == ExerciseId);
+        _missing = _exercise is null;
+        if (_exercise is null) return;
+        _sessions = ExerciseLog.For(ExerciseId, await WorkoutRepo.GetAllAsync(), await WorkoutRepo.GetAllSetsAsync());
+    }
+}

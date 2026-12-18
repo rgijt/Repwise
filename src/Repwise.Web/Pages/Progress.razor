@@ -70,7 +70,10 @@ else
             <LineChart Series="ChartSeriesFor(_metric)" InvertY="_metric == ChartMetric.Assistance" />
         </div>
 
-        <h2 class="mb-2 mt-6 text-xs font-semibold uppercase tracking-wide text-neutral-500">Sessions</h2>
+        <div class="mb-2 mt-6 flex items-center justify-between gap-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wide text-neutral-500">Sessions</h2>
+            <a data-testid="all-logs" href="exercises/@_exercise.Id/log" class="-my-2 inline-flex min-h-11 items-center px-1 text-sm font-semibold text-lime-300">All logs ›</a>
+        </div>
         <ul class="space-y-2">
             @foreach (var s in Enumerable.Reverse(_sessions))
             {
