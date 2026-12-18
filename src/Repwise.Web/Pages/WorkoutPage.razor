@@ -60,7 +60,7 @@ else
         <p class="text-sm text-neutral-400">Started @_active.StartedAt.ToLocalTime().ToString("ddd d MMM, HH:mm")</p>
     </header>
 
-    <WorkoutEditor WorkoutId="_active.Id" OnChanged="count => _activeSetCount = count" />
+    <FocusWorkout WorkoutId="_active.Id" OnChanged="count => _activeSetCount = count" />
 
     <div class="h-20"></div>
     <div class="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-30 px-4 pb-2">

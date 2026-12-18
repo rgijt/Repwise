@@ -1,0 +1,231 @@
+@inject IExerciseRepository ExerciseRepo
+@inject IWorkoutRepository WorkoutRepo
+
+@if (_loaded)
+{
+    <div class="sticky top-0 z-20 -mx-4 mb-4 bg-neutral-950/95 px-4 pb-3 pt-1 backdrop-blur">
+        <div class="flex items-center justify-between gap-3">
+            <WorkoutTimer StartedAt="_workout.StartedAt" />
+            <button type="button" data-testid="exercise-list-button" @onclick="() => _listOpen = true"
+                    class="min-h-11 rounded-xl border border-neutral-700 px-4 font-semibold text-neutral-200 active:bg-neutral-800">@(_workout.PlanId is null ? "Exercises" : "Plan")</button>
+        </div>
+        @if (_workout.PlanId is not null)
+        {
+            var (done, total) = WorkoutFocus.PlanProgress(_workout, _sets);
+            <div data-testid="plan-progress" class="mt-3 flex items-center gap-3">
+                <div class="h-2 flex-1 overflow-hidden rounded-full bg-neutral-800">
+                    <div class="h-full rounded-full bg-lime-400 transition-all" style="width: @(total == 0 ? 0 : done * 100 / total)%"></div>
+                </div>
+                <span data-testid="plan-progress-text" class="text-sm tabular-nums text-neutral-400">@done / @total</span>
+            </div>
+        }
+    </div>
+
+    @if (_order.Count == 0)
+    {
+        <div data-testid="focus-empty" class="space-y-4 text-center">
+            <p class="text-neutral-400">No exercises yet.</p>
+            <button type="button" data-testid="add-exercise" @onclick="StartAdd"
+                    class="flex min-h-14 w-full items-center justify-center rounded-2xl border-2 border-dashed border-neutral-700 text-lg font-semibold text-neutral-200 active:bg-neutral-900">
+                + Add exercise
+            </button>
+        </div>
+    }
+    else
+    {
+        var exercise = _order[_index];
+        var progress = _progress[exercise.Id];
+        <div data-testid="focus-stage" class="min-h-[60vh]" @ontouchstart="TouchStart" @ontouchend="TouchEnd">
+            <div @key="exercise.Id" class="@_slide">
+                <p data-testid="focus-position" class="mb-2 text-right text-sm text-neutral-500">@(_index + 1) of @_order.Count</p>
+                <ExerciseCard Exercise="exercise"
+                              Sets="_sets.Where(s => s.ExerciseId == exercise.Id).ToList()"
+                              Previous="progress.Previous" Today="progress.Today" EarlierWorkingSets="progress.Earlier"
+                              Recent="progress.Recent"
+                              NotInPlan="WorkoutLayout.IsNotInPlan(_workout, exercise.Id)"
+                              OnSwap="StartSwap" OnRemove="Remove"
+                              OnLog="v => Log(exercise, v)" OnUpdate="Update" OnDelete="Delete" />
+            </div>
+        </div>
+    }
+
+    @if (_listOpen)
+    {
+        <div class="fixed inset-0 z-40 flex items-end bg-black/60" @onclick="() => _listOpen = false">
+            <div data-testid="exercise-list" @onclick:stopPropagation="true"
+                 class="max-h-[80vh] w-full overflow-y-auto rounded-t-2xl bg-neutral-900 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+                <div class="mb-3 flex items-center justify-between">
+                    <h2 class="text-lg font-bold">@(_workout.PlanName ?? "Exercises")</h2>
+                    <button type="button" data-testid="close-list" @onclick="() => _listOpen = false"
+                            class="min-h-11 px-3 font-semibold text-neutral-400">Close</button>
+                </div>
+                <ol class="space-y-1">
+                    @for (var i = 0; i < _order.Count; i++)
+                    {
+                        var position = i;
+                        var item = _order[i];
+                        var isCurrent = i == _index;
+                        var isDone = _sets.Any(s => s.ExerciseId == item.Id);
+                        <li @key="item.Id">
+                            <button type="button" data-testid="list-item" @onclick="() => JumpTo(position)"
+                                    aria-current="@(isCurrent ? "true" : null)" data-done="@(isDone ? "true" : null)"
+                                    class="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left active:bg-neutral-800 @(isCurrent ? "bg-neutral-800" : "")">
+                                <span class="w-5 text-sm text-neutral-500">@(i + 1)</span>
+                                <span class="flex-1 font-medium">@item.Name</span>
+                                @if (isDone)
+                                {
+                                    <span class="font-bold text-lime-300">✓</span>
+                                }
+                            </button>
+                        </li>
+                    }
+                </ol>
+                <button type="button" data-testid="add-exercise" @onclick="StartAdd"
+                        class="mt-3 flex min-h-12 w-full items-center justify-center rounded-xl border-2 border-dashed border-neutral-700 font-semibold text-neutral-200 active:bg-neutral-800">
+                    + Add exercise
+                </button>
+            </div>
+        </div>
+    }
+
+    @if (_picking)
+    {
+        <ExercisePicker OnPicked="Picked" OnCancel="() => _picking = false" />
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public Guid WorkoutId { get; set; }
+    /// <summary>Raised after a set is added, changed or deleted, with this workout's set count.</summary>
+    [Parameter] public EventCallback<int> OnChanged { get; set; }
+
+    private sealed record CardProgress(SessionProgress? Previous, SessionProgress? Today, IReadOnlyList<WorkoutSet> Earlier, IReadOnlyList<RecentSet> Recent);
+
+    private bool _loaded;
+    private bool _picking;
+    private bool _listOpen;
+    private bool _swapping;
+    private Workout _workout = default!;
+    private List<WorkoutSet> _sets = [];
+    private List<Exercise> _order = [];
+    private Dictionary<Guid, CardProgress> _progress = [];
+    private int _index;
+    private string _slide = "";
+    private double _touchX, _touchY;
+    private Guid _loadedFor;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedFor == WorkoutId) return;
+        await Load();
+        _index = WorkoutFocus.StartIndex(_order.Select(e => e.Id).ToList(), _sets);
+        _loadedFor = WorkoutId;
+    }
+
+    private async Task Load()
+    {
+        var workouts = await WorkoutRepo.GetAllAsync();
+        _workout = workouts.Single(w => w.Id == WorkoutId);
+        var allSets = await WorkoutRepo.GetAllSetsAsync();
+        var exercises = (await ExerciseRepo.GetAllAsync(includeArchived: true)).ToDictionary(e => e.Id);
+        _sets = allSets.Where(s => s.WorkoutId == WorkoutId).OrderBy(s => s.Order).ToList();
+
+        _order = WorkoutLayout.CardOrder(_workout, _sets)
+            .Where(exercises.ContainsKey).Select(id => exercises[id]).ToList();
+
+        _progress = _order.ToDictionary(e => e.Id, e =>
+        {
+            var sessions = ExerciseProgress.Build(e, workouts, allSets);
+            var before = sessions.Where(p => p.WorkoutId != WorkoutId && p.Date < _workout.StartedAt).ToList();
+            return new CardProgress(
+                before.LastOrDefault(),
+                sessions.FirstOrDefault(p => p.WorkoutId == WorkoutId),
+                before.SelectMany(p => p.WorkingSets).ToList(),
+                RecentSets.For(e.Id, _workout, workouts, allSets));
+        });
+        _index = WorkoutFocus.Clamp(_index, _order.Count);
+        _loaded = true;
+    }
+
+    private void TouchStart(TouchEventArgs e)
+    {
+        if (e.Touches.Length == 0) return;
+        _touchX = e.Touches[0].ClientX;
+        _touchY = e.Touches[0].ClientY;
+    }
+
+    private void TouchEnd(TouchEventArgs e)
+    {
+        if (e.ChangedTouches.Length == 0) return;
+        var next = WorkoutFocus.Swipe(_index, _order.Count, e.ChangedTouches[0].ClientX - _touchX, e.ChangedTouches[0].ClientY - _touchY);
+        if (next == _index) return;
+        _slide = next > _index ? "animate-slide-from-right" : "animate-slide-from-left";
+        _index = next;
+    }
+
+    private void JumpTo(int index)
+    {
+        _slide = "";
+        _index = index;
+        _listOpen = false;
+    }
+
+    private void StartAdd()
+    {
+        _swapping = false;
+        _listOpen = false;
+        _picking = true;
+    }
+
+    private void StartSwap()
+    {
+        _swapping = true;
+        _picking = true;
+    }
+
+    private async Task Picked(Exercise exercise)
+    {
+        _picking = false;
+        if (_swapping)
+            await WorkoutRepo.SwapExerciseAsync(WorkoutId, _order[_index].Id, exercise.Id);
+        else
+            await WorkoutRepo.AddExerciseAsync(WorkoutId, exercise.Id);
+        _swapping = false;
+        await Load();
+        _slide = "";
+        _index = WorkoutFocus.Clamp(_order.FindIndex(e => e.Id == exercise.Id), _order.Count);
+    }
+
+    private async Task Remove()
+    {
+        await WorkoutRepo.RemoveExerciseAsync(WorkoutId, _order[_index].Id);
+        _slide = "";
+        await Load();
+    }
+
+    private async Task Log(Exercise exercise, LoggedValues v)
+    {
+        await WorkoutRepo.AddSetAsync(WorkoutId, exercise.Id, v.WeightKg, v.Reps, v.IsWarmup);
+        await Changed();
+    }
+
+    private async Task Update(WorkoutSet set)
+    {
+        await WorkoutRepo.UpdateSetAsync(set);
+        await Changed();
+    }
+
+    private async Task Delete(WorkoutSet set)
+    {
+        await WorkoutRepo.DeleteSetAsync(set.Id);
+        await Changed();
+    }
+
+    private async Task Changed()
+    {
+        var current = _order[_index].Id;
+        await Load();
+        _index = WorkoutFocus.Clamp(_order.FindIndex(e => e.Id == current), _order.Count);
+        await OnChanged.InvokeAsync(_sets.Count);
+    }
+}
