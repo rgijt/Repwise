@@ -61,6 +61,7 @@
     private int? _reps;
     private bool _isWarmup;
     private string? _error;
+    private bool _submitting;
 
     protected override void OnInitialized()
     {
@@ -71,20 +72,19 @@
 
     private void StepReps(int delta) => _reps = Math.Max(1, (_reps ?? InitialReps) + delta);
 
-    private bool _submitting;
-
-    private async Task Delete()
+    /// <summary>Ignores a second tap while the set is still being saved.</summary>
+    private async Task Once(Func<Task> action)
     {
         if (_submitting) return;
         _submitting = true;
-        try { await OnDelete.InvokeAsync(); }
+        try { await action(); }
         finally { _submitting = false; }
     }
 
-    private async Task Submit()
+    private Task Delete() => Once(() => OnDelete.InvokeAsync());
+
+    private Task Submit() => Once(async () =>
     {
-        // A second tap while the set is still being saved is ignored.
-        if (_submitting) return;
         if (!LogInput.TryParseWeight(_weight, out var kg))
         {
             _error = "Enter a weight in kg, like 82.5 (0 for bodyweight).";
@@ -96,8 +96,6 @@
             return;
         }
         _error = null;
-        _submitting = true;
-        try { await OnSubmit.InvokeAsync(new LoggedValues(kg, _reps.Value, _isWarmup)); }
-        finally { _submitting = false; }
-    }
+        await OnSubmit.InvokeAsync(new LoggedValues(kg, _reps.Value, _isWarmup));
+    });
 }

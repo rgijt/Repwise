@@ -77,4 +77,20 @@ public class SetLoggerTests : BunitContext
 
         Assert.Equal("7", cut.Find("[data-testid=reps-input]").GetAttribute("value"));
     }
+
+    [Fact]
+    public void DeleteSet_DoubleTap_DeletesOnce()
+    {
+        var deletes = 0;
+        var saving = new TaskCompletionSource();
+        var cut = Render<SetLogger>(p => p
+            .Add(x => x.IsEdit, true)
+            .Add(x => x.OnDelete, async () => { deletes++; await saving.Task; }));
+
+        cut.Find("[data-testid=delete-set]").Click();
+        cut.Find("[data-testid=delete-set]").Click();
+        saving.SetResult();
+
+        Assert.Equal(1, deletes);
+    }
 }
