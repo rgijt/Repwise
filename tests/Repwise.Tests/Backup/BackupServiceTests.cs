@@ -28,6 +28,10 @@ public class BackupServiceTests
         await workouts.AddSetAsync(w.Id, SeedExercises.All[0].Id, 82.5m, 6, false);
         var deleted = await workouts.AddSetAsync(w.Id, SeedExercises.All[0].Id, 40, 10, true);
         await workouts.DeleteSetAsync(deleted.Id);
+        var plans = new PlanRepository(_store, _time);
+        await plans.SaveAsync(new WorkoutPlan { Id = Guid.NewGuid(), Name = "Chest day", ExerciseIds = [SeedExercises.All[0].Id] });
+        var old = await plans.SaveAsync(new WorkoutPlan { Id = Guid.NewGuid(), Name = "Old plan" });
+        await plans.DeleteAsync(old.Id);
         return await Snapshot();
     }
 
@@ -37,6 +41,7 @@ public class BackupServiceTests
         exercises = (await _store.GetAllAsync<Exercise>(StoreNames.Exercises)).OrderBy(e => e.Id),
         workouts = (await _store.GetAllAsync<Workout>(StoreNames.Workouts)).OrderBy(e => e.Id),
         sets = (await _store.GetAllAsync<WorkoutSet>(StoreNames.Sets)).OrderBy(e => e.Id),
+        plans = (await _store.GetAllAsync<WorkoutPlan>(StoreNames.Plans)).OrderBy(e => e.Id),
     });
 
     private async Task ClearAll()
@@ -44,6 +49,7 @@ public class BackupServiceTests
         await _store.ClearAsync(StoreNames.Exercises);
         await _store.ClearAsync(StoreNames.Workouts);
         await _store.ClearAsync(StoreNames.Sets);
+        await _store.ClearAsync(StoreNames.Plans);
     }
 
     [Fact]
@@ -65,7 +71,8 @@ public class BackupServiceTests
         await SeedData();
         using var doc = JsonDocument.Parse(await Backup.ExportAsync());
 
-        Assert.Equal(1, doc.RootElement.GetProperty("schemaVersion").GetInt32());
+        Assert.Equal(2, doc.RootElement.GetProperty("schemaVersion").GetInt32());
+        Assert.Contains(doc.RootElement.GetProperty("plans").EnumerateArray(), p => p.GetProperty("name").GetString() == "Chest day");
         Assert.Equal(_time.GetUtcNow(), doc.RootElement.GetProperty("exportedAt").GetDateTimeOffset());
         Assert.Contains(doc.RootElement.GetProperty("exercises").EnumerateArray(),
             e => e.GetProperty("equipment").GetString() == "Machine");
@@ -78,6 +85,8 @@ public class BackupServiceTests
     [InlineData("""{"schemaVersion":1,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[]}""")]
     [InlineData("""{"schemaVersion":1,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[{"name":"x"}],"workouts":[],"sets":[]}""")]
     [InlineData("""[1,2,3]""")]
+    [InlineData("""{"schemaVersion":3,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[]}""")]
+    [InlineData("""{"schemaVersion":2,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[{"name":"x"}]}""")]
     public async Task Import_Invalid_Throws_AndLeavesDataUntouched(string json)
     {
         var before = await SeedData();
@@ -110,5 +119,33 @@ public class BackupServiceTests
         await Backup.ImportAsync(json);
 
         Assert.DoesNotContain(await _store.GetAllAsync<Exercise>(StoreNames.Exercises), e => e.Id == extra.Id);
+    }
+
+    [Fact]
+    public async Task Import_Version1_RestoresData_AndClearsPlans()
+    {
+        await SeedData();
+        using var exported = JsonDocument.Parse(await Backup.ExportAsync());
+        var v1 = JsonSerializer.Serialize(new
+        {
+            schemaVersion = 1,
+            exportedAt = exported.RootElement.GetProperty("exportedAt"),
+            exercises = exported.RootElement.GetProperty("exercises"),
+            workouts = exported.RootElement.GetProperty("workouts"),
+            sets = exported.RootElement.GetProperty("sets"),
+        });
+
+        await Backup.ImportAsync(v1);
+
+        Assert.Empty(await _store.GetAllAsync<WorkoutPlan>(StoreNames.Plans));
+        Assert.Single(await _store.GetAllAsync<Workout>(StoreNames.Workouts));
+    }
+
+    [Fact]
+    public async Task Import_NewerVersion_SaysWhichVersionsWork()
+    {
+        var e = await Assert.ThrowsAsync<BackupFormatException>(() => Backup.ImportAsync(
+            """{"schemaVersion":3,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[]}"""));
+        Assert.Contains("versions 1 and 2", e.Message);
     }
 }
