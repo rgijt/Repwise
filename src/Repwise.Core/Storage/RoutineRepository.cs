@@ -51,50 +51,30 @@ public sealed class RoutineRepository(IRecordStore store, TimeProvider time) : I
     });
 
     public Task<Routine> SkipAsync(Guid id, DateOnly date) =>
-        Change(id, r => { Changeable(r, date); return [new(date, DayChangeKind.Skip)]; });
+        Change(id, r => { Changeable(r, date); return new(date, DayChangeKind.Skip); });
 
     public Task<Routine> ReplaceAsync(Guid id, DateOnly date, Guid? planId) =>
-        Change(id, r => { Changeable(r, date); return [new(date, DayChangeKind.Replace, planId)]; });
-
-    public Task<Routine> TradeAsync(Guid id, DateOnly date, DateOnly otherDate) => Change(id, r =>
-    {
-        if (date == otherDate) Fail("Pick a different day to trade with.");
-        Changeable(r, date);
-        Changeable(r, otherDate);
-        return [new(date, DayChangeKind.Trade, OtherDate: otherDate), new(otherDate, DayChangeKind.Trade, OtherDate: date)];
-    });
+        Change(id, r => { Changeable(r, date); return new(date, DayChangeKind.Replace, planId); });
 
     public Task<Routine> UndoAsync(Guid id, DateOnly date) => Locked(async () =>
     {
         var routine = await Required(id);
-        var change = routine.Changes.FirstOrDefault(c => c.Date == date);
-        if (change is null) return routine;
-
-        var remove = change is { Kind: DayChangeKind.Trade, OtherDate: { } other } ? new[] { date, other } : [date];
-        return await Put(routine with { Changes = routine.Changes.Where(c => !remove.Contains(c.Date)).ToList() });
+        if (routine.Changes.All(c => c.Date != date)) return routine;
+        return await Put(routine with { Changes = routine.Changes.Where(c => c.Date != date).ToList() });
     });
 
-    /// <summary>
-    /// Validates through <paramref name="entries"/> (which throws on refusal) and appends what it returns.
-    /// Entries left on those dates no longer have any effect (a trade whose other side fell outside the
-    /// routine), so they are dropped together with their other side.
-    /// </summary>
-    private Task<Routine> Change(Guid id, Func<Routine, RoutineDayChange[]> entries) => Locked(async () =>
+    /// <summary>Validates through <paramref name="entry"/> (which throws on refusal) and appends what it returns.</summary>
+    private Task<Routine> Change(Guid id, Func<Routine, RoutineDayChange> entry) => Locked(async () =>
     {
         var routine = await Required(id);
-        var added = entries(routine);
-        var stale = routine.Changes.Where(c => added.Any(a => a.Date == c.Date))
-            .SelectMany(c => c.OtherDate is { } other ? new[] { c.Date, other } : [c.Date])
-            .ToHashSet();
-        return await Put(routine with { Changes = [.. routine.Changes.Where(c => !stale.Contains(c.Date)), .. added] });
+        return await Put(routine with { Changes = [.. routine.Changes, entry(routine)] });
     });
 
     private void Changeable(Routine routine, DateOnly date)
     {
         if (date < Today) Fail("Past days can't be changed.");
         if (!RoutineSchedule.Covers(routine, date)) Fail("This day is outside the routine.");
-        // Only a change that still has an effect counts; an ignored trade leaves the day free.
-        if (RoutineSchedule.Resolve(routine, date)!.IsChanged) Fail("This day already has a change. Undo it first.");
+        if (routine.Changes.Any(c => c.Date == date)) Fail("This day already has a change. Undo it first.");
     }
 
     private async Task<Routine> Required(Guid id) =>

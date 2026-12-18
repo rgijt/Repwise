@@ -18,8 +18,6 @@ public class RoutineScheduleTests
         Changes = changes,
     };
 
-    private static RoutineDayChange Trade(DateOnly a, DateOnly b) => new(a, DayChangeKind.Trade, OtherDate: b);
-    private static RoutineDayChange[] TradePair(DateOnly a, DateOnly b) => [Trade(a, b), Trade(b, a)];
 
     [Fact]
     public void Resolve_BeforeStart_IsNull() => Assert.Null(RoutineSchedule.Resolve(R(), D(11, 30)));
@@ -91,31 +89,6 @@ public class RoutineScheduleTests
     {
         var day = RoutineSchedule.Resolve(R(changes: new RoutineDayChange(D(12, 1), DayChangeKind.Replace)), D(12, 1))!;
         Assert.Equal(new RoutineDay(D(12, 1), 1, RoutineDayKind.Rest, null, true), day);
-    }
-
-    [Fact]
-    public void Resolve_Trade_SwapsBaseDays()
-    {
-        var r = R(changes: TradePair(D(12, 2), D(12, 3)));
-        Assert.Equal(new RoutineDay(D(12, 2), 2, RoutineDayKind.Rest, null, true), RoutineSchedule.Resolve(r, D(12, 2)));
-        Assert.Equal(new RoutineDay(D(12, 3), 3, RoutineDayKind.Train, B, true), RoutineSchedule.Resolve(r, D(12, 3)));
-    }
-
-    [Fact]
-    public void Resolve_Trade_UsesBaseNotResolved()
-    {
-        // 12-03 is traded with 12-02 and the other side's own change is a trade too: no chaining, base day is used.
-        var r = R(changes: [.. TradePair(D(12, 2), D(12, 3)), new RoutineDayChange(D(12, 4), DayChangeKind.Replace, X)]);
-        Assert.Equal(RoutineDayKind.Rest, RoutineSchedule.Resolve(r, D(12, 2))!.Kind);
-        Assert.Equal(B, RoutineSchedule.Resolve(r, D(12, 3))!.PlanId);
-        Assert.Equal(X, RoutineSchedule.Resolve(r, D(12, 4))!.PlanId);
-    }
-
-    [Fact]
-    public void Resolve_TradeWithDateOutsideRange_IsIgnored()
-    {
-        var r = R(end: D(12, 2), changes: TradePair(D(12, 2), D(12, 3)));
-        Assert.Equal(new RoutineDay(D(12, 2), 2, RoutineDayKind.Train, B, false), RoutineSchedule.Resolve(r, D(12, 2)));
     }
 
     [Fact]

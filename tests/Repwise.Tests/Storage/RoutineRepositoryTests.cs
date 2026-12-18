@@ -107,24 +107,21 @@ public class RoutineRepositoryTests
     }
 
     [Fact]
-    public async Task Skip_Replace_Trade_StoreEntries()
+    public async Task Skip_Replace_StoreEntries()
     {
         var r = await Repo.SaveAsync(New());
         await Repo.SkipAsync(r.Id, D(12, 18));
         await Repo.ReplaceAsync(r.Id, D(12, 22), X);
-        await Repo.ReplaceAsync(r.Id, D(12, 23), null);
-        var traded = await Repo.TradeAsync(r.Id, D(12, 19), D(12, 21));
+        var changed = await Repo.ReplaceAsync(r.Id, D(12, 23), null);
 
         Assert.Equal(
             [
                 new RoutineDayChange(D(12, 18), DayChangeKind.Skip),
                 new RoutineDayChange(D(12, 22), DayChangeKind.Replace, X),
                 new RoutineDayChange(D(12, 23), DayChangeKind.Replace),
-                new RoutineDayChange(D(12, 19), DayChangeKind.Trade, OtherDate: D(12, 21)),
-                new RoutineDayChange(D(12, 21), DayChangeKind.Trade, OtherDate: D(12, 19)),
             ],
-            traded.Changes);
-        Assert.Equal(traded.Changes, (await Repo.GetAsync(r.Id))!.Changes);
+            changed.Changes);
+        Assert.Equal(changed.Changes, (await Repo.GetAsync(r.Id))!.Changes);
     }
 
     [Fact]
@@ -132,7 +129,7 @@ public class RoutineRepositoryTests
     {
         var r = await Repo.SaveAsync(New());
         Assert.Equal("Past days can't be changed.", await ChangeError(repo => repo.SkipAsync(r.Id, D(12, 17))));
-        Assert.Equal("Past days can't be changed.", await ChangeError(repo => repo.TradeAsync(r.Id, D(12, 19), D(12, 17))));
+        Assert.Equal("Past days can't be changed.", await ChangeError(repo => repo.ReplaceAsync(r.Id, D(12, 17), X)));
     }
 
     [Fact]
@@ -140,7 +137,7 @@ public class RoutineRepositoryTests
     {
         var r = await Repo.SaveAsync(New(end: D(12, 20)));
         Assert.Equal("This day is outside the routine.", await ChangeError(repo => repo.ReplaceAsync(r.Id, D(12, 21), X)));
-        Assert.Equal("This day is outside the routine.", await ChangeError(repo => repo.TradeAsync(r.Id, D(12, 19), D(12, 21))));
+        Assert.Equal("This day is outside the routine.", await ChangeError(repo => repo.SkipAsync(r.Id, D(12, 21))));
     }
 
     [Fact]
@@ -149,68 +146,19 @@ public class RoutineRepositoryTests
         var r = await Repo.SaveAsync(New());
         await Repo.SkipAsync(r.Id, D(12, 19));
         Assert.Equal("This day already has a change. Undo it first.", await ChangeError(repo => repo.SkipAsync(r.Id, D(12, 19))));
-        Assert.Equal("This day already has a change. Undo it first.", await ChangeError(repo => repo.TradeAsync(r.Id, D(12, 20), D(12, 19))));
+        Assert.Equal("This day already has a change. Undo it first.", await ChangeError(repo => repo.ReplaceAsync(r.Id, D(12, 19), X)));
     }
 
     [Fact]
-    public async Task IgnoredTrade_DoesNotBlockTheDay()
+    public async Task Undo_RemovesTheChange()
     {
         var r = await Repo.SaveAsync(New());
-        await Repo.TradeAsync(r.Id, D(12, 24), D(12, 26));
-        await Repo.SaveAsync(r with { EndDate = D(12, 25) });
-
-        var skipped = await Repo.SkipAsync(r.Id, D(12, 24));
-        Assert.Equal([new RoutineDayChange(D(12, 24), DayChangeKind.Skip)], skipped.Changes);
-
-        await Repo.UndoAsync(r.Id, D(12, 24));
-        await Repo.SaveAsync(r with { EndDate = null });
-        await Repo.TradeAsync(r.Id, D(12, 24), D(12, 26));
-        await Repo.SaveAsync(r with { EndDate = D(12, 25) });
-        var traded = await Repo.TradeAsync(r.Id, D(12, 20), D(12, 24));
-        Assert.Equal(
-            [
-                new RoutineDayChange(D(12, 20), DayChangeKind.Trade, OtherDate: D(12, 24)),
-                new RoutineDayChange(D(12, 24), DayChangeKind.Trade, OtherDate: D(12, 20)),
-            ],
-            traded.Changes);
-    }
-
-    [Fact]
-    public async Task Trade_WithItself()
-    {
-        var r = await Repo.SaveAsync(New());
-        Assert.Equal("Pick a different day to trade with.", await ChangeError(repo => repo.TradeAsync(r.Id, D(12, 19), D(12, 19))));
-    }
-
-    [Fact]
-    public async Task Undo_Trade_RemovesBothSides()
-    {
-        var r = await Repo.SaveAsync(New());
-        await Repo.TradeAsync(r.Id, D(12, 19), D(12, 21));
-
-        var undone = await Repo.UndoAsync(r.Id, D(12, 21));
-
-        Assert.Empty(undone.Changes);
-        Assert.Empty((await Repo.GetAsync(r.Id))!.Changes);
-    }
-
-    [Fact]
-    public async Task Undo_TradeWhoseOtherSideIsPast_RemovesBoth()
-    {
-        var r = await Repo.SaveAsync(New());
-        var stored = (await Repo.GetAsync(r.Id))! with
-        {
-            Changes =
-            [
-                new(D(12, 17), DayChangeKind.Trade, OtherDate: D(12, 19)),
-                new(D(12, 19), DayChangeKind.Trade, OtherDate: D(12, 17)),
-            ],
-        };
-        await _store.PutAsync(StoreNames.Routines, stored);
+        await Repo.ReplaceAsync(r.Id, D(12, 19), X);
 
         var undone = await Repo.UndoAsync(r.Id, D(12, 19));
 
         Assert.Empty(undone.Changes);
+        Assert.Empty((await Repo.GetAsync(r.Id))!.Changes);
     }
 
     [Fact]

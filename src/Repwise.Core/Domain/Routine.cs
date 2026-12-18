@@ -12,17 +12,14 @@ public sealed record Routine : Entity
     public DateOnly? EndDate { get; init; }
     /// <summary>The cycle, in order. A plan id is a training day, null a rest day. A plan may appear more than once.</summary>
     public IReadOnlyList<Guid?> Days { get; init; } = [];
-    /// <summary>Changes to single dates. At most one per date; a trade is two entries pointing at each other.</summary>
+    /// <summary>Changes to single dates. At most one per date.</summary>
     public IReadOnlyList<RoutineDayChange> Changes { get; init; } = [];
 }
 
-public enum DayChangeKind { Skip, Replace, Trade }
+public enum DayChangeKind { Skip, Replace }
 
-/// <summary>
-/// One date's change. <see cref="PlanId"/> is for Replace only (null = rest);
-/// <see cref="OtherDate"/> is for Trade only.
-/// </summary>
-public sealed record RoutineDayChange(DateOnly Date, DayChangeKind Kind, Guid? PlanId = null, DateOnly? OtherDate = null);
+/// <summary>One date's change. <see cref="PlanId"/> is for Replace only (null = rest).</summary>
+public sealed record RoutineDayChange(DateOnly Date, DayChangeKind Kind, Guid? PlanId = null);
 
 public enum RoutineDayKind { Train, Rest, Skipped }
 

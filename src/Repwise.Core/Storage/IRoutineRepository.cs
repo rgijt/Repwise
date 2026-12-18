@@ -22,7 +22,6 @@ public interface IRoutineRepository
     Task<Routine> SkipAsync(Guid id, DateOnly date);
     /// <summary>A null plan replaces the day with rest.</summary>
     Task<Routine> ReplaceAsync(Guid id, DateOnly date, Guid? planId);
-    Task<Routine> TradeAsync(Guid id, DateOnly date, DateOnly otherDate);
-    /// <summary>Removes the date's change; for a trade, both sides. Does nothing if the date has no change.</summary>
+    /// <summary>Removes the date's change. Does nothing if the date has no change.</summary>
     Task<Routine> UndoAsync(Guid id, DateOnly date);
 }

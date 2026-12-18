@@ -38,8 +38,9 @@ public class RoutineUpcomingTests : AppTestContext
     private static string What(IRenderedComponent<RoutineUpcoming> cut, string date) =>
         Row(cut, date).QuerySelector("[data-testid=day-what]")!.TextContent.Trim();
 
+    /// <summary>Opens the day's ⋯ menu.</summary>
     private static void Open(IRenderedComponent<RoutineUpcoming> cut, string date) =>
-        Row(cut, date).QuerySelector("[data-testid=day-change]")!.Click();
+        Row(cut, date).QuerySelector("[data-testid=day-menu]")!.Click();
 
     private static void Pick(IRenderedComponent<RoutineUpcoming> cut, string list, string label) =>
         cut.FindAll($"[data-testid={list}]").First(e => e.TextContent.Trim() == label).Click();
@@ -135,52 +136,6 @@ public class RoutineUpcomingTests : AppTestContext
     }
 
     [Fact]
-    public async Task Trade_MovesDays()
-    {
-        using var _ = new CultureScope("en-GB");
-        await Routine();
-        var cut = Render<RoutineUpcoming>();
-
-        Open(cut, "2026-12-19");
-        cut.Find("[data-testid=change-trade]").Click();
-        Pick(cut, "trade-option", "Mon 21 Dec · Rest");
-
-        Assert.Equal("Rest", What(cut, "2026-12-19"));
-        Assert.Equal("Legs A", What(cut, "2026-12-21"));
-        Assert.NotNull(Row(cut, "2026-12-19").QuerySelector("[data-testid=day-undo]"));
-        Assert.NotNull(Row(cut, "2026-12-21").QuerySelector("[data-testid=day-undo]"));
-    }
-
-    [Fact]
-    public async Task TradeOptions_ExcludeChangedDaysAndSelf()
-    {
-        using var _ = new CultureScope("en-GB");
-        var routine = await Routine(end: D(12, 22));
-        await Routines.SkipAsync(routine.Id, D(12, 20));
-        var cut = Render<RoutineUpcoming>();
-
-        Open(cut, "2026-12-19");
-        cut.Find("[data-testid=change-trade]").Click();
-
-        Assert.Equal(["Fri 18 Dec · Chest A", "Mon 21 Dec · Rest", "Tue 22 Dec · Chest A"],
-            cut.FindAll("[data-testid=trade-option]").Select(e => e.TextContent.Trim()));
-    }
-
-    [Fact]
-    public async Task Undo_Trade_RestoresBoth()
-    {
-        var routine = await Routine();
-        await Routines.TradeAsync(routine.Id, D(12, 19), D(12, 21));
-        var cut = Render<RoutineUpcoming>();
-
-        Row(cut, "2026-12-21").QuerySelector("[data-testid=day-undo]")!.Click();
-
-        Assert.Equal("Legs A", What(cut, "2026-12-19"));
-        Assert.Equal("Rest", What(cut, "2026-12-21"));
-        Assert.Empty((await Routines.GetAsync(routine.Id))!.Changes);
-    }
-
-    [Fact]
     public async Task DoubleTapSkip_AppliesOnce_WithoutError()
     {
         var routine = await Routine();
@@ -189,12 +144,62 @@ public class RoutineUpcomingTests : AppTestContext
         Store.Hold();
 
         cut.Find("[data-testid=change-skip]").Click();
-        cut.Find("[data-testid=change-skip]").Click();
+        // The menu closes on the first tap, so a second tap has nothing to hit.
+        Assert.Empty(cut.FindAll("[data-testid=change-skip]"));
         Store.Release();
 
         cut.WaitForAssertion(() => Assert.Equal("Skipped · Legs A", What(cut, "2026-12-19")));
         Assert.Empty(cut.FindAll("[data-testid=upcoming-error]"));
         Assert.Single((await Routines.GetAsync(routine.Id))!.Changes);
+    }
+
+    [Fact]
+    public async Task Menu_OffersSkipAndReplaceOnly()
+    {
+        await Routine();
+        var cut = Render<RoutineUpcoming>();
+
+        Assert.Equal("⋯", Row(cut, "2026-12-19").QuerySelector("[data-testid=day-menu]")!.TextContent.Trim());
+        Assert.Empty(cut.FindAll("[data-testid=day-change]"));
+        Assert.Empty(cut.FindAll("[role=menu]"));
+
+        Open(cut, "2026-12-19");
+
+        var menu = Row(cut, "2026-12-19").QuerySelector("[role=menu]")!;
+        Assert.Equal(["Skip", "Replace…"], menu.QuerySelectorAll("[role=menuitem]").Select(e => e.TextContent.Trim()));
+        Assert.Equal("true", Row(cut, "2026-12-19").QuerySelector("[data-testid=day-menu]")!.GetAttribute("aria-expanded"));
+        Assert.Empty(cut.FindAll("[data-testid=change-trade]"));
+    }
+
+    [Fact]
+    public async Task Menu_ClosesOnTapOutside_AndOnSecondTap()
+    {
+        await Routine();
+        var cut = Render<RoutineUpcoming>();
+
+        Open(cut, "2026-12-19");
+        cut.Find("[data-testid=menu-backdrop]").Click();
+        Assert.Empty(cut.FindAll("[role=menu]"));
+
+        Open(cut, "2026-12-19");
+        Open(cut, "2026-12-19");
+        Assert.Empty(cut.FindAll("[role=menu]"));
+    }
+
+    [Fact]
+    public async Task Replace_ClosesMenu_AndShowsChoicesUnderTheDay()
+    {
+        await Routine();
+        var cut = Render<RoutineUpcoming>();
+
+        Open(cut, "2026-12-19");
+        cut.Find("[data-testid=change-replace]").Click();
+
+        Assert.Empty(cut.FindAll("[role=menu]"));
+        Assert.NotEmpty(Row(cut, "2026-12-19").QuerySelectorAll("[data-testid=replace-option]"));
+        Assert.NotNull(Row(cut, "2026-12-19").QuerySelector("[data-testid=replace-cancel]"));
+        Row(cut, "2026-12-19").QuerySelector("[data-testid=replace-cancel]")!.Click();
+        Assert.Empty(cut.FindAll("[data-testid=replace-option]"));
     }
 
     [Fact]
@@ -218,8 +223,8 @@ public class RoutineUpcomingTests : AppTestContext
 
         var cut = Render<RoutineUpcoming>();
 
-        Assert.Null(Row(cut, "2026-12-18").QuerySelector("[data-testid=day-change]"));
-        Assert.NotNull(Row(cut, "2026-12-19").QuerySelector("[data-testid=day-change]"));
+        Assert.Null(Row(cut, "2026-12-18").QuerySelector("[data-testid=day-menu]"));
+        Assert.NotNull(Row(cut, "2026-12-19").QuerySelector("[data-testid=day-menu]"));
     }
 
     [Fact]

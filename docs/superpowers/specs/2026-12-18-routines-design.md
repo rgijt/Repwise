@@ -11,14 +11,14 @@ The owner trains from plans in a fixed repeating pattern, for example:
 
 Cycles do not line up with weeks, so a **routine** is an ordered list of days (each a plan or rest) that repeats from a start date. Its purpose, for now, is to **show the owner what training is expected today**. It is a guide, not a tracker.
 
-Life gets in the way: the owner may know in advance that Thursday's leg day can't happen. They can change a single date (skip it, replace it with another plan or rest, or trade it with another day) without touching the routine's pattern.
+Life gets in the way: the owner may know in advance that Thursday's leg day can't happen. They can change a single date (skip it, or replace it with another plan or rest) without touching the routine's pattern.
 
 ## Goals
 
 - Create, edit and delete routines: a name, an optional start date, an optional end date, and an ordered list of days, each a plan or rest. A plan may appear more than once.
 - At most one routine is active on any date.
 - On the Start screen, show today's expected training from the active routine, startable in one tap; on a rest day, say so.
-- See the upcoming 14 days and change any of them from today onward: skip, replace with a plan or rest, or trade with another day. Each change can be undone.
+- See the upcoming 14 days and change any of them from today onward: skip, or replace with a plan or rest. Each change can be undone. *(Trading two days was built first and removed at the owner's request: it was confusing to use.)*
 
 ## Non-goals
 
@@ -56,10 +56,8 @@ The owner chose 1.
 
 **RoutineDayChange**
 - `Date`: `DateOnly`.
-- `Kind`: `Skip`, `Replace` or `Trade`.
+- `Kind`: `Skip` or `Replace`.
 - `PlanId`: `Guid?`, for `Replace` only. `null` means "replace with rest".
-- `OtherDate`: `DateOnly?`, for `Trade` only.
-- A trade is stored as **two entries**, one on each date, each pointing to the other. Undo on either removes both.
 
 ## Resolving a date
 
@@ -70,10 +68,9 @@ A pure function in Core, for example `RoutineSchedule.Resolve(routine, date)`, r
 3. **Apply the change** for that date, if there is one:
    - `Skip`: skipped. The result remembers the base day so it can show "Skipped · Legs A".
    - `Replace`: the given plan, or rest.
-   - `Trade`: the **base day of `OtherDate`**. It uses the base day and not the resolved day, so trades never chain.
 4. The result carries: the routine, the day number in the cycle (1-based, from the base position), what to train (plan id, rest or skipped), and whether it was changed.
 
-Changes are pinned to dates and evaluated against the **current** pattern. If the owner edits the pattern later, a trade on Thursday still trades whatever Thursday and Saturday now are. Changes on dates outside the routine's current date range are kept but ignored.
+Changes are pinned to dates and evaluated against the **current** pattern. If the owner edits the pattern later, a skip on Thursday still skips whatever Thursday now is. Changes on dates outside the routine's current date range are kept but ignored.
 
 ## Behavior
 
@@ -90,13 +87,11 @@ Changes are pinned to dates and evaluated against the **current** pattern. If th
 **Upcoming list** (new page, for example `/routine`)
 - The active routine's next 14 days, starting today: date, weekday, and what's on it. Rest and skipped days are shown plainly. Changed days have a marker and **Undo**. Days past the end date are not shown.
 - With no active routine but a scheduled one in the future, it shows that one from its start date. *(My call.)* Otherwise it says there is no routine and links to Settings.
-- **Change** on an unchanged day (today or later) offers:
-  - **Skip this day**.
-  - **Replace with…**: Rest, or any non-archived plan.
-  - **Trade with…**: any other unchanged day in the visible 14 days that is today or later, inside the routine's range, and different from this day. Each option shows what that day currently holds.
-- A changed day offers only **Undo**. To change it differently, undo first. *(My call: this keeps trades simple to reason about.)*
-- Days before today cannot be changed. Undoing a trade whose other date has since passed is still allowed, and it removes both entries. *(My call: past days aren't shown or tracked, so nothing visible changes.)*
-- A trade whose other date falls outside the routine's range after a date edit is ignored, the same as any change outside the range.
+- The **⋯** button on an unchanged day (today or later) opens a small dropdown, like the one on a logged set in a workout. It closes on a tap outside or on the ⋯ again. It offers:
+  - **Skip**.
+  - **Replace…**: closes the dropdown and lists Rest and every non-archived plan under the day, with Cancel.
+- A changed day offers only **Undo**. To change it differently, undo first. *(My call.)*
+- Days before today cannot be changed.
 - "Today" is the device's local date when the page renders. It doesn't refresh on its own at midnight; the next navigation or reload picks up the new date. *(My call.)*
 
 **Routines in Settings** (new "Routines" section next to Plans)

@@ -34,7 +34,7 @@ else
         {
             var date = day.Date;
             <li data-testid="upcoming-day" data-date="@Iso(date)" class="px-4 py-2">
-                <div class="flex min-h-12 items-center gap-3">
+                <div class="relative flex min-h-12 items-center gap-3">
                     <span data-testid="day-label" class="w-24 text-sm @(date == _today ? "font-semibold text-lime-300" : "text-neutral-400")">@Label(date)</span>
                     <span data-testid="day-what" class="flex-1 @(day.Kind == RoutineDayKind.Train && PlanExists(day.PlanId) ? "font-semibold" : "text-neutral-400")">@What(day)</span>
                     @if (day.IsChanged)
@@ -45,51 +45,34 @@ else
                     }
                     else
                     {
-                        <button type="button" data-testid="day-change" @onclick="() => Toggle(date)"
-                                class="min-h-11 rounded-xl px-3 text-sm font-semibold text-neutral-200 active:bg-neutral-800">@(_open == date ? "Close" : "Change")</button>
-                    }
-                </div>
-                @if (_open == date && !day.IsChanged)
-                {
-                    <div class="mb-2 mt-1 space-y-2">
-                        <div class="flex gap-2">
-                            <button type="button" data-testid="change-skip" @onclick="() => Skip(date)"
-                                    class="min-h-12 flex-1 rounded-xl border border-neutral-700 text-sm font-semibold active:bg-neutral-800">Skip</button>
-                            <button type="button" data-testid="change-replace" @onclick="() => _mode = Mode.Replace"
-                                    class="min-h-12 flex-1 rounded-xl border text-sm font-semibold active:bg-neutral-800 @(_mode == Mode.Replace ? "border-lime-400 text-lime-300" : "border-neutral-700")">Replace…</button>
-                            <button type="button" data-testid="change-trade" @onclick="() => _mode = Mode.Trade"
-                                    class="min-h-12 flex-1 rounded-xl border text-sm font-semibold active:bg-neutral-800 @(_mode == Mode.Trade ? "border-lime-400 text-lime-300" : "border-neutral-700")">Trade…</button>
-                        </div>
-                        @if (_mode == Mode.Replace)
+                        <button type="button" data-testid="day-menu" aria-label="Change @Label(date)" aria-haspopup="menu" aria-expanded="@(_menu == date ? "true" : "false")"
+                                @onclick="() => ToggleMenu(date)"
+                                class="flex h-11 w-11 items-center justify-center rounded-lg text-2xl leading-none text-neutral-400 active:bg-neutral-800">⋯</button>
+                        @if (_menu == date)
                         {
-                            <div class="overflow-hidden rounded-xl border border-neutral-700">
-                                <button type="button" data-testid="replace-option" @onclick="() => Replace(date, null)"
-                                        class="flex min-h-12 w-full items-center px-4 text-left text-neutral-300 active:bg-neutral-800">Rest</button>
-                                @foreach (var plan in _plans.Values.Where(p => !p.IsArchived))
-                                {
-                                    <button type="button" data-testid="replace-option" @onclick="() => Replace(date, plan.Id)"
-                                            class="flex min-h-12 w-full items-center border-t border-neutral-800 px-4 text-left active:bg-neutral-800">@plan.Name</button>
-                                }
+                            <div data-testid="menu-backdrop" class="fixed inset-0 z-10" @onclick="() => _menu = null"></div>
+                            <div role="menu" class="absolute right-0 top-12 z-20 w-40 overflow-hidden rounded-xl border border-neutral-700 bg-neutral-800 shadow-lg">
+                                <button type="button" role="menuitem" data-testid="change-skip" @onclick="() => Skip(date)"
+                                        class="block min-h-12 w-full px-4 text-left font-medium active:bg-neutral-700">Skip</button>
+                                <button type="button" role="menuitem" data-testid="change-replace" @onclick="() => StartReplace(date)"
+                                        class="block min-h-12 w-full border-t border-neutral-700 px-4 text-left font-medium active:bg-neutral-700">Replace…</button>
                             </div>
                         }
-                        else if (_mode == Mode.Trade)
+                    }
+                </div>
+                @if (_replacing == date && !day.IsChanged)
+                {
+                    <div class="mb-2 mt-1 overflow-hidden rounded-xl border border-lime-400/40">
+                        <p class="px-4 pt-3 text-xs font-medium uppercase tracking-wide text-neutral-400">Replace with</p>
+                        <button type="button" data-testid="replace-option" @onclick="() => Replace(date, null)"
+                                class="flex min-h-12 w-full items-center px-4 text-left text-neutral-300 active:bg-neutral-800">Rest</button>
+                        @foreach (var plan in _plans.Values.Where(p => !p.IsArchived))
                         {
-                            var options = TradeOptions(date).ToList();
-                            @if (options.Count == 0)
-                            {
-                                <p class="text-sm text-neutral-500">No other day to trade with.</p>
-                            }
-                            else
-                            {
-                                <div class="overflow-hidden rounded-xl border border-neutral-700">
-                                    @foreach (var other in options)
-                                    {
-                                        <button type="button" data-testid="trade-option" @onclick="() => Trade(date, other.Date)"
-                                                class="flex min-h-12 w-full items-center border-t border-neutral-800 px-4 text-left first:border-t-0 active:bg-neutral-800">@Label(other.Date) · @What(other)</button>
-                                    }
-                                </div>
-                            }
+                            <button type="button" data-testid="replace-option" @onclick="() => Replace(date, plan.Id)"
+                                    class="flex min-h-12 w-full items-center border-t border-neutral-800 px-4 text-left active:bg-neutral-800">@plan.Name</button>
                         }
+                        <button type="button" data-testid="replace-cancel" @onclick="() => _replacing = null"
+                                class="flex min-h-12 w-full items-center justify-center border-t border-neutral-800 text-sm text-neutral-500 active:bg-neutral-800">Cancel</button>
                     </div>
                 }
             </li>
@@ -103,16 +86,16 @@ else
     /// <summary>Set by "Change today" on the Start screen: opens that day's options.</summary>
     [SupplyParameterFromQuery(Name = "change")] public string? ChangeQuery { get; set; }
 
-    private enum Mode { None, Replace, Trade }
-
     private bool _loaded;
     private DateOnly _today;
     private Routine? _routine;
     private List<RoutineDay> _days = [];
     /// <summary>Plans that are not deleted (archived included), in creation order.</summary>
     private Dictionary<Guid, WorkoutPlan> _plans = [];
-    private DateOnly? _open;
-    private Mode _mode;
+    /// <summary>The day whose ⋯ menu is open.</summary>
+    private DateOnly? _menu;
+    /// <summary>The day whose replace choices are shown.</summary>
+    private DateOnly? _replacing;
     private string? _error;
 
     protected override async Task OnInitializedAsync()
@@ -123,7 +106,7 @@ else
         if (DateOnly.TryParseExact(ChangeQuery, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
             && _days.Any(x => x.Date == d && !x.IsChanged))
         {
-            _open = d;
+            _menu = d;
         }
         _loaded = true;
     }
@@ -154,20 +137,21 @@ else
         _ => PlanName(day.PlanId),
     };
 
-    /// <summary>Other unchanged days in view, today or later.</summary>
-    private IEnumerable<RoutineDay> TradeOptions(DateOnly date) =>
-        _days.Where(d => d.Date != date && d.Date >= _today && !d.IsChanged);
-
-    private void Toggle(DateOnly date)
+    private void ToggleMenu(DateOnly date)
     {
-        _open = _open == date ? null : date;
-        _mode = Mode.None;
+        _menu = _menu == date ? null : date;
+        _replacing = null;
         _error = null;
+    }
+
+    private void StartReplace(DateOnly date)
+    {
+        _menu = null;
+        _replacing = date;
     }
 
     private Task Skip(DateOnly date) => Apply(id => RoutineRepo.SkipAsync(id, date));
     private Task Replace(DateOnly date, Guid? planId) => Apply(id => RoutineRepo.ReplaceAsync(id, date, planId));
-    private Task Trade(DateOnly date, DateOnly other) => Apply(id => RoutineRepo.TradeAsync(id, date, other));
     private Task Undo(DateOnly date) => Apply(id => RoutineRepo.UndoAsync(id, date));
 
     private bool _busy;
@@ -180,9 +164,9 @@ else
         _error = null;
         try
         {
+            _menu = null;
             Show(await change(_routine.Id));
-            _open = null;
-            _mode = Mode.None;
+            _replacing = null;
         }
         catch (RoutineValidationException e)
         {

@@ -22,8 +22,6 @@ public static class RoutineSchedule
                 return new RoutineDay(date, number, RoutineDayKind.Skipped, basePlan, true);
             case DayChangeKind.Replace:
                 return Day(date, number, change.PlanId, true);
-            case DayChangeKind.Trade when change.OtherDate is { } other && Covers(r, other):
-                return Day(date, number, r.Days[BaseIndex(r, other)], true);
             default:
                 return Day(date, number, basePlan, false);
         }

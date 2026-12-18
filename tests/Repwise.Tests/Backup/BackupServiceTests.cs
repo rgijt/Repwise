@@ -37,7 +37,8 @@ public class BackupServiceTests
         {
             Id = Guid.NewGuid(), Name = "PPL", StartDate = new DateOnly(2026, 12, 1), Days = [SeedExercises.All[0].Id, null],
         });
-        await routines.TradeAsync(routine.Id, new DateOnly(2026, 12, 19), new DateOnly(2026, 12, 20));
+        await routines.SkipAsync(routine.Id, new DateOnly(2026, 12, 19));
+        await routines.ReplaceAsync(routine.Id, new DateOnly(2026, 12, 20), null);
         var gone = await routines.SaveAsync(new Routine { Id = Guid.NewGuid(), Name = "Gone" });
         await routines.DeleteAsync(gone.Id);
         return await Snapshot();
