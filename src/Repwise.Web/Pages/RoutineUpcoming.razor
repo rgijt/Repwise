@@ -170,9 +170,13 @@ else
     private Task Trade(DateOnly date, DateOnly other) => Apply(id => RoutineRepo.TradeAsync(id, date, other));
     private Task Undo(DateOnly date) => Apply(id => RoutineRepo.UndoAsync(id, date));
 
+    private bool _busy;
+
+    /// <summary>Runs one change at a time: taps while a change is still being saved are ignored.</summary>
     private async Task Apply(Func<Guid, Task<Routine>> change)
     {
-        if (_routine is null) return;
+        if (_routine is null || _busy) return;
+        _busy = true;
         _error = null;
         try
         {
@@ -183,6 +187,10 @@ else
         catch (RoutineValidationException e)
         {
             _error = e.Message;
+        }
+        finally
+        {
+            _busy = false;
         }
     }
 }

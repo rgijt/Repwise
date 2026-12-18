@@ -153,6 +153,29 @@ public class RoutineRepositoryTests
     }
 
     [Fact]
+    public async Task IgnoredTrade_DoesNotBlockTheDay()
+    {
+        var r = await Repo.SaveAsync(New());
+        await Repo.TradeAsync(r.Id, D(12, 24), D(12, 26));
+        await Repo.SaveAsync(r with { EndDate = D(12, 25) });
+
+        var skipped = await Repo.SkipAsync(r.Id, D(12, 24));
+        Assert.Equal([new RoutineDayChange(D(12, 24), DayChangeKind.Skip)], skipped.Changes);
+
+        await Repo.UndoAsync(r.Id, D(12, 24));
+        await Repo.SaveAsync(r with { EndDate = null });
+        await Repo.TradeAsync(r.Id, D(12, 24), D(12, 26));
+        await Repo.SaveAsync(r with { EndDate = D(12, 25) });
+        var traded = await Repo.TradeAsync(r.Id, D(12, 20), D(12, 24));
+        Assert.Equal(
+            [
+                new RoutineDayChange(D(12, 20), DayChangeKind.Trade, OtherDate: D(12, 24)),
+                new RoutineDayChange(D(12, 24), DayChangeKind.Trade, OtherDate: D(12, 20)),
+            ],
+            traded.Changes);
+    }
+
+    [Fact]
     public async Task Trade_WithItself()
     {
         var r = await Repo.SaveAsync(New());

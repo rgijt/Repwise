@@ -74,19 +74,27 @@ public sealed class RoutineRepository(IRecordStore store, TimeProvider time) : I
         return await Put(routine with { Changes = routine.Changes.Where(c => !remove.Contains(c.Date)).ToList() });
     });
 
-    /// <summary>Validates through <paramref name="entries"/> (which throws on refusal) and appends what it returns.</summary>
+    /// <summary>
+    /// Validates through <paramref name="entries"/> (which throws on refusal) and appends what it returns.
+    /// Entries left on those dates no longer have any effect (a trade whose other side fell outside the
+    /// routine), so they are dropped together with their other side.
+    /// </summary>
     private Task<Routine> Change(Guid id, Func<Routine, RoutineDayChange[]> entries) => Locked(async () =>
     {
         var routine = await Required(id);
         var added = entries(routine);
-        return await Put(routine with { Changes = [.. routine.Changes, .. added] });
+        var stale = routine.Changes.Where(c => added.Any(a => a.Date == c.Date))
+            .SelectMany(c => c.OtherDate is { } other ? new[] { c.Date, other } : [c.Date])
+            .ToHashSet();
+        return await Put(routine with { Changes = [.. routine.Changes.Where(c => !stale.Contains(c.Date)), .. added] });
     });
 
     private void Changeable(Routine routine, DateOnly date)
     {
         if (date < Today) Fail("Past days can't be changed.");
         if (!RoutineSchedule.Covers(routine, date)) Fail("This day is outside the routine.");
-        if (routine.Changes.Any(c => c.Date == date)) Fail("This day already has a change. Undo it first.");
+        // Only a change that still has an effect counts; an ignored trade leaves the day free.
+        if (RoutineSchedule.Resolve(routine, date)!.IsChanged) Fail("This day already has a change. Undo it first.");
     }
 
     private async Task<Routine> Required(Guid id) =>

@@ -181,6 +181,23 @@ public class RoutineUpcomingTests : AppTestContext
     }
 
     [Fact]
+    public async Task DoubleTapSkip_AppliesOnce_WithoutError()
+    {
+        var routine = await Routine();
+        var cut = Render<RoutineUpcoming>();
+        Open(cut, "2026-12-19");
+        Store.Hold();
+
+        cut.Find("[data-testid=change-skip]").Click();
+        cut.Find("[data-testid=change-skip]").Click();
+        Store.Release();
+
+        cut.WaitForAssertion(() => Assert.Equal("Skipped · Legs A", What(cut, "2026-12-19")));
+        Assert.Empty(cut.FindAll("[data-testid=upcoming-error]"));
+        Assert.Single((await Routines.GetAsync(routine.Id))!.Changes);
+    }
+
+    [Fact]
     public async Task ChangeQuery_OpensOptionsForThatDay()
     {
         await Routine();
