@@ -9,8 +9,10 @@ public static class WorkoutLayout
     /// Active: the workout's own list, then any logged exercise not in it.
     /// Finished: the order exercises were actually done (first set), then unlogged exercises added
     /// outside the plan (planned ones that were not done appear in <see cref="Skipped"/> instead).
+    /// <paramref name="pinned"/>: exercises the user picked or edited on screen just now; they keep a card
+    /// even without sets, so a skipped exercise can be logged afterwards.
     /// </summary>
-    public static IReadOnlyList<Guid> CardOrder(Workout workout, IReadOnlyList<WorkoutSet> sets)
+    public static IReadOnlyList<Guid> CardOrder(Workout workout, IReadOnlyList<WorkoutSet> sets, IReadOnlyCollection<Guid>? pinned = null)
     {
         var logged = DoneOrder(sets);
         if (workout.IsActive)
@@ -18,15 +20,15 @@ public static class WorkoutLayout
 
         var unloggedAdditions = workout.ExerciseIds
             .Where(id => !logged.Contains(id) && !workout.PlannedExerciseIds.Contains(id));
-        return logged.Concat(unloggedAdditions).Distinct().ToList();
+        return logged.Concat(unloggedAdditions).Concat(pinned ?? []).Distinct().ToList();
     }
 
-    /// <summary>Planned exercises with no sets, in plan order. Empty while the workout is active.</summary>
-    public static IReadOnlyList<Guid> Skipped(Workout workout, IReadOnlyList<WorkoutSet> sets)
+    /// <summary>Planned exercises with no sets and no pinned card, in plan order. Empty while the workout is active.</summary>
+    public static IReadOnlyList<Guid> Skipped(Workout workout, IReadOnlyList<WorkoutSet> sets, IReadOnlyCollection<Guid>? pinned = null)
     {
         if (workout.IsActive) return [];
-        var logged = sets.Select(s => s.ExerciseId).ToHashSet();
-        return workout.PlannedExerciseIds.Where(id => !logged.Contains(id)).ToList();
+        var shown = sets.Select(s => s.ExerciseId).Concat(pinned ?? []).ToHashSet();
+        return workout.PlannedExerciseIds.Where(id => !shown.Contains(id)).ToList();
     }
 
     public static bool IsNotInPlan(Workout workout, Guid exerciseId) =>

@@ -64,4 +64,14 @@ public class WorkoutLayoutTests
         Assert.True(WorkoutLayout.IsNotInPlan(w, D));
         Assert.False(WorkoutLayout.IsNotInPlan(w with { PlanId = null, PlannedExerciseIds = [] }, D));
     }
+
+    [Fact]
+    public void Finished_ShowsPinnedCards_AndDoesNotListThemAsSkipped()
+    {
+        var w = Planned(active: false, [A, B, C], [A, B, C]);
+        var sets = new[] { S(80, 8, exercise: B, order: 1) };
+
+        Assert.Equal([B, C], WorkoutLayout.CardOrder(w, sets, pinned: [C]));
+        Assert.Equal([A], WorkoutLayout.Skipped(w, sets, pinned: [C]));
+    }
 }

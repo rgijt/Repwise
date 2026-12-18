@@ -135,4 +135,40 @@ public class PlanWorkoutTests : AppTestContext
         Assert.Equal([ExerciseId("Squat")], saved.ExerciseIds);
         Assert.Equal("legs", saved.Notes);
     }
+
+    private async Task<Workout> FinishedChestDay_WithOnlyDumbbellFly()
+    {
+        var w = await Workouts.StartAsync(await ChestDay());
+        await Workouts.AddSetAsync(w.Id, ExerciseId("Dumbbell Fly"), 14, 10, false);
+        return await Workouts.FinishAsync(w.Id);
+    }
+
+    [Fact]
+    public async Task PastWorkout_AddSkippedPlannedExercise_ShowsCardToLog()
+    {
+        var w = await FinishedChestDay_WithOnlyDumbbellFly();
+        var cut = Render<WorkoutDetail>(p => p.Add(x => x.Id, w.Id));
+
+        cut.Find("[data-testid=add-exercise]").Click();
+        Pick(cut, "Cable Chest Press");
+        Assert.Equal(["Dumbbell Fly", "Cable Chest Press"], Names(cut));
+        Assert.Equal("Skipped: Incline Chest Press", cut.Find("[data-testid=skipped]").TextContent.Trim());
+
+        LogOn(cut, "Cable Chest Press", "40", "10");
+        Assert.Single(await Workouts.GetSetsAsync(w.Id), s => s.ExerciseId == ExerciseId("Cable Chest Press"));
+    }
+
+    [Fact]
+    public async Task PastWorkout_DeleteLastSet_KeepsCard()
+    {
+        var w = await FinishedChestDay_WithOnlyDumbbellFly();
+        var cut = Render<WorkoutDetail>(p => p.Add(x => x.Id, w.Id));
+
+        Card(cut, "Dumbbell Fly").QuerySelector("[data-testid=logged-set]")!.Click();
+        cut.Find("[data-testid=delete-set]").Click();
+        if (cut.FindAll("[data-testid=delete-set]").Count > 0) cut.Find("[data-testid=delete-set]").Click();
+
+        Assert.Empty(await Workouts.GetSetsAsync(w.Id));
+        Assert.Equal(["Dumbbell Fly"], Names(cut));
+    }
 }

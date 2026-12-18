@@ -47,6 +47,8 @@
     private Guid? _swapFrom;
     private List<Exercise> _order = [];
     private List<string> _skipped = [];
+    /// <summary>Exercises picked or edited on this screen: they keep their card in a finished workout even without sets.</summary>
+    private readonly HashSet<Guid> _pinned = [];
     private Dictionary<Guid, CardProgress> _progress = [];
 
     private Guid _loadedFor;
@@ -67,9 +69,9 @@
         var exercises = (await ExerciseRepo.GetAllAsync(includeArchived: true)).ToDictionary(e => e.Id);
         _sets = allSets.Where(s => s.WorkoutId == WorkoutId).OrderBy(s => s.Order).ToList();
 
-        _order = WorkoutLayout.CardOrder(_workout, _sets)
+        _order = WorkoutLayout.CardOrder(_workout, _sets, _pinned)
             .Where(exercises.ContainsKey).Select(id => exercises[id]).ToList();
-        _skipped = WorkoutLayout.Skipped(_workout, _sets)
+        _skipped = WorkoutLayout.Skipped(_workout, _sets, _pinned)
             .Where(exercises.ContainsKey).Select(id => exercises[id].Name).ToList();
 
         _progress = _order.ToDictionary(e => e.Id, e =>
@@ -103,12 +105,15 @@
             await WorkoutRepo.SwapExerciseAsync(WorkoutId, from, exercise.Id);
         else
             await WorkoutRepo.AddExerciseAsync(WorkoutId, exercise.Id);
+        if (_swapFrom is { } swapped) _pinned.Remove(swapped);
+        _pinned.Add(exercise.Id);
         _swapFrom = null;
         await Load();
     }
 
     private async Task Remove(Guid exerciseId)
     {
+        _pinned.Remove(exerciseId);
         await WorkoutRepo.RemoveExerciseAsync(WorkoutId, exerciseId);
         await Load();
     }
@@ -127,6 +132,7 @@
 
     private async Task Delete(WorkoutSet set)
     {
+        _pinned.Add(set.ExerciseId);
         await WorkoutRepo.DeleteSetAsync(set.Id);
         await Changed();
     }
