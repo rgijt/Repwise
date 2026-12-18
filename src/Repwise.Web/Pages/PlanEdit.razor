@@ -1,0 +1,161 @@
+@page "/settings/plans/new"
+@page "/settings/plans/{Id:guid}"
+@inject IPlanRepository PlanRepo
+@inject IExerciseRepository ExerciseRepo
+@inject NavigationManager Nav
+
+<PageTitle>Plan · Repwise</PageTitle>
+
+<a href="settings" class="mb-2 inline-flex min-h-10 items-center text-sm text-neutral-400">‹ Settings</a>
+<h1 class="mb-4 text-2xl font-bold">@(_existing is null ? "New plan" : _existing.Name)</h1>
+
+@if (Id is not null && _existing is null)
+{
+    <p class="text-neutral-500">@(_loaded ? "Plan not found." : "Loading…")</p>
+}
+else if (_loaded)
+{
+    <div class="space-y-4">
+        <label class="block">
+            <span class="text-xs font-medium uppercase tracking-wide text-neutral-400">Name</span>
+            <input data-testid="plan-name" type="text" value="@_name" @onchange="e => _name = e.Value?.ToString() ?? string.Empty"
+                   placeholder="e.g. Chest day"
+                   class="mt-1 h-12 w-full rounded-xl border border-neutral-700 bg-neutral-800 px-3 text-base focus:border-lime-400 focus:outline-none" />
+        </label>
+
+        <section>
+            <h2 class="mb-2 text-xs font-medium uppercase tracking-wide text-neutral-400">Exercises, in training order</h2>
+            @if (_exerciseIds.Count == 0)
+            {
+                <p class="mb-2 text-sm text-neutral-500">No exercises yet.</p>
+            }
+            <ol class="divide-y divide-neutral-800 rounded-2xl bg-neutral-900">
+                @for (var i = 0; i < _exerciseIds.Count; i++)
+                {
+                    var index = i;
+                    var id = _exerciseIds[i];
+                    <li data-testid="plan-exercise" @key="id" class="flex min-h-14 items-center gap-2 px-3">
+                        <span class="w-5 text-sm text-neutral-500">@(index + 1)</span>
+                        <span data-testid="plan-exercise-name" class="flex-1">@NameOf(id)</span>
+                        @if (index > 0)
+                        {
+                            <button type="button" data-testid="move-up" aria-label="Move up" @onclick="() => Move(index, -1)"
+                                    class="size-11 rounded-xl text-lg text-neutral-300 active:bg-neutral-800">↑</button>
+                        }
+                        @if (index < _exerciseIds.Count - 1)
+                        {
+                            <button type="button" data-testid="move-down" aria-label="Move down" @onclick="() => Move(index, 1)"
+                                    class="size-11 rounded-xl text-lg text-neutral-300 active:bg-neutral-800">↓</button>
+                        }
+                        <button type="button" data-testid="remove-plan-exercise" aria-label="Remove" @onclick="() => _exerciseIds.RemoveAt(index)"
+                                class="size-11 rounded-xl text-lg text-neutral-500 active:bg-neutral-800">✕</button>
+                    </li>
+                }
+            </ol>
+            <button type="button" data-testid="add-plan-exercise" @onclick="() => _picking = true"
+                    class="mt-2 flex min-h-12 w-full items-center justify-center rounded-xl border-2 border-dashed border-neutral-700 font-semibold text-neutral-200 active:bg-neutral-900">
+                + Add exercise
+            </button>
+        </section>
+
+        @if (_error is not null)
+        {
+            <p data-testid="plan-error" class="text-sm text-red-400">@_error</p>
+        }
+
+        <button type="button" data-testid="save-plan" @onclick="Save"
+                class="min-h-14 w-full rounded-xl bg-lime-400 text-lg font-bold text-neutral-950">Save</button>
+
+        @if (_existing is not null)
+        {
+            <button type="button" data-testid="archive-plan" @onclick="ToggleArchive"
+                    class="min-h-12 w-full rounded-xl border border-neutral-700 text-neutral-300">
+                @(_existing.IsArchived ? "Restore (show on the Start screen again)" : "Archive (hide from the Start screen)")
+            </button>
+            <button type="button" data-testid="delete-plan" @onclick="Delete"
+                    class="min-h-12 w-full rounded-xl border border-red-500/50 font-semibold text-red-400 @(_confirmDelete ? "bg-red-500/15" : "")">
+                @(_confirmDelete ? "Tap again to delete this plan" : "Delete plan")
+            </button>
+            <p class="text-xs text-neutral-500">Changes apply to workouts you start from now on. Past workouts stay as they were.</p>
+        }
+    </div>
+
+    @if (_picking)
+    {
+        <ExercisePicker OnPicked="Picked" OnCancel="() => _picking = false" />
+    }
+}
+
+@code {
+    [Parameter] public Guid? Id { get; set; }
+
+    private bool _loaded;
+    private WorkoutPlan? _existing;
+    private string _name = "";
+    // Edits stay local until Save.
+    private List<Guid> _exerciseIds = [];
+    private Dictionary<Guid, string> _names = [];
+    private bool _picking;
+    private bool _confirmDelete;
+    private string? _error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _names = (await ExerciseRepo.GetAllAsync(includeArchived: true)).ToDictionary(e => e.Id, e => e.Name);
+        if (Id is { } id)
+        {
+            _existing = await PlanRepo.GetAsync(id);
+            if (_existing is not null)
+            {
+                _name = _existing.Name;
+                _exerciseIds = _existing.ExerciseIds.ToList();
+            }
+        }
+        _loaded = true;
+    }
+
+    private string NameOf(Guid id) => _names.GetValueOrDefault(id, "Unknown exercise");
+
+    private void Move(int index, int by)
+    {
+        var target = index + by;
+        if (target < 0 || target >= _exerciseIds.Count) return;
+        (_exerciseIds[index], _exerciseIds[target]) = (_exerciseIds[target], _exerciseIds[index]);
+    }
+
+    private void Picked(Exercise exercise)
+    {
+        _picking = false;
+        if (!_exerciseIds.Contains(exercise.Id)) _exerciseIds.Add(exercise.Id);
+    }
+
+    private async Task Save()
+    {
+        if (string.IsNullOrWhiteSpace(_name)) { _error = "Give the plan a name."; return; }
+        var plan = _existing is not null
+            ? _existing with { Name = _name, ExerciseIds = _exerciseIds.ToList() }
+            : new WorkoutPlan { Id = Guid.NewGuid(), Name = _name, ExerciseIds = _exerciseIds.ToList() };
+        await PlanRepo.SaveAsync(plan);
+        Nav.NavigateTo("settings");
+    }
+
+    private async Task ToggleArchive()
+    {
+        if (_existing is null) return;
+        // Saves only the archive flag, onto the stored plan, so unsaved edits on this page are not saved by accident.
+        var stored = await PlanRepo.GetAsync(_existing.Id) ?? _existing;
+        _existing = await PlanRepo.SaveAsync(stored with { IsArchived = !stored.IsArchived });
+    }
+
+    private async Task Delete()
+    {
+        if (_existing is null) return;
+        if (!_confirmDelete)
+        {
+            _confirmDelete = true;
+            return;
+        }
+        await PlanRepo.DeleteAsync(_existing.Id);
+        Nav.NavigateTo("settings");
+    }
+}
