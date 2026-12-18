@@ -44,12 +44,18 @@ public static class MuscleVolume
         var bodyParts = Enum.GetValues<BodyPart>().Select(part =>
         {
             var muscles = MuscleGroups.MusclesOf(part).ToDictionary(m => m, m => perMuscle[m]);
+            // Each set counts once per body part, with its largest factor there: 4 squat sets = 4 leg sets.
+            var partSets = performed.Sum(e => e.Targets
+                .Where(t => MuscleGroups.BodyPartOf(t.Muscle) == part)
+                .Select(t => t.Factor)
+                .DefaultIfEmpty(0m)
+                .Max());
             var names = performed
                 .Where(e => e.Targets.Any(t => t.Factor >= 1.0m && MuscleGroups.BodyPartOf(t.Muscle) == part))
                 .Select(e => e.Name)
                 .Distinct()
                 .ToList();
-            return new BodyPartSummary(part, muscles.Values.Sum(), names, muscles);
+            return new BodyPartSummary(part, partSets, names, muscles);
         }).ToList();
 
         return new MuscleReport(

@@ -47,6 +47,18 @@ public class MuscleVolumeTests
     }
 
     [Fact]
+    public void BodyPartSets_CountEachSetOnce_UsingItsLargestFactorInThatPart()
+    {
+        // Squat: Quads 1.0, Glutes 0.5, Adductors 0.5 (all Legs), LowerBack 0.5 (Back).
+        Log(InWeek, ("Squat", 4, false));
+        var r = Report();
+
+        Assert.Equal(4m, r.BodyParts.Single(b => b.BodyPart == BodyPart.Legs).Sets);
+        Assert.Equal(2m, r.BodyParts.Single(b => b.BodyPart == BodyPart.Back).Sets);
+        Assert.Equal(2m, r.SetsPerMuscle[Muscle.Glutes]);
+    }
+
+    [Fact]
     public void OwnerExample_ChestLastWeek()
     {
         Log(InWeek, ("Bench Press", 3, false), ("Incline Bench Press", 3, false));
