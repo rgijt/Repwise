@@ -1,0 +1,26 @@
+namespace Repwise.Core.Domain;
+
+public enum BodyPart { Chest, Back, Shoulders, Arms, Legs, Core }
+
+public enum Muscle
+{
+    Chest,
+    Lats, UpperBack, LowerBack, Traps,
+    FrontDelts, SideDelts, RearDelts,
+    Biceps, Triceps, Forearms,
+    Quads, Hamstrings, Glutes, Calves, Adductors,
+    Abs, Obliques,
+}
+
+public enum Equipment { Barbell, Dumbbell, Machine, Cable, Bodyweight, Other }
+
+/// <summary>How progress is measured for an exercise.</summary>
+public enum ProgressionType
+{
+    /// <summary>Heavier and/or more reps; measured with the set score.</summary>
+    Weighted,
+    /// <summary>Reps when no weight is added; set score when weight is added.</summary>
+    Bodyweight,
+    /// <summary>Logged weight is assistance: lower is better.</summary>
+    Assisted,
+}
