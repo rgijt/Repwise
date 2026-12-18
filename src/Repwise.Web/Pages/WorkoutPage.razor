@@ -1,0 +1,110 @@
+@page "/"
+@inject IWorkoutRepository WorkoutRepo
+@inject IExerciseRepository ExerciseRepo
+
+<PageTitle>Workout · Repwise</PageTitle>
+
+@if (!_loaded)
+{
+    <p class="text-neutral-500">Loading…</p>
+}
+else if (_finishedId is { } finishedId)
+{
+    <h1 class="mb-4 text-2xl font-bold">Workout</h1>
+    <WorkoutSummary WorkoutId="finishedId" />
+    <button type="button" data-testid="summary-done" @onclick="Reset"
+            class="mt-4 min-h-14 w-full rounded-xl bg-neutral-800 text-lg font-semibold">Done</button>
+}
+else if (_active is null)
+{
+    <h1 class="mb-6 text-2xl font-bold">Workout</h1>
+    <button type="button" data-testid="start-workout" @onclick="Start"
+            class="min-h-20 w-full rounded-2xl bg-lime-400 text-2xl font-bold text-neutral-950 active:bg-lime-300">
+        Start workout
+    </button>
+
+    @if (_last is not null)
+    {
+        <section class="mt-6 rounded-2xl bg-neutral-900 p-4">
+            <h2 class="text-xs font-semibold uppercase tracking-wide text-neutral-500">Last workout</h2>
+            <p class="mt-1 font-semibold">@_last.StartedAt.ToLocalTime().ToString("dddd d MMMM")</p>
+            <p class="text-sm text-neutral-400">@_lastSetCount sets · @string.Join(", ", _lastNames)</p>
+        </section>
+    }
+}
+else
+{
+    <header class="mb-4">
+        <h1 class="text-2xl font-bold">Workout</h1>
+        <p class="text-sm text-neutral-400">Started @_active.StartedAt.ToLocalTime().ToString("ddd d MMM, HH:mm")</p>
+    </header>
+
+    <WorkoutEditor WorkoutId="_active.Id" OnChanged="CountSets" />
+
+    <div class="h-20"></div>
+    <div class="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-30 px-4 pb-2">
+        <button type="button" data-testid="finish-workout" @onclick="Finish"
+                class="mx-auto block min-h-14 w-full max-w-xl rounded-xl border border-neutral-700 bg-neutral-800/95 text-lg font-semibold backdrop-blur active:bg-neutral-700">
+            @(_activeSetCount == 0 ? "Cancel workout" : "Finish workout")
+        </button>
+    </div>
+}
+
+@code {
+    private bool _loaded;
+    private Workout? _active;
+    private int _activeSetCount;
+    private Guid? _finishedId;
+    private Workout? _last;
+    private int _lastSetCount;
+    private List<string> _lastNames = [];
+
+    protected override async Task OnInitializedAsync() => await Reset();
+
+    private async Task Reset()
+    {
+        _finishedId = null;
+        _active = await WorkoutRepo.GetActiveAsync();
+        if (_active is not null)
+        {
+            await CountSets();
+        }
+        else
+        {
+            _last = (await WorkoutRepo.GetAllAsync()).FirstOrDefault(w => !w.IsActive);
+            if (_last is not null)
+            {
+                var sets = await WorkoutRepo.GetSetsAsync(_last.Id);
+                var exercises = (await ExerciseRepo.GetAllAsync(includeArchived: true)).ToDictionary(e => e.Id);
+                _lastSetCount = sets.Count(s => !s.IsWarmup);
+                _lastNames = sets.Select(s => s.ExerciseId).Distinct().Where(exercises.ContainsKey).Select(id => exercises[id].Name).ToList();
+            }
+        }
+        _loaded = true;
+    }
+
+    private async Task Start()
+    {
+        _active = await WorkoutRepo.GetActiveAsync() ?? await WorkoutRepo.StartAsync();
+        _activeSetCount = 0;
+    }
+
+    private async Task CountSets() =>
+        _activeSetCount = _active is null ? 0 : (await WorkoutRepo.GetSetsAsync(_active.Id)).Count;
+
+    private async Task Finish()
+    {
+        if (_active is null) return;
+        await CountSets();
+        if (_activeSetCount == 0)
+        {
+            // Nothing logged: don't keep an empty workout in history.
+            await WorkoutRepo.DeleteAsync(_active.Id);
+            await Reset();
+            return;
+        }
+        var finished = await WorkoutRepo.FinishAsync(_active.Id);
+        _active = null;
+        _finishedId = finished.Id;
+    }
+}
