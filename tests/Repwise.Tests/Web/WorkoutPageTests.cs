@@ -16,6 +16,7 @@ public class WorkoutPageTests : AppTestContext
 
     private static void AddExercise(IRenderedComponent<WorkoutPage> cut, string exercise)
     {
+        if (cut.FindAll("[data-testid=add-exercise]").Count == 0) cut.Find("[data-testid=exercise-list-button]").Click();
         cut.Find("[data-testid=add-exercise]").Click();
         cut.Find("[data-testid=picker-search]").Input(exercise);
         cut.FindAll("[data-testid=picker-item]").First(e => e.TextContent.Trim() == exercise).Click();
@@ -77,7 +78,7 @@ public class WorkoutPageTests : AppTestContext
 
         Assert.Equal("82.5", cut.Find("[data-testid=weight-input]").GetAttribute("value")!.Replace(',', '.'));
         Assert.Equal("6", cut.Find("[data-testid=reps-input]").GetAttribute("value"));
-        Assert.Contains("82", cut.Markup.Split("last time")[1]);
+        Assert.Contains("82", cut.Find("[data-testid=recent-set]").TextContent);
     }
 
     [Fact]

@@ -8,7 +8,7 @@
             }
             <p class="text-sm text-neutral-400">
                 @* Never done before: left empty, as the owner asked. *@
-                @if (Previous is not null)
+                @if (Recent is null && Previous is not null)
                 {
                     <span>last time: @SetFormat.Compact(Previous.WorkingSets)</span>
                 }
@@ -65,8 +65,7 @@
                     }
                     else
                     {
-                        <button type="button" data-testid="logged-set" @onclick="() => _editingId = set.Id"
-                                class="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left active:bg-neutral-800">
+                        <div data-testid="logged-set" class="relative flex min-h-12 w-full items-center gap-3 rounded-xl pl-3">
                             <span class="w-5 text-sm text-neutral-500">@number</span>
                             <span class="flex-1 text-lg tabular-nums">@SetFormat.Kg(set.WeightKg) kg × @set.Reps</span>
                             @if (set.IsWarmup)
@@ -77,7 +76,20 @@
                             {
                                 <span data-testid="pr-badge" class="rounded bg-lime-400/20 px-1.5 text-xs font-bold text-lime-300">PR</span>
                             }
-                        </button>
+                            <button type="button" data-testid="set-menu" aria-label="Set options" aria-haspopup="menu" aria-expanded="@(_menuId == set.Id ? "true" : "false")"
+                                    @onclick="() => _menuId = _menuId == set.Id ? null : set.Id"
+                                    class="flex h-11 w-11 items-center justify-center rounded-lg text-2xl leading-none text-neutral-400 active:bg-neutral-800">⋯</button>
+                            @if (_menuId == set.Id)
+                            {
+                                <div class="fixed inset-0 z-10" @onclick="() => _menuId = null"></div>
+                                <div role="menu" class="absolute right-0 top-12 z-20 w-40 overflow-hidden rounded-xl border border-neutral-700 bg-neutral-800 shadow-lg">
+                                    <button type="button" role="menuitem" data-testid="set-update" @onclick="() => StartEdit(set)"
+                                            class="block min-h-12 w-full px-4 text-left font-medium active:bg-neutral-700">Update</button>
+                                    <button type="button" role="menuitem" data-testid="set-remove" @onclick="() => Delete(set)"
+                                            class="block min-h-12 w-full border-t border-neutral-700 px-4 text-left font-medium text-red-400 active:bg-neutral-700">Remove</button>
+                                </div>
+                            }
+                        </div>
                     }
                 </li>
             }
@@ -88,6 +100,19 @@
     {
         var prefill = SetPrefill.For(Exercise.Id, Sets, Previous?.WorkingSets ?? []);
         <SetLogger @key="Sets.Count" InitialWeightKg="prefill.WeightKg" InitialReps="prefill.Reps" OnSubmit="OnLog" />
+    }
+
+    @if (Recent is { Count: > 0 })
+    {
+        <div class="mt-4 border-t border-neutral-800 pt-3">
+            <h3 class="text-xs font-semibold uppercase tracking-wide text-neutral-500">Recent</h3>
+            <ul class="mt-1 space-y-0.5 text-sm tabular-nums text-neutral-300">
+                @foreach (var recent in Recent)
+                {
+                    <li data-testid="recent-set">@SetFormat.Recent(recent)</li>
+                }
+            </ul>
+        </div>
     }
 </section>
 
@@ -109,8 +134,11 @@
     /// <summary>Shown only while the card has no sets.</summary>
     [Parameter] public EventCallback OnRemove { get; set; }
     [Parameter] public bool NotInPlan { get; set; }
+    /// <summary>When set, replaces the "last time" line with these sets from earlier workouts.</summary>
+    [Parameter] public IReadOnlyList<RecentSet>? Recent { get; set; }
 
     private Guid? _editingId;
+    private Guid? _menuId;
     private HashSet<Guid> _prSets = [];
 
     protected override void OnParametersSet()
@@ -128,8 +156,15 @@
         await OnUpdate.InvokeAsync(set with { WeightKg = v.WeightKg, Reps = v.Reps, IsWarmup = v.IsWarmup });
     }
 
+    private void StartEdit(WorkoutSet set)
+    {
+        _menuId = null;
+        _editingId = set.Id;
+    }
+
     private async Task Delete(WorkoutSet set)
     {
+        _menuId = null;
         _editingId = null;
         await OnDelete.InvokeAsync(set);
     }

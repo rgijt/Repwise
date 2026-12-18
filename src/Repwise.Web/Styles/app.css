@@ -80,3 +80,17 @@ code {
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
     text-align: start;
 }
+@theme {
+    --animate-slide-from-right: slide-from-right 150ms ease-out;
+    --animate-slide-from-left: slide-from-left 150ms ease-out;
+
+    @keyframes slide-from-right {
+        from { transform: translateX(2rem); opacity: 0; }
+        to { transform: none; opacity: 1; }
+    }
+
+    @keyframes slide-from-left {
+        from { transform: translateX(-2rem); opacity: 0; }
+        to { transform: none; opacity: 1; }
+    }
+}

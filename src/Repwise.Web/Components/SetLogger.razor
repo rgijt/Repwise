@@ -3,7 +3,7 @@
     <div class="grid grid-cols-2 gap-3">
         <label class="block">
             <span class="text-xs font-medium uppercase tracking-wide text-neutral-400">Weight (kg)</span>
-            <input data-testid="weight-input" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done"
+            <input data-testid="weight-input" @ontouchstart:stopPropagation="true" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done"
                    value="@_weight" @oninput="e => _weight = e.Value?.ToString() ?? string.Empty" onfocus="this.select()"
                    class="mt-1 h-14 w-full rounded-xl border border-neutral-700 bg-neutral-800 px-3 text-center text-2xl font-semibold tabular-nums focus:border-lime-400 focus:outline-none" />
         </label>
@@ -12,7 +12,7 @@
             <div class="mt-1 flex h-14 overflow-hidden rounded-xl border border-neutral-700 bg-neutral-800 focus-within:border-lime-400">
                 <button type="button" data-testid="reps-minus" aria-label="One rep less" @onclick="() => StepReps(-1)"
                         class="w-12 shrink-0 text-2xl text-neutral-300 active:bg-neutral-700">−</button>
-                <input data-testid="reps-input" type="number" inputmode="numeric" min="1" step="1" autocomplete="off"
+                <input data-testid="reps-input" @ontouchstart:stopPropagation="true" type="number" inputmode="numeric" min="1" step="1" autocomplete="off"
                        @bind="_reps" @bind:event="oninput" onfocus="this.select()"
                        class="w-full min-w-0 bg-transparent text-center text-2xl font-semibold tabular-nums focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" />
                 <button type="button" data-testid="reps-plus" aria-label="One rep more" @onclick="() => StepReps(1)"

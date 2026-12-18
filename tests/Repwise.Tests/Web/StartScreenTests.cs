@@ -32,16 +32,17 @@ public class StartScreenTests : AppTestContext
     }
 
     [Fact]
-    public async Task StartPlan_ShowsAllCardsInPlanOrder_WithEmptyLastTime()
+    public async Task StartPlan_ListsPlanInOrder_WithNothingFromBefore()
     {
         await Plan("Back", false, "Barbell Upright Row", "Barbell Row", "Lat Pulldown");
 
         var cut = Render<WorkoutPage>();
         cut.Find("[data-testid=start-plan]").Click();
 
-        var cards = cut.FindAll("[data-testid=exercise-card]");
-        Assert.Equal(["Barbell Upright Row", "Barbell Row", "Lat Pulldown"], cards.Select(c => c.QuerySelector("a")!.TextContent.Trim()));
-        Assert.All(cards, c => Assert.Empty(c.QuerySelector("header p")!.TextContent.Trim()));
+        Assert.Empty(cut.Find("[data-testid=exercise-card] header p").TextContent.Trim());
+        Assert.Empty(cut.FindAll("[data-testid=recent-set]"));
+        cut.Find("[data-testid=exercise-list-button]").Click();
+        Assert.Equal(["Barbell Upright Row", "Barbell Row", "Lat Pulldown"], cut.FindAll("[data-testid=list-item]").Select(e => e.Children[1].TextContent.Trim()));
         Assert.Equal("Back", (await Workouts.GetActiveAsync())!.PlanName);
     }
 
@@ -56,7 +57,7 @@ public class StartScreenTests : AppTestContext
         cut.Find("[data-testid=start-plan]").Click();
         Store.Release();
 
-        cut.WaitForElement("[data-testid=add-exercise]");
+        cut.WaitForElement("[data-testid=exercise-card]");
         Assert.Single(await Workouts.GetAllAsync());
     }
 

@@ -16,4 +16,15 @@ public static class SetFormat
             ? $"{Kg(sets[0].WeightKg)} kg × {string.Join(", ", sets.Select(s => s.Reps))}"
             : string.Join(", ", sets.Select(s => $"{Kg(s.WeightKg)}×{s.Reps}"));
     }
+
+    /// <summary>"42:17" under an hour, "1:05:30" from an hour.</summary>
+    public static string Elapsed(TimeSpan elapsed)
+    {
+        if (elapsed < TimeSpan.Zero) elapsed = TimeSpan.Zero;
+        return elapsed.TotalHours >= 1 ? $@"{(int)elapsed.TotalHours}:{elapsed:mm\:ss}" : elapsed.ToString(@"m\:ss");
+    }
+
+    /// <summary>"12 Dec · 80 kg × 8".</summary>
+    public static string Recent(RecentSet recent) =>
+        $"{recent.Date.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture)} · {Kg(recent.Set.WeightKg)} kg × {recent.Set.Reps}";
 }

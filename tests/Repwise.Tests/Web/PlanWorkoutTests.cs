@@ -15,11 +15,30 @@ public class PlanWorkoutTests : AppTestContext
         ExerciseIds = [ExerciseId("Incline Chest Press"), ExerciseId("Dumbbell Fly"), ExerciseId("Cable Chest Press")],
     });
 
-    private static IElement Card<T>(IRenderedComponent<T> cut, string name) where T : Microsoft.AspNetCore.Components.IComponent =>
-        cut.FindAll("[data-testid=exercise-card]").Single(c => c.QuerySelector("a")!.TextContent.Trim() == name);
+    private static string ListName(IElement item) => item.Children[1].TextContent.Trim();
 
-    private static List<string> Names<T>(IRenderedComponent<T> cut) where T : Microsoft.AspNetCore.Components.IComponent =>
-        cut.FindAll("[data-testid=exercise-card]").Select(c => c.QuerySelector("a")!.TextContent.Trim()).ToList();
+    /// <summary>The card for <paramref name="name"/>; on the one-at-a-time workout screen, jumps to it through the list first.</summary>
+    private static IElement Card<T>(IRenderedComponent<T> cut, string name) where T : Microsoft.AspNetCore.Components.IComponent
+    {
+        bool Shown() => cut.FindAll("[data-testid=exercise-card]").Any(c => c.QuerySelector("a")!.TextContent.Trim() == name);
+        if (!Shown() && cut.FindAll("[data-testid=exercise-list-button]").Count > 0)
+        {
+            cut.Find("[data-testid=exercise-list-button]").Click();
+            cut.FindAll("[data-testid=list-item]").Single(e => ListName(e) == name).Click();
+        }
+        return cut.FindAll("[data-testid=exercise-card]").Single(c => c.QuerySelector("a")!.TextContent.Trim() == name);
+    }
+
+    private static List<string> Names<T>(IRenderedComponent<T> cut) where T : Microsoft.AspNetCore.Components.IComponent
+    {
+        if (cut.FindAll("[data-testid=exercise-list-button]").Count == 0)
+            return cut.FindAll("[data-testid=exercise-card]").Select(c => c.QuerySelector("a")!.TextContent.Trim()).ToList();
+
+        cut.Find("[data-testid=exercise-list-button]").Click();
+        var names = cut.FindAll("[data-testid=list-item]").Select(ListName).ToList();
+        cut.Find("[data-testid=close-list]").Click();
+        return names;
+    }
 
     private static void Pick<T>(IRenderedComponent<T> cut, string exercise) where T : Microsoft.AspNetCore.Components.IComponent
     {
@@ -164,9 +183,8 @@ public class PlanWorkoutTests : AppTestContext
         var w = await FinishedChestDay_WithOnlyDumbbellFly();
         var cut = Render<WorkoutDetail>(p => p.Add(x => x.Id, w.Id));
 
-        Card(cut, "Dumbbell Fly").QuerySelector("[data-testid=logged-set]")!.Click();
-        cut.Find("[data-testid=delete-set]").Click();
-        if (cut.FindAll("[data-testid=delete-set]").Count > 0) cut.Find("[data-testid=delete-set]").Click();
+        Card(cut, "Dumbbell Fly").QuerySelector("[data-testid=set-menu]")!.Click();
+        cut.Find("[data-testid=set-remove]").Click();
 
         Assert.Empty(await Workouts.GetSetsAsync(w.Id));
         Assert.Equal(["Dumbbell Fly"], Names(cut));

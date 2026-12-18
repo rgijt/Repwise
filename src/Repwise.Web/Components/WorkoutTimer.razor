@@ -1,0 +1,15 @@
+@implements IDisposable
+@inject TimeProvider Time
+
+<span data-testid="workout-timer" class="text-2xl font-bold tabular-nums">@SetFormat.Elapsed(Time.GetUtcNow() - StartedAt)</span>
+
+@code {
+    [Parameter, EditorRequired] public DateTimeOffset StartedAt { get; set; }
+
+    private ITimer? _timer;
+
+    protected override void OnInitialized() =>
+        _timer = Time.CreateTimer(_ => InvokeAsync(StateHasChanged), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+
+    public void Dispose() => _timer?.Dispose();
+}
