@@ -90,6 +90,22 @@ public class FocusWorkoutTests : AppTestContext
         Assert.Equal("Incline Chest Press", Current(cut));
     }
 
+    [Theory]
+    [InlineData("weight-input")]
+    [InlineData("reps-input")]
+    public async Task DragStartingInInput_DoesNotChangeExercise(string input)
+    {
+        await StartChestDay();
+        var cut = Render<WorkoutPage>();
+
+        // bUnit throws when a stopped touch reaches no handler; the browser just drops it.
+        try { cut.Find($"[data-testid={input}]").TouchStart(new TouchEventArgs { Touches = [new TouchPoint { ClientX = 300, ClientY = 300 }] }); }
+        catch (MissingEventHandlerException) { }
+        cut.Find("[data-testid=focus-stage]").TouchEnd(new TouchEventArgs { ChangedTouches = [new TouchPoint { ClientX = 150, ClientY = 300 }] });
+
+        Assert.Equal("Incline Chest Press", Current(cut));
+    }
+
     [Fact]
     public async Task ShowsThreeRecentSets_NewestFirst()
     {

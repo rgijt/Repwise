@@ -112,6 +112,7 @@
     private int _index;
     private string _slide = "";
     private double _touchX, _touchY;
+    private bool _touching;
     private Guid _loadedFor;
 
     protected override async Task OnParametersSetAsync()
@@ -150,13 +151,15 @@
     private void TouchStart(TouchEventArgs e)
     {
         if (e.Touches.Length == 0) return;
+        _touching = true;
         _touchX = e.Touches[0].ClientX;
         _touchY = e.Touches[0].ClientY;
     }
 
     private void TouchEnd(TouchEventArgs e)
     {
-        if (e.ChangedTouches.Length == 0) return;
+        if (!_touching || e.ChangedTouches.Length == 0) return;
+        _touching = false;
         var next = WorkoutFocus.Swipe(_index, _order.Count, e.ChangedTouches[0].ClientX - _touchX, e.ChangedTouches[0].ClientY - _touchY);
         if (next == _index) return;
         _slide = next > _index ? "animate-slide-from-right" : "animate-slide-from-left";
