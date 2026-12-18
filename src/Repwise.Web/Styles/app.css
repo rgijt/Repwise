@@ -81,6 +81,12 @@ code {
     text-align: start;
 }
 @theme {
+    /* Ember: the app's accent colour (sample A). Text on accent-400 uses stone-950. */
+    --color-accent-200: #ffd4b3;
+    --color-accent-300: #ffb07a;
+    --color-accent-400: #ff8a3d;
+    --color-accent-500: #f2711f;
+
     --animate-slide-from-right: slide-from-right 150ms ease-out;
     --animate-slide-from-left: slide-from-left 150ms ease-out;
     --animate-slide-up: slide-up 200ms ease-out;

@@ -3,20 +3,20 @@
 
 @if (_loaded)
 {
-    <div class="sticky top-0 z-20 -mx-4 mb-4 bg-neutral-950/95 px-4 pb-3 pt-1 backdrop-blur">
+    <div class="sticky top-0 z-20 -mx-4 mb-4 bg-stone-950/95 px-4 pb-3 pt-1 backdrop-blur">
         <div class="flex items-center justify-between gap-3">
             <WorkoutTimer StartedAt="_workout.StartedAt" />
             <button type="button" data-testid="exercise-list-button" @onclick="() => _listOpen = true"
-                    class="min-h-11 rounded-xl border border-neutral-700 px-4 font-semibold text-neutral-200 active:bg-neutral-800">@(_workout.PlanId is null ? "Exercises" : "Plan")</button>
+                    class="min-h-11 rounded-xl border border-stone-700 px-4 font-semibold text-stone-200 active:bg-stone-800">@(_workout.PlanId is null ? "Exercises" : "Plan")</button>
         </div>
         @if (_workout.PlanId is not null)
         {
             var (done, total) = WorkoutFocus.PlanProgress(_workout, _sets);
             <div data-testid="plan-progress" class="mt-3 flex items-center gap-3">
-                <div class="h-2 flex-1 overflow-hidden rounded-full bg-neutral-800">
-                    <div class="h-full rounded-full bg-lime-400 transition-all" style="width: @(total == 0 ? 0 : done * 100 / total)%"></div>
+                <div class="h-2 flex-1 overflow-hidden rounded-full bg-stone-800">
+                    <div class="h-full rounded-full bg-accent-400 transition-all" style="width: @(total == 0 ? 0 : done * 100 / total)%"></div>
                 </div>
-                <span data-testid="plan-progress-text" class="text-sm tabular-nums text-neutral-400">@done / @total</span>
+                <span data-testid="plan-progress-text" class="text-sm tabular-nums text-stone-400">@done / @total</span>
             </div>
         }
     </div>
@@ -24,9 +24,9 @@
     @if (_order.Count == 0)
     {
         <div data-testid="focus-empty" class="space-y-4 text-center">
-            <p class="text-neutral-400">No exercises yet.</p>
+            <p class="text-stone-400">No exercises yet.</p>
             <button type="button" data-testid="add-exercise" @onclick="StartAdd"
-                    class="flex min-h-14 w-full items-center justify-center rounded-2xl border-2 border-dashed border-neutral-700 text-lg font-semibold text-neutral-200 active:bg-neutral-900">
+                    class="flex min-h-14 w-full items-center justify-center rounded-2xl border-2 border-dashed border-stone-700 text-lg font-semibold text-stone-200 active:bg-stone-900">
                 + Add exercise
             </button>
         </div>
@@ -37,7 +37,7 @@
         var progress = _progress[exercise.Id];
         <div data-testid="focus-stage" class="min-h-[60vh]" @ontouchstart="TouchStart" @ontouchend="TouchEnd">
             <div @key="exercise.Id" class="@_slide">
-                <p data-testid="focus-position" class="mb-2 text-right text-sm text-neutral-500">@(_index + 1) of @_order.Count</p>
+                <p data-testid="focus-position" class="mb-2 text-right text-sm text-stone-500">@(_index + 1) of @_order.Count</p>
                 <ExerciseCard Exercise="exercise"
                               Sets="_sets.Where(s => s.ExerciseId == exercise.Id).ToList()"
                               Previous="progress.Previous" Today="progress.Today" EarlierWorkingSets="progress.Earlier"
@@ -52,18 +52,18 @@
     <button type="button" data-testid="panel-handle" aria-label="Show exercises" @onclick="() => _listOpen = true"
             @onpointerdown="HandleDown" @onpointerup="HandleUp"
             class="fixed inset-x-0 bottom-[calc(7.75rem+env(safe-area-inset-bottom))] z-30 hidden h-7 touch-none items-center justify-center pointer-coarse:flex">
-        <span class="h-1.5 w-12 rounded-full bg-neutral-600"></span>
+        <span class="h-1.5 w-12 rounded-full bg-stone-600"></span>
     </button>
 
     @if (_listOpen)
     {
         <div class="fixed inset-0 z-50 flex items-end overflow-hidden bg-black/60" @onclick="() => _listOpen = false">
             <div data-testid="exercise-list" @onclick:stopPropagation="true"
-                 class="flex max-h-[75vh] w-full animate-slide-up flex-col rounded-t-2xl bg-neutral-900 shadow-2xl">
+                 class="flex max-h-[75vh] w-full animate-slide-up flex-col rounded-t-2xl bg-stone-900 shadow-2xl">
                 <div class="flex shrink-0 items-center justify-between px-4 pb-2 pt-3">
                     <h2 class="text-lg font-bold">@(_workout.PlanName ?? "Exercises")</h2>
                     <button type="button" data-testid="close-list" @onclick="() => _listOpen = false"
-                            class="min-h-11 px-3 font-semibold text-neutral-400">Close</button>
+                            class="min-h-11 px-3 font-semibold text-stone-400">Close</button>
                 </div>
                 <ol data-testid="list-rows" class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4"
                     @onpointermove="DragMove" @onpointerup="DragEnd" @onpointercancel="DragCancel">
@@ -77,13 +77,13 @@
                         var listed = _workout.ExerciseIds.Contains(item.Id);
                         var isDragged = _drag?.ExerciseId == item.Id;
                         <li @key="item.Id" data-testid="list-row"
-                            class="relative flex h-14 items-center gap-1 rounded-xl @(isCurrent ? "bg-neutral-800" : "") @(isDragged ? "z-10 bg-neutral-700 shadow-lg ring-1 ring-lime-400/60" : "")"
+                            class="relative flex h-14 items-center gap-1 rounded-xl @(isCurrent ? "bg-stone-800" : "") @(isDragged ? "z-10 bg-stone-700 shadow-lg ring-1 ring-accent-400/60" : "")"
                             style="@(isDragged ? DragOffsetStyle() : null)">
                             @if (listed)
                             {
                                 <span data-testid="drag-handle" aria-label="Drag @item.Name to reorder" role="button"
                                       @onpointerdown="e => DragStart(item.Id, e)"
-                                      class="flex size-11 shrink-0 cursor-grab touch-none items-center justify-center text-xl leading-none text-neutral-500">⠿</span>
+                                      class="flex size-11 shrink-0 cursor-grab touch-none items-center justify-center text-xl leading-none text-stone-500">⠿</span>
                             }
                             else
                             {
@@ -91,25 +91,25 @@
                             }
                             <button type="button" data-testid="list-item" @onclick="() => JumpTo(position)"
                                     aria-current="@(isCurrent ? "true" : null)" data-done="@(isDone ? "true" : null)"
-                                    class="flex h-full min-w-0 flex-1 items-center gap-3 rounded-xl pr-2 text-left active:bg-neutral-700">
-                                <span class="w-5 text-sm text-neutral-500">@(i + 1)</span>
+                                    class="flex h-full min-w-0 flex-1 items-center gap-3 rounded-xl pr-2 text-left active:bg-stone-700">
+                                <span class="w-5 text-sm text-stone-500">@(i + 1)</span>
                                 <span class="min-w-0 flex-1 truncate font-medium">@item.Name</span>
                                 @if (isDone)
                                 {
-                                    <span class="font-bold text-lime-300">✓</span>
+                                    <span class="font-bold text-accent-300">✓</span>
                                 }
                             </button>
                             @if (!isDone)
                             {
                                 <button type="button" data-testid="remove-from-list" aria-label="Remove @item.Name" @onclick="() => RemoveFromList(item.Id)"
-                                        class="size-11 shrink-0 rounded-xl text-lg text-neutral-500 active:bg-neutral-700">✕</button>
+                                        class="size-11 shrink-0 rounded-xl text-lg text-stone-500 active:bg-stone-700">✕</button>
                             }
                         </li>
                     }
                 </ol>
-                <div class="shrink-0 border-t border-neutral-800 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+                <div class="shrink-0 border-t border-stone-800 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
                     <button type="button" data-testid="add-exercise" @onclick="StartAdd"
-                            class="flex min-h-12 w-full items-center justify-center rounded-xl border-2 border-dashed border-neutral-700 font-semibold text-neutral-200 active:bg-neutral-800">
+                            class="flex min-h-12 w-full items-center justify-center rounded-xl border-2 border-dashed border-stone-700 font-semibold text-stone-200 active:bg-stone-800">
                         + Add exercise
                     </button>
                 </div>

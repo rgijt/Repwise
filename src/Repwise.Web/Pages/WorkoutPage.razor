@@ -9,82 +9,138 @@
 
 @if (!_loaded)
 {
-    <p class="text-neutral-500">Loading…</p>
+    <p class="text-stone-500">Loading…</p>
 }
 else if (_finishedId is { } finishedId)
 {
     <h1 class="mb-4 text-2xl font-bold">Workout</h1>
     <WorkoutSummary WorkoutId="finishedId" />
     <button type="button" data-testid="summary-done" @onclick="Reset"
-            class="mt-4 min-h-14 w-full rounded-xl bg-neutral-800 text-lg font-semibold">Done</button>
+            class="mt-4 min-h-14 w-full rounded-xl bg-stone-800 text-lg font-semibold">Done</button>
 }
 else if (_active is null)
 {
-    <h1 class="mb-6 text-2xl font-bold">Workout</h1>
+    <header class="mb-5">
+        <p class="text-sm font-medium text-stone-400">@_todayDate.ToString("dddd d MMMM")</p>
+        <h1 class="text-3xl font-bold tracking-tight">Workout</h1>
+    </header>
     <InstallHint />
     @if (_routine is not null && _today is not null)
     {
-        <section data-testid="today-card" class="mb-3 space-y-2">
+        <section data-testid="today-card" class="mb-5 space-y-4 rounded-3xl border border-stone-800 bg-stone-900 p-5">
+            <div class="flex items-center justify-between">
+                <span class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-accent-400">
+                    Today · @_routine.Name · Day @_today.DayNumber
+                    @if (_today.IsChanged) { <span data-testid="today-changed" class="rounded bg-stone-800 px-1.5 font-medium normal-case tracking-normal text-stone-300">changed</span> }
+                </span>
+                <a data-testid="today-change" aria-label="Change today" title="Change today"
+                   href="routine?change=@_today.Date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)"
+                   class="-m-2.5 flex size-11 items-center justify-center rounded-xl text-stone-400 active:bg-stone-800">
+                    <svg class="size-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+                </a>
+            </div>
             @if (_today.Kind == RoutineDayKind.Train && _todayPlan is not null)
             {
-                <button type="button" data-testid="start-today" @onclick="() => Start(_todayPlan)" disabled="@(_busy || _todayPlan.ExerciseIds.Count == 0)"
-                        class="flex min-h-24 w-full flex-col items-start justify-center rounded-2xl bg-lime-400 px-5 text-left text-neutral-950 ring-2 ring-lime-200 active:bg-lime-300 disabled:opacity-50">
-                    <span class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide opacity-75">
-                        Today · @_routine.Name · Day @_today.DayNumber
-                        @if (_today.IsChanged) { <span data-testid="today-changed" class="rounded bg-neutral-950/15 px-1.5 normal-case">changed</span> }
-                    </span>
-                    <span class="text-2xl font-bold">@_todayPlan.Name</span>
-                    <span class="text-sm font-medium opacity-75">@_todayPlan.ExerciseIds.Count @(_todayPlan.ExerciseIds.Count == 1 ? "exercise" : "exercises")</span>
-                </button>
+                <div>
+                    <h2 class="text-3xl font-bold tracking-tight">@_todayPlan.Name</h2>
+                    <p class="text-sm text-stone-400">@_todayPlan.ExerciseIds.Count @(_todayPlan.ExerciseIds.Count == 1 ? "exercise" : "exercises")</p>
+                </div>
+                @if (ShowsDone)
+                {
+                    <p data-testid="today-done" class="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-stone-800 text-lg font-semibold text-stone-200">
+                        <svg class="size-5 text-accent-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>
+                        Done for today · @_lastSetCount @(_lastSetCount == 1 ? "set" : "sets")
+                    </p>
+                }
+                else
+                {
+                    <button type="button" data-testid="start-today" @onclick="() => Start(_todayPlan)" disabled="@(_busy || _todayPlan.ExerciseIds.Count == 0)"
+                            class="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-accent-400 text-lg font-bold text-stone-950 active:bg-accent-300 disabled:opacity-50">
+                        <svg class="size-[18px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>
+                        Start @_todayPlan.Name
+                    </button>
+                }
             }
             else
             {
-                <div class="flex min-h-20 flex-col justify-center rounded-2xl border border-neutral-700 bg-neutral-900 px-5">
-                    <span data-testid="today-rest" class="flex items-center gap-2 text-lg font-semibold">
-                        @RestText()
-                        @if (_today.IsChanged) { <span data-testid="today-changed" class="rounded bg-neutral-700 px-1.5 text-xs font-normal text-neutral-300">changed</span> }
-                    </span>
-                    <span class="text-sm text-neutral-400">Feel like training anyway? Pick a plan below.</span>
+                <div>
+                    <h2 data-testid="today-rest" class="text-2xl font-bold tracking-tight">@RestText()</h2>
+                    <p class="text-sm text-stone-400">Feel like training anyway? Pick a workout below.</p>
                 </div>
             }
-            <div class="flex gap-2">
-                <a data-testid="today-change" href="routine?change=@_today.Date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)"
-                   class="flex min-h-12 flex-1 items-center justify-center rounded-xl border border-neutral-700 text-sm font-semibold text-neutral-200 active:bg-neutral-900">Change today</a>
-                <a data-testid="today-upcoming" href="routine"
-                   class="flex min-h-12 flex-1 items-center justify-center rounded-xl border border-neutral-700 text-sm font-semibold text-neutral-200 active:bg-neutral-900">Upcoming</a>
-            </div>
         </section>
+
+        @if (_upcoming.Count > 0)
+        {
+            <section class="mb-5 space-y-2.5">
+                <div class="flex items-baseline justify-between">
+                    <h2 class="text-sm font-semibold text-stone-400">Coming up</h2>
+                    <a data-testid="today-upcoming" href="routine" class="text-sm font-semibold text-accent-400">See all</a>
+                </div>
+                <ol class="grid grid-cols-4 gap-2">
+                    @foreach (var day in _upcoming)
+                    {
+                        <li data-testid="upcoming-day" class="flex min-w-0 flex-col gap-0.5 rounded-2xl bg-stone-900 p-2.5">
+                            <span class="text-xs text-stone-400">@day.Date.ToString("ddd")</span>
+                            <span class="truncate text-sm font-semibold @(day.Kind == RoutineDayKind.Train ? "" : "text-stone-400")">@DayName(day)</span>
+                        </li>
+                    }
+                </ol>
+            </section>
+        }
+        else
+        {
+            <a data-testid="today-upcoming" href="routine" class="mb-5 block text-sm font-semibold text-accent-400">See upcoming days</a>
+        }
     }
     @if (_plans.Count > 0 || _todayPlan is not null)
     {
-        <div class="space-y-3">
-            @foreach (var plan in _plans)
-            {
-                <button type="button" data-testid="start-plan" @onclick="() => Start(plan)" disabled="@_busy"
-                        class="flex min-h-20 w-full flex-col items-start justify-center rounded-2xl bg-lime-400 px-5 text-left text-neutral-950 active:bg-lime-300">
-                    <span class="text-2xl font-bold">@plan.Name</span>
-                    <span class="text-sm font-medium opacity-75">@plan.ExerciseIds.Count @(plan.ExerciseIds.Count == 1 ? "exercise" : "exercises")</span>
-                </button>
-            }
-            <button type="button" data-testid="start-workout" @onclick="() => Start(null)" disabled="@_busy"
-                    class="min-h-14 w-full rounded-2xl border border-neutral-700 text-lg font-semibold text-neutral-200 active:bg-neutral-900">Empty workout</button>
-        </div>
+        @if (!_showOthers)
+        {
+            <button type="button" data-testid="other-workout" @onclick="() => _showOthers = true"
+                    class="flex min-h-14 w-full items-center justify-between rounded-2xl border border-stone-800 px-4 text-left font-semibold active:bg-stone-900">
+                <span>Other workout <span class="font-medium text-stone-400">· @OthersText()</span></span>
+                <svg class="size-[18px] text-stone-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+            </button>
+        }
+        else
+        {
+            <ul class="divide-y divide-stone-800 overflow-hidden rounded-2xl border border-stone-800">
+                @foreach (var plan in _plans)
+                {
+                    <li>
+                        <button type="button" data-testid="start-plan" @onclick="() => Start(plan)" disabled="@_busy"
+                                class="flex min-h-16 w-full items-center justify-between gap-3 px-4 py-2 text-left active:bg-stone-900">
+                            <span class="min-w-0">
+                                <span class="block truncate font-semibold">@plan.Name</span>
+                                <span class="block text-sm text-stone-400">@plan.ExerciseIds.Count @(plan.ExerciseIds.Count == 1 ? "exercise" : "exercises")</span>
+                            </span>
+                            <svg class="size-5 shrink-0 text-accent-400" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>
+                        </button>
+                    </li>
+                }
+                <li>
+                    <button type="button" data-testid="start-workout" @onclick="() => Start(null)" disabled="@_busy"
+                            class="flex min-h-14 w-full items-center px-4 text-left font-semibold text-stone-300 active:bg-stone-900">Empty workout</button>
+                </li>
+            </ul>
+        }
     }
     else
     {
         <button type="button" data-testid="start-workout" @onclick="() => Start(null)" disabled="@_busy"
-                class="min-h-20 w-full rounded-2xl bg-lime-400 text-2xl font-bold text-neutral-950 active:bg-lime-300">Start workout</button>
-        <p data-testid="plans-hint" class="mt-3 text-sm text-neutral-400">
-            Train the same exercises often? Save them as a plan in <a href="settings" class="font-semibold text-lime-300 underline">Settings</a>.
+                class="min-h-16 w-full rounded-2xl bg-accent-400 text-xl font-bold text-stone-950 active:bg-accent-300">Start workout</button>
+        <p data-testid="plans-hint" class="mt-3 text-sm text-stone-400">
+            Train the same exercises often? Save them as a plan in <a href="settings" class="font-semibold text-accent-300 underline">Settings</a>.
         </p>
     }
 
-    @if (_last is not null)
+    @if (_last is not null && !ShowsDone)
     {
-        <section class="mt-6 rounded-2xl bg-neutral-900 p-4">
-            <h2 class="text-xs font-semibold uppercase tracking-wide text-neutral-500">Last workout</h2>
+        <section class="mt-6 px-1">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-stone-400">Last workout</h2>
             <p class="mt-1 font-semibold">@_last.StartedAt.ToLocalTime().ToString("dddd d MMMM")</p>
-            <p class="text-sm text-neutral-400">@_lastSetCount @(_lastSetCount == 1 ? "set" : "sets") · @string.Join(", ", _lastNames)</p>
+            <p class="text-sm text-stone-400">@_lastSetCount @(_lastSetCount == 1 ? "set" : "sets") · @string.Join(", ", _lastNames)</p>
         </section>
     }
 }
@@ -92,7 +148,7 @@ else
 {
     <header class="mb-4">
         <h1 class="text-2xl font-bold">Workout</h1>
-        <p class="text-sm text-neutral-400">Started @_active.StartedAt.ToLocalTime().ToString("ddd d MMM, HH:mm")</p>
+        <p class="text-sm text-stone-400">Started @_active.StartedAt.ToLocalTime().ToString("ddd d MMM, HH:mm")</p>
     </header>
 
     <FocusWorkout WorkoutId="_active.Id" InitialExerciseId="ExerciseQuery" OnChanged="SetsChanged" />
@@ -101,11 +157,11 @@ else
     <div class="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-30 px-4 pb-2">
         <div class="mx-auto flex max-w-xl gap-2">
             <button type="button" data-testid="cancel-workout" @onclick="Cancel" disabled="@_busy"
-                    class="min-h-14 flex-1 rounded-xl border text-base font-semibold backdrop-blur @(_confirmCancel ? "border-red-500 bg-red-500/20 text-red-300" : "border-neutral-700 bg-neutral-900/95 text-neutral-300 active:bg-neutral-800")">
+                    class="min-h-14 flex-1 rounded-xl border text-base font-semibold backdrop-blur @(_confirmCancel ? "border-red-500 bg-red-500/20 text-red-300" : "border-stone-700 bg-stone-900/95 text-stone-300 active:bg-stone-800")">
                 @(_confirmCancel ? $"Tap again to discard {_activeSetCount} {(_activeSetCount == 1 ? "set" : "sets")}" : "Cancel workout")
             </button>
             <button type="button" data-testid="finish-workout" @onclick="Finish" disabled="@_busy"
-                    class="min-h-14 flex-1 rounded-xl bg-lime-400 text-lg font-bold text-neutral-950 active:bg-lime-300">Finish workout</button>
+                    class="min-h-14 flex-1 rounded-xl bg-accent-400 text-lg font-bold text-stone-950 active:bg-accent-300">Finish workout</button>
         </div>
     </div>
 }
@@ -136,14 +192,51 @@ else
     };
     private string? _skippedName;
 
+    private const int UpcomingDays = 4;
+    private DateOnly _todayDate;
+    /// <summary>The routine's next days after today (at most four), for the "Coming up" row.</summary>
+    private List<RoutineDay> _upcoming = [];
+    /// <summary>Plan names by id, archived included, for the "Coming up" row.</summary>
+    private Dictionary<Guid, string> _planNames = [];
+    /// <summary>Whether the other plans are listed. Folded away when today's plan is the obvious start.</summary>
+    private bool _showOthers;
+    /// <summary>A workout was already finished today: the Today card says so instead of offering to start.</summary>
+    private bool _doneToday;
+    /// <summary>The Today card shows "Done for today", so the last workout below would repeat it.</summary>
+    private bool ShowsDone => _doneToday && _today?.Kind == RoutineDayKind.Train && _todayPlan is not null;
+
+    private string DayName(RoutineDay day) => day.Kind switch
+    {
+        RoutineDayKind.Skipped => "Skipped",
+        RoutineDayKind.Rest => "Rest",
+        _ => day.PlanId is { } id && _planNames.TryGetValue(id, out var name) ? name : "Removed",
+    };
+
+    private string OthersText() => _plans.Count switch
+    {
+        0 => "empty",
+        1 => "1 plan or empty",
+        var n => $"{n} plans or empty",
+    };
+
     private async Task LoadToday()
     {
-        var today = DateOnly.FromDateTime(Time.GetLocalNow().DateTime);
+        var today = _todayDate = DateOnly.FromDateTime(Time.GetLocalNow().DateTime);
         _routine = RoutineSchedule.ActiveOn(await RoutineRepo.GetAllAsync(), today);
         _today = _routine is null ? null : RoutineSchedule.Resolve(_routine, today);
         var plan = _today?.PlanId is { } id ? await PlanRepo.GetAsync(id) : null;
         _todayPlan = _today?.Kind == RoutineDayKind.Train ? plan : null;
         _skippedName = _today?.Kind == RoutineDayKind.Skipped ? plan?.Name : null;
+        _showOthers = _todayPlan is null;
+        _upcoming = [];
+        if (_routine is not null)
+        {
+            _planNames = (await PlanRepo.GetAllAsync(includeArchived: true)).ToDictionary(p => p.Id, p => p.Name);
+            for (var i = 1; i <= UpcomingDays; i++)
+            {
+                if (RoutineSchedule.Resolve(_routine, today.AddDays(i)) is { } day) _upcoming.Add(day);
+            }
+        }
     }
 
     protected override async Task OnInitializedAsync() => await Reset();
@@ -168,6 +261,8 @@ else
                 _lastSetCount = sets.Count(s => !s.IsWarmup);
                 _lastNames = sets.Select(s => s.ExerciseId).Distinct().Where(exercises.ContainsKey).Select(id => exercises[id].Name).ToList();
             }
+            _doneToday = _last is not null
+                && DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(_last.StartedAt, Time.LocalTimeZone).DateTime) == _todayDate;
         }
         _loaded = true;
     }
