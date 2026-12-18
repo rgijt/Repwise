@@ -1,0 +1,138 @@
+using AngleSharp.Dom;
+using Bunit;
+using Repwise.Core.Domain;
+using Repwise.Web.Pages;
+
+namespace Repwise.Tests.Web;
+
+/// <summary>Workouts started from a plan: changes stay in the workout and show up afterwards.</summary>
+public class PlanWorkoutTests : AppTestContext
+{
+    private async Task<WorkoutPlan> ChestDay() => await Plans.SaveAsync(new WorkoutPlan
+    {
+        Id = Guid.NewGuid(),
+        Name = "Chest day",
+        ExerciseIds = [ExerciseId("Incline Chest Press"), ExerciseId("Dumbbell Fly"), ExerciseId("Cable Chest Press")],
+    });
+
+    private static IElement Card<T>(IRenderedComponent<T> cut, string name) where T : Microsoft.AspNetCore.Components.IComponent =>
+        cut.FindAll("[data-testid=exercise-card]").Single(c => c.QuerySelector("a")!.TextContent.Trim() == name);
+
+    private static List<string> Names<T>(IRenderedComponent<T> cut) where T : Microsoft.AspNetCore.Components.IComponent =>
+        cut.FindAll("[data-testid=exercise-card]").Select(c => c.QuerySelector("a")!.TextContent.Trim()).ToList();
+
+    private static void Pick<T>(IRenderedComponent<T> cut, string exercise) where T : Microsoft.AspNetCore.Components.IComponent
+    {
+        cut.Find("[data-testid=picker-search]").Input(exercise);
+        cut.FindAll("[data-testid=picker-item]").First(e => e.TextContent.Trim() == exercise).Click();
+    }
+
+    private static void LogOn<T>(IRenderedComponent<T> cut, string exercise, string weight, string reps) where T : Microsoft.AspNetCore.Components.IComponent
+    {
+        Card(cut, exercise).QuerySelector("[data-testid=weight-input]")!.Input(weight);
+        Card(cut, exercise).QuerySelector("[data-testid=reps-input]")!.Input(reps);
+        Card(cut, exercise).QuerySelector("[data-testid=log-set]")!.Click();
+    }
+
+    [Fact]
+    public async Task AddedExercise_SurvivesReload()
+    {
+        var cut = Render<WorkoutPage>();
+        cut.Find("[data-testid=start-workout]").Click();
+        cut.Find("[data-testid=add-exercise]").Click();
+        Pick(cut, "Bench Press");
+        await DisposeComponentsAsync();
+
+        var again = Render<WorkoutPage>();
+
+        Assert.Equal(["Bench Press"], Names(again));
+    }
+
+    [Fact]
+    public async Task Swap_ReplacesUnloggedCard_AndLeavesPlanAlone()
+    {
+        var plan = await ChestDay();
+        await Workouts.StartAsync(plan);
+        var cut = Render<WorkoutPage>();
+
+        Card(cut, "Incline Chest Press").QuerySelector("[data-testid=swap-exercise]")!.Click();
+        Pick(cut, "Incline Dumbbell Press");
+
+        Assert.Equal(["Incline Dumbbell Press", "Dumbbell Fly", "Cable Chest Press"], Names(cut));
+        Assert.Equal(plan.ExerciseIds, (await Plans.GetAsync(plan.Id))!.ExerciseIds);
+    }
+
+    [Fact]
+    public async Task LoggedCard_HasNoSwapOrRemove()
+    {
+        await Workouts.StartAsync(await ChestDay());
+        var cut = Render<WorkoutPage>();
+
+        LogOn(cut, "Dumbbell Fly", "14", "10");
+
+        Assert.Null(Card(cut, "Dumbbell Fly").QuerySelector("[data-testid=swap-exercise]"));
+        Assert.Null(Card(cut, "Dumbbell Fly").QuerySelector("[data-testid=remove-exercise]"));
+        Assert.NotNull(Card(cut, "Cable Chest Press").QuerySelector("[data-testid=remove-exercise]"));
+    }
+
+    [Fact]
+    public async Task Remove_TakesCardAway()
+    {
+        await Workouts.StartAsync(await ChestDay());
+        var cut = Render<WorkoutPage>();
+
+        Card(cut, "Dumbbell Fly").QuerySelector("[data-testid=remove-exercise]")!.Click();
+
+        Assert.Equal(["Incline Chest Press", "Cable Chest Press"], Names(cut));
+    }
+
+    [Fact]
+    public async Task FinishedPlanWorkout_ShowsDoneOrder_NotInPlan_AndSkipped()
+    {
+        var w = await Workouts.StartAsync(await ChestDay());
+        var page = Render<WorkoutPage>();
+        Card(page, "Incline Chest Press").QuerySelector("[data-testid=swap-exercise]")!.Click();
+        Pick(page, "Incline Dumbbell Press");
+        LogOn(page, "Dumbbell Fly", "14", "10");
+        LogOn(page, "Incline Dumbbell Press", "30", "8");
+        await Workouts.FinishAsync(w.Id);
+
+        var cut = Render<WorkoutDetail>(p => p.Add(x => x.Id, w.Id));
+
+        Assert.Equal(["Dumbbell Fly", "Incline Dumbbell Press"], Names(cut));
+        Assert.Null(Card(cut, "Dumbbell Fly").QuerySelector("[data-testid=not-in-plan]"));
+        Assert.NotNull(Card(cut, "Incline Dumbbell Press").QuerySelector("[data-testid=not-in-plan]"));
+        Assert.Equal("Skipped: Incline Chest Press, Cable Chest Press", cut.Find("[data-testid=skipped]").TextContent.Trim());
+        Assert.Equal("Chest day", cut.Find("[data-testid=plan-name]").TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task RenamingPlanLater_KeepsWorkoutPlanName()
+    {
+        var plan = await ChestDay();
+        var w = await Workouts.StartAsync(plan);
+        await Workouts.AddSetAsync(w.Id, ExerciseId("Dumbbell Fly"), 14, 10, false);
+        await Workouts.FinishAsync(w.Id);
+        await Plans.SaveAsync(plan with { Name = "Push day" });
+
+        var cut = Render<History>();
+
+        Assert.Equal("Chest day", cut.Find("[data-testid=history-plan]").TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task SaveDetails_KeepsExerciseList()
+    {
+        var w = await Workouts.CreatePastAsync(Time.GetUtcNow().AddDays(-1));
+        var cut = Render<WorkoutDetail>(p => p.Add(x => x.Id, w.Id));
+        cut.Find("[data-testid=add-exercise]").Click();
+        Pick(cut, "Squat");
+
+        cut.Find("[data-testid=workout-notes]").Change("legs");
+        cut.Find("[data-testid=save-workout]").Click();
+
+        var saved = (await Workouts.GetAllAsync()).Single();
+        Assert.Equal([ExerciseId("Squat")], saved.ExerciseIds);
+        Assert.Equal("legs", saved.Notes);
+    }
+}

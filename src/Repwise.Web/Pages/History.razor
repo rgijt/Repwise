@@ -52,6 +52,10 @@ else
                             <span class="rounded-full bg-lime-400/15 px-2 text-xs font-semibold text-lime-300">in progress</span>
                         }
                     </div>
+                    @if (row.Workout.PlanName is { } planName)
+                    {
+                        <p data-testid="history-plan" class="text-sm font-medium text-lime-300">@planName</p>
+                    }
                     <p class="text-sm text-neutral-400">@row.SetCount @(row.SetCount == 1 ? "set" : "sets") · @(row.Names.Count == 0 ? "no exercises" : string.Join(", ", row.Names))</p>
                 </a>
             </li>

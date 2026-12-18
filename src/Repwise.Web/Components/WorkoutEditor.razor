@@ -10,10 +10,17 @@
             <ExerciseCard @key="exercise.Id" Exercise="exercise"
                           Sets="_sets.Where(s => s.ExerciseId == exercise.Id).ToList()"
                           Previous="progress.Previous" Today="progress.Today" EarlierWorkingSets="progress.Earlier"
+                          NotInPlan="WorkoutLayout.IsNotInPlan(_workout, exercise.Id)"
+                          OnSwap="() => StartSwap(exercise.Id)" OnRemove="() => Remove(exercise.Id)"
                           OnLog="v => Log(exercise, v)" OnUpdate="Update" OnDelete="Delete" />
         }
 
-        <button type="button" data-testid="add-exercise" @onclick="() => _picking = true"
+        @if (_skipped.Count > 0)
+        {
+            <p data-testid="skipped" class="rounded-2xl border border-dashed border-neutral-800 px-4 py-3 text-sm text-neutral-400">Skipped: @string.Join(", ", _skipped)</p>
+        }
+
+        <button type="button" data-testid="add-exercise" @onclick="StartAdd"
                 class="flex min-h-14 w-full items-center justify-center rounded-2xl border-2 border-dashed border-neutral-700 text-lg font-semibold text-neutral-200 active:bg-neutral-900">
             + Add exercise
         </button>
@@ -36,8 +43,10 @@
     private bool _picking;
     private Workout _workout = default!;
     private List<WorkoutSet> _sets = [];
-    private readonly List<Guid> _added = [];
+    /// <summary>The card being swapped while the picker is open; null when the picker adds.</summary>
+    private Guid? _swapFrom;
     private List<Exercise> _order = [];
+    private List<string> _skipped = [];
     private Dictionary<Guid, CardProgress> _progress = [];
 
     private Guid _loadedFor;
@@ -58,8 +67,10 @@
         var exercises = (await ExerciseRepo.GetAllAsync(includeArchived: true)).ToDictionary(e => e.Id);
         _sets = allSets.Where(s => s.WorkoutId == WorkoutId).OrderBy(s => s.Order).ToList();
 
-        _order = _sets.Select(s => s.ExerciseId).Concat(_added).Distinct()
+        _order = WorkoutLayout.CardOrder(_workout, _sets)
             .Where(exercises.ContainsKey).Select(id => exercises[id]).ToList();
+        _skipped = WorkoutLayout.Skipped(_workout, _sets)
+            .Where(exercises.ContainsKey).Select(id => exercises[id].Name).ToList();
 
         _progress = _order.ToDictionary(e => e.Id, e =>
         {
@@ -73,10 +84,32 @@
         _loaded = true;
     }
 
+    private void StartAdd()
+    {
+        _swapFrom = null;
+        _picking = true;
+    }
+
+    private void StartSwap(Guid exerciseId)
+    {
+        _swapFrom = exerciseId;
+        _picking = true;
+    }
+
     private async Task Picked(Exercise exercise)
     {
         _picking = false;
-        if (!_added.Contains(exercise.Id)) _added.Add(exercise.Id);
+        if (_swapFrom is { } from)
+            await WorkoutRepo.SwapExerciseAsync(WorkoutId, from, exercise.Id);
+        else
+            await WorkoutRepo.AddExerciseAsync(WorkoutId, exercise.Id);
+        _swapFrom = null;
+        await Load();
+    }
+
+    private async Task Remove(Guid exerciseId)
+    {
+        await WorkoutRepo.RemoveExerciseAsync(WorkoutId, exerciseId);
         await Load();
     }
 

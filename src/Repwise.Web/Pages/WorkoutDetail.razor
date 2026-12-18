@@ -12,7 +12,11 @@
 }
 else
 {
-    <h1 class="mb-4 text-2xl font-bold">@LocalTime.ToLocal(_workout.StartedAt).ToString("dddd d MMMM yyyy")</h1>
+    <h1 class="@(_workout.PlanName is null ? "mb-4" : "") text-2xl font-bold">@LocalTime.ToLocal(_workout.StartedAt).ToString("dddd d MMMM yyyy")</h1>
+    @if (_workout.PlanName is { } planName)
+    {
+        <p data-testid="plan-name" class="mb-4 text-neutral-400">@planName</p>
+    }
 
     @if (_workout.IsActive)
     {
@@ -68,14 +72,8 @@ else
     private async Task Save()
     {
         if (_workout is null) return;
-        var start = LocalTime.FromLocal(_date);
-        var duration = (_workout.EndedAt ?? _workout.StartedAt) - _workout.StartedAt;
-        _workout = await WorkoutRepo.SaveAsync(_workout with
-        {
-            StartedAt = start,
-            EndedAt = start + duration,
-            Notes = string.IsNullOrWhiteSpace(_notes) ? null : _notes.Trim(),
-        });
+        // Saves onto the stored workout, so exercises added in the editor since this page opened are kept.
+        _workout = await WorkoutRepo.UpdateDetailsAsync(_workout.Id, LocalTime.FromLocal(_date), _notes);
         _saved = true;
     }
 
