@@ -15,15 +15,18 @@ public abstract class AppTestContext : BunitContext
     protected readonly FakeTimeProvider Time = new(new DateTimeOffset(2026, 12, 18, 17, 0, 0, TimeSpan.Zero));
     protected readonly ExerciseRepository Exercises;
     protected readonly WorkoutRepository Workouts;
+    protected readonly PlanRepository Plans;
 
     protected AppTestContext()
     {
         Exercises = new ExerciseRepository(Store, Time);
         Workouts = new WorkoutRepository(Store, Time);
+        Plans = new PlanRepository(Store, Time);
         Services.AddSingleton<TimeProvider>(Time);
         Services.AddSingleton<IRecordStore>(Store);
         Services.AddSingleton<IExerciseRepository>(Exercises);
         Services.AddSingleton<IWorkoutRepository>(Workouts);
+        Services.AddSingleton<IPlanRepository>(Plans);
         Services.AddSingleton(new BackupService(Store, Time));
         Services.AddSingleton<FileDownloader>();
         JSInterop.Mode = JSRuntimeMode.Loose;
