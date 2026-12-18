@@ -1,11 +1,22 @@
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
+using Repwise.Core.Storage;
 using Repwise.Web;
+using Repwise.Web.Services;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
-builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<IndexedDbRecordStore>();
+builder.Services.AddSingleton<IRecordStore>(sp => sp.GetRequiredService<IndexedDbRecordStore>());
+builder.Services.AddSingleton<IExerciseRepository, ExerciseRepository>();
+builder.Services.AddSingleton<IWorkoutRepository, WorkoutRepository>();
 
-await builder.Build().RunAsync();
+var host = builder.Build();
+
+await host.Services.GetRequiredService<IndexedDbRecordStore>().RequestPersistAsync();
+await host.Services.GetRequiredService<IExerciseRepository>().EnsureSeededAsync();
+
+await host.RunAsync();
