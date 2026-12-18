@@ -60,7 +60,7 @@ else
         <p class="text-sm text-neutral-400">Started @_active.StartedAt.ToLocalTime().ToString("ddd d MMM, HH:mm")</p>
     </header>
 
-    <FocusWorkout WorkoutId="_active.Id" OnChanged="SetsChanged" />
+    <FocusWorkout WorkoutId="_active.Id" InitialExerciseId="ExerciseQuery" OnChanged="SetsChanged" />
 
     <div class="h-28"></div>
     <div class="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-30 px-4 pb-2">
@@ -76,6 +76,9 @@ else
 }
 
 @code {
+    /// <summary>Set by "Back to workout" on an exercise's log: the workout opens on that exercise.</summary>
+    [SupplyParameterFromQuery(Name = "exercise")] public Guid? ExerciseQuery { get; set; }
+
     private bool _loaded;
     private Workout? _active;
     private int _activeSetCount;

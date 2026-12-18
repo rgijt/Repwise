@@ -1,3 +1,4 @@
+using Repwise.Core.Domain;
 using Repwise.Core.Logging;
 using Repwise.Tests.Support;
 using static Repwise.Tests.Support.Sets;
@@ -50,5 +51,25 @@ public class SetFormatElapsedTests
         using var _ = new CultureScope("en-US");
         var date = new DateTimeOffset(2026, 12, 12, 12, 0, 0, TimeSpan.Zero);
         Assert.Equal("12 Dec · 80 kg × 8", SetFormat.Recent(new RecentSet(date, S(80, 8))));
+    }
+
+    [Fact]
+    public void Recent_Bodyweight_ShowsBw()
+    {
+        using var _ = new CultureScope("en-US");
+        var date = new DateTimeOffset(2026, 12, 12, 12, 0, 0, TimeSpan.Zero);
+        Assert.Equal("12 Dec · BW + 10 kg × 8", SetFormat.Recent(new RecentSet(date, S(10, 8)), ProgressionType.Bodyweight));
+    }
+
+    [Theory]
+    [InlineData(ProgressionType.Weighted, 80, 8, "80 kg × 8")]
+    [InlineData(ProgressionType.Weighted, 0, 8, "0 kg × 8")]
+    [InlineData(ProgressionType.Bodyweight, 0, 12, "BW × 12")]
+    [InlineData(ProgressionType.Bodyweight, 12.5, 6, "BW + 12.5 kg × 6")]
+    [InlineData(ProgressionType.Assisted, 20, 8, "20 kg assist × 8")]
+    public void Entry_ByProgressionType(ProgressionType type, double kg, int reps, string expected)
+    {
+        using var _ = new CultureScope("en-US");
+        Assert.Equal(expected, SetFormat.Entry(S((decimal)kg, reps), type));
     }
 }

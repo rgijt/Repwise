@@ -125,6 +125,8 @@
 
 @code {
     [Parameter, EditorRequired] public Guid WorkoutId { get; set; }
+    /// <summary>Open on this exercise when the workout has it, e.g. back from its log.</summary>
+    [Parameter] public Guid? InitialExerciseId { get; set; }
     /// <summary>Raised after a set is added, changed or deleted, with this workout's set count.</summary>
     [Parameter] public EventCallback<int> OnChanged { get; set; }
 
@@ -148,7 +150,8 @@
     {
         if (_loadedFor == WorkoutId) return;
         await Load();
-        _index = WorkoutFocus.StartIndex(_order.Select(e => e.Id).ToList(), _sets);
+        var opened = InitialExerciseId is { } id ? _order.FindIndex(e => e.Id == id) : -1;
+        _index = opened >= 0 ? opened : WorkoutFocus.StartIndex(_order.Select(e => e.Id).ToList(), _sets);
         _loadedFor = WorkoutId;
     }
 
