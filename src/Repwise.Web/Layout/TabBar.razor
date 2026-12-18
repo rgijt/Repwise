@@ -1,0 +1,28 @@
+<nav class="fixed inset-x-0 bottom-0 z-40 border-t border-neutral-800 bg-neutral-900/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+    <ul class="mx-auto grid max-w-xl grid-cols-5">
+        @foreach (var tab in Tabs)
+        {
+            <li>
+                <NavLink href="@tab.Href" Match="@(tab.Href == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)"
+                         class="flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs text-neutral-400"
+                         ActiveClass="!text-lime-400 font-semibold">
+                    <span class="text-lg leading-none" aria-hidden="true">@tab.Icon</span>
+                    <span>@tab.Label</span>
+                </NavLink>
+            </li>
+        }
+    </ul>
+</nav>
+
+@code {
+    private sealed record Tab(string Href, string Label, string Icon);
+
+    private static readonly Tab[] Tabs =
+    [
+        new("", "Workout", "🏋"),
+        new("history", "History", "🗓"),
+        new("progress", "Progress", "📈"),
+        new("muscles", "Muscles", "💪"),
+        new("settings", "Settings", "⚙"),
+    ];
+}

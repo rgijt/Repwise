@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Repwise.Core/Repwise.Core.csproj" />
+    <Project Path="src/Repwise.Web/Repwise.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Repwise.Tests/Repwise.Tests.csproj" />
+  </Folder>
+</Solution>
