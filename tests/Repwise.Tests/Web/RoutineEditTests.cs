@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Components.Web;
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,6 +24,14 @@ public class RoutineEditTests : AppTestContext
     {
         cut.Find("[data-testid=add-day]").Click();
         cut.FindAll("[data-testid=add-day-option]").First(e => e.TextContent.Trim() == option).Click();
+    }
+
+    /// <summary>Drags a row by its handle, the way the workout's exercise panel is reordered.</summary>
+    private static void DragRow(IRenderedComponent<RoutineEdit> cut, int row, double dy)
+    {
+        cut.FindAll("[data-testid=routine-day]")[row].QuerySelector("[data-testid=drag-handle]")!.PointerDown(new PointerEventArgs { ClientY = 100, PointerId = 1 });
+        cut.Find("[data-testid=routine-days]").PointerMove(new PointerEventArgs { ClientY = 100 + dy, PointerId = 1 });
+        cut.Find("[data-testid=routine-days]").PointerUp(new PointerEventArgs { ClientY = 100 + dy, PointerId = 1 });
     }
 
     private static List<string> Rows(IRenderedComponent<RoutineEdit> cut) =>
@@ -71,15 +80,31 @@ public class RoutineEditTests : AppTestContext
         var cut = Render<RoutineEdit>(p => p.Add(x => x.Id, routine.Id));
 
         Assert.Equal(["A", "Rest", "B"], Rows(cut));
-        cut.FindAll("[data-testid=routine-day]")[2].QuerySelector("[data-testid=day-up]")!.Click();
+        Assert.Equal(3, cut.FindAll("[data-testid=drag-handle]").Count);
+        Assert.Empty(cut.FindAll("[data-testid=day-up]"));
+        Assert.Empty(cut.FindAll("[data-testid=day-down]"));
+        DragRow(cut, 2, -60);
         Assert.Equal(["A", "B", "Rest"], Rows(cut));
-        cut.FindAll("[data-testid=routine-day]")[0].QuerySelector("[data-testid=day-down]")!.Click();
+        DragRow(cut, 0, 60);
         Assert.Equal(["B", "A", "Rest"], Rows(cut));
         cut.FindAll("[data-testid=routine-day]")[2].QuerySelector("[data-testid=day-remove]")!.Click();
         Assert.Equal(["B", "A"], Rows(cut));
         cut.Find("[data-testid=save-routine]").Click();
 
         Assert.Equal([b.Id, a.Id], (await Routines.GetAsync(routine.Id))!.Days);
+    }
+
+    [Fact]
+    public async Task Drag_RepeatedDays_MovesTheDraggedOne()
+    {
+        var a = await Plan("A");
+        var routine = await Saved("R", null, a.Id, null, a.Id, null);
+        var cut = Render<RoutineEdit>(p => p.Add(x => x.Id, routine.Id));
+
+        DragRow(cut, 3, -170);
+        cut.Find("[data-testid=save-routine]").Click();
+
+        Assert.Equal([null, a.Id, null, a.Id], (await Routines.GetAsync(routine.Id))!.Days);
     }
 
     [Fact]

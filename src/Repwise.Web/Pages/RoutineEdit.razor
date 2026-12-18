@@ -44,31 +44,28 @@ else if (_loaded)
             {
                 <p class="mb-2 text-sm text-neutral-500">No days yet.</p>
             }
-            <ol class="divide-y divide-neutral-800 rounded-2xl bg-neutral-900">
-                @for (var i = 0; i < _days.Count; i++)
+            <ol data-testid="routine-days" class="select-none rounded-2xl bg-neutral-900 px-1"
+                @onpointermove="e => _drag.Move(e.ClientY, _days.Count)" @onpointerup="() => _drag.End(_days)" @onpointercancel="_drag.Cancel">
+                @{ var rows = _drag.Rows(_days); }
+                @for (var i = 0; i < rows.Count; i++)
                 {
-                    var index = i;
-                    var day = _days[i];
+                    var (index, day) = rows[i];
                     var missing = day is { } pid && !_plans.ContainsKey(pid);
-                    <li data-testid="routine-day" class="flex min-h-14 items-center gap-2 px-3">
-                        <span class="w-12 text-sm text-neutral-500">Day @(index + 1)</span>
-                        <span data-testid="routine-day-name" class="flex-1 @(day is null ? "text-neutral-400" : "") @(missing ? "text-red-400" : "")">@NameOf(day)</span>
+                    var isDragged = _drag.IsDragged(index);
+                    <li data-testid="routine-day"
+                        class="relative flex h-14 items-center gap-1 rounded-xl @(isDragged ? "z-10 bg-neutral-700 shadow-lg ring-1 ring-lime-400/60" : "")"
+                        style="@_drag.OffsetStyle(index)">
+                        <span data-testid="drag-handle" aria-label="Drag day @(index + 1) to reorder" role="button"
+                              @onpointerdown="e => _drag.Start(index, e.ClientY)"
+                              class="flex size-11 shrink-0 cursor-grab touch-none items-center justify-center text-xl leading-none text-neutral-500">⠿</span>
+                        <span class="w-12 text-sm text-neutral-500">Day @(i + 1)</span>
+                        <span data-testid="routine-day-name" class="min-w-0 flex-1 truncate @(day is null ? "text-neutral-400" : "") @(missing ? "text-red-400" : "")">@NameOf(day)</span>
                         @if (missing)
                         {
                             <span data-testid="routine-day-missing" class="rounded bg-red-500/15 px-1.5 text-xs text-red-300">fix</span>
                         }
-                        @if (index > 0)
-                        {
-                            <button type="button" data-testid="day-up" aria-label="Move up" @onclick="() => Move(index, -1)"
-                                    class="size-11 rounded-xl text-lg text-neutral-300 active:bg-neutral-800">↑</button>
-                        }
-                        @if (index < _days.Count - 1)
-                        {
-                            <button type="button" data-testid="day-down" aria-label="Move down" @onclick="() => Move(index, 1)"
-                                    class="size-11 rounded-xl text-lg text-neutral-300 active:bg-neutral-800">↓</button>
-                        }
                         <button type="button" data-testid="day-remove" aria-label="Remove" @onclick="() => _days.RemoveAt(index)"
-                                class="size-11 rounded-xl text-lg text-neutral-500 active:bg-neutral-800">✕</button>
+                                class="size-11 shrink-0 rounded-xl text-lg text-neutral-500 active:bg-neutral-800">✕</button>
                     </li>
                 }
             </ol>
@@ -126,6 +123,7 @@ else if (_loaded)
     private List<Guid?> _days = [];
     /// <summary>Plans that are not deleted (archived included), in creation order.</summary>
     private Dictionary<Guid, WorkoutPlan> _plans = [];
+    private readonly DragReorder _drag = new();
     private bool _adding;
     private bool _confirmDelete;
     private string? _error;
@@ -159,13 +157,6 @@ else if (_loaded)
         { } pid when _plans.TryGetValue(pid, out var plan) => plan.Name,
         _ => "Plan removed",
     };
-
-    private void Move(int index, int by)
-    {
-        var target = index + by;
-        if (target < 0 || target >= _days.Count) return;
-        (_days[index], _days[target]) = (_days[target], _days[index]);
-    }
 
     private void Add(Guid? planId)
     {
