@@ -3,7 +3,7 @@ using System.Globalization;
 namespace Repwise.Core.Logging;
 
 /// <summary>Parsing of the typed weight.</summary>
-public static class LogInput
+public static class WeightInput
 {
     public const decimal MaxWeightKg = 1000m;
 
@@ -11,7 +11,7 @@ public static class LogInput
     /// Accepts "82.5" and "82,5" (Dutch keyboards) regardless of culture, rounds to the nearest 0.25 kg,
     /// and allows 0–1000 kg.
     /// </summary>
-    public static bool TryParseWeight(string? text, out decimal kg)
+    public static bool TryParse(string? text, out decimal kg)
     {
         kg = 0;
         if (string.IsNullOrWhiteSpace(text)) return false;

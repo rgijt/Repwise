@@ -85,7 +85,7 @@
 
     private Task Submit() => Once(async () =>
     {
-        if (!LogInput.TryParseWeight(_weight, out var kg))
+        if (!WeightInput.TryParse(_weight, out var kg))
         {
             _error = "Enter a weight in kg, like 82.5 (0 for bodyweight).";
             return;
