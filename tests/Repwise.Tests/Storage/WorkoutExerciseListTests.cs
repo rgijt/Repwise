@@ -87,16 +87,17 @@ public class WorkoutExerciseListTests
     }
 
     [Theory]
-    [InlineData(1, 1, new[] { 0, 2, 1 })]
-    [InlineData(1, -1, new[] { 1, 0, 2 })]
-    [InlineData(0, -1, new[] { 0, 1, 2 })]
-    [InlineData(2, 1, new[] { 0, 1, 2 })]
-    public async Task MoveExercise_ByOne_StaysInList(int from, int by, int[] expected)
+    [InlineData(0, 2, new[] { 1, 2, 0 })]
+    [InlineData(2, 0, new[] { 2, 0, 1 })]
+    [InlineData(1, 1, new[] { 0, 1, 2 })]
+    [InlineData(0, 9, new[] { 1, 2, 0 })]
+    [InlineData(2, -3, new[] { 2, 0, 1 })]
+    public async Task MoveExercise_ToPosition(int from, int to, int[] expected)
     {
         Guid[] ids = [A, B, C];
         var w = await Repo.StartAsync(await Plan(ids));
 
-        var moved = await Repo.MoveExerciseAsync(w.Id, ids[from], by);
+        var moved = await Repo.MoveExerciseAsync(w.Id, ids[from], to);
 
         Assert.Equal(expected.Select(i => ids[i]), moved.ExerciseIds);
         Assert.Equal(ids, moved.PlannedExerciseIds);

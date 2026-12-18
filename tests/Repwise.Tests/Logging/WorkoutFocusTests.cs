@@ -44,4 +44,24 @@ public class WorkoutFocusTests
 
         Assert.Equal((1, 3), progress);
     }
+
+    [Theory]
+    [InlineData(0, 3, 0, 0)]
+    [InlineData(0, 3, 30, 1)]
+    [InlineData(0, 3, 89.6, 2)]
+    [InlineData(0, 3, 500, 2)]
+    [InlineData(2, 3, -60, 1)]
+    [InlineData(2, 3, -500, 0)]
+    [InlineData(1, 3, 20, 1)]
+    public void DragTarget_MovesOneRowPerRowHeight(int start, int count, double dy, int expected) =>
+        Assert.Equal(expected, WorkoutFocus.DragTarget(start, count, dy, rowHeight: 56));
+
+    [Theory]
+    [InlineData(0, -40, true)]
+    [InlineData(10, -40, true)]
+    [InlineData(0, -20, false)]
+    [InlineData(0, 40, false)]
+    [InlineData(60, -40, false)]
+    public void IsSwipeUp(double dx, double dy, bool expected) =>
+        Assert.Equal(expected, WorkoutFocus.IsSwipeUp(dx, dy));
 }

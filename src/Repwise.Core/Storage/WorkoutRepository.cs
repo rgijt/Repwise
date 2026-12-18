@@ -50,13 +50,11 @@ public sealed class WorkoutRepository(IRecordStore store, TimeProvider time) : I
     public Task<Workout> RemoveExerciseAsync(Guid workoutId, Guid exerciseId) =>
         EditList(workoutId, list => list.Remove(exerciseId));
 
-    public Task<Workout> MoveExerciseAsync(Guid workoutId, Guid exerciseId, int by) =>
+    public Task<Workout> MoveExerciseAsync(Guid workoutId, Guid exerciseId, int toIndex) =>
         EditList(workoutId, list =>
         {
-            var from = list.IndexOf(exerciseId);
-            var to = from + Math.Sign(by);
-            if (from < 0 || to < 0 || to >= list.Count) return;
-            (list[from], list[to]) = (list[to], list[from]);
+            if (!list.Remove(exerciseId)) return;
+            list.Insert(Math.Clamp(toIndex, 0, list.Count), exerciseId);
         });
 
     public Task<Workout> UpdateDetailsAsync(Guid workoutId, DateTimeOffset startedAt, string? notes) => Locked(async () =>

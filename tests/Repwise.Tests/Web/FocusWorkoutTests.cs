@@ -220,42 +220,110 @@ public class FocusWorkoutTests : AppTestContext
         Assert.Contains("animate-slide-up", cut.Find("[data-testid=exercise-list]").ClassList);
     }
 
-    [Fact]
-    public async Task List_MoveDown_Reorders_AndKeepsCurrentExercise()
+    private static void DragRow(IRenderedComponent<WorkoutPage> cut, int row, double dy, bool release = true)
     {
-        await StartChestDay();
-        var cut = Render<WorkoutPage>();
-        OpenList(cut);
-
-        Row(cut, 0).QuerySelector("[data-testid=move-down]")!.Click();
-
-        Assert.Equal(["Dumbbell Fly", "Incline Chest Press", "Cable Chest Press"], ListNames(cut));
-        cut.Find("[data-testid=close-list]").Click();
-        Assert.Equal("Incline Chest Press", Current(cut));
-        Assert.Equal("2 of 3", cut.Find("[data-testid=focus-position]").TextContent.Trim());
+        Row(cut, row).QuerySelector("[data-testid=drag-handle]")!.PointerDown(new PointerEventArgs { ClientY = 100, PointerId = 1 });
+        cut.Find("[data-testid=list-rows]").PointerMove(new PointerEventArgs { ClientY = 100 + dy, PointerId = 1 });
+        if (release) cut.Find("[data-testid=list-rows]").PointerUp(new PointerEventArgs { ClientY = 100 + dy, PointerId = 1 });
     }
 
     [Fact]
-    public async Task List_MoveUp_Reorders()
+    public async Task List_DragDown_Reorders_AndKeepsCurrentExercise()
+    {
+        var w = await StartChestDay();
+        var cut = Render<WorkoutPage>();
+        OpenList(cut);
+
+        DragRow(cut, 0, 120);
+
+        Assert.Equal(["Dumbbell Fly", "Cable Chest Press", "Incline Chest Press"], ListNames(cut));
+        Assert.Equal(ExerciseId("Incline Chest Press"), (await Workouts.GetActiveAsync())!.ExerciseIds[2]);
+        cut.Find("[data-testid=close-list]").Click();
+        Assert.Equal("Incline Chest Press", Current(cut));
+        Assert.Equal("3 of 3", cut.Find("[data-testid=focus-position]").TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task List_DragUp_Reorders()
     {
         await StartChestDay();
         var cut = Render<WorkoutPage>();
         OpenList(cut);
 
-        Row(cut, 2).QuerySelector("[data-testid=move-up]")!.Click();
+        DragRow(cut, 2, -60);
 
         Assert.Equal(["Incline Chest Press", "Cable Chest Press", "Dumbbell Fly"], ListNames(cut));
     }
 
     [Fact]
-    public async Task List_FirstHasNoMoveUp_LastHasNoMoveDown()
+    public async Task List_WhileDragging_ShowsNewOrder_ButSavesOnlyOnRelease()
     {
         await StartChestDay();
         var cut = Render<WorkoutPage>();
         OpenList(cut);
 
-        Assert.Null(Row(cut, 0).QuerySelector("[data-testid=move-up]"));
-        Assert.Null(Row(cut, 2).QuerySelector("[data-testid=move-down]"));
+        DragRow(cut, 0, 60, release: false);
+
+        Assert.Equal(["Dumbbell Fly", "Incline Chest Press", "Cable Chest Press"], ListNames(cut));
+        Assert.Equal(ExerciseId("Incline Chest Press"), (await Workouts.GetActiveAsync())!.ExerciseIds[0]);
+    }
+
+    [Fact]
+    public async Task List_HasDragHandles_NoArrows()
+    {
+        await StartChestDay();
+        var cut = Render<WorkoutPage>();
+        OpenList(cut);
+
+        Assert.Equal(3, cut.FindAll("[data-testid=drag-handle]").Count);
+        Assert.Empty(cut.FindAll("[data-testid=move-up]"));
+        Assert.Empty(cut.FindAll("[data-testid=move-down]"));
+    }
+
+    [Fact]
+    public async Task List_AddButton_IsOutsideTheScrollingRows()
+    {
+        await StartChestDay();
+        var cut = Render<WorkoutPage>();
+        OpenList(cut);
+
+        Assert.Empty(cut.FindAll("[data-testid=list-rows] [data-testid=add-exercise]"));
+        Assert.NotNull(cut.Find("[data-testid=exercise-list] [data-testid=add-exercise]"));
+    }
+
+    [Fact]
+    public async Task SwipeUpOnHandle_OpensList()
+    {
+        await StartChestDay();
+        var cut = Render<WorkoutPage>();
+
+        cut.Find("[data-testid=panel-handle]").PointerDown(new PointerEventArgs { ClientX = 200, ClientY = 700 });
+        cut.Find("[data-testid=panel-handle]").PointerUp(new PointerEventArgs { ClientX = 205, ClientY = 640 });
+
+        Assert.NotNull(cut.Find("[data-testid=exercise-list]"));
+    }
+
+    [Fact]
+    public async Task SwipeDownOnHandle_DoesNotOpenList()
+    {
+        await StartChestDay();
+        var cut = Render<WorkoutPage>();
+
+        cut.Find("[data-testid=panel-handle]").PointerDown(new PointerEventArgs { ClientX = 200, ClientY = 640 });
+        cut.Find("[data-testid=panel-handle]").PointerUp(new PointerEventArgs { ClientX = 200, ClientY = 700 });
+
+        Assert.Empty(cut.FindAll("[data-testid=exercise-list]"));
+    }
+
+    [Fact]
+    public async Task TapOnHandle_OpensList()
+    {
+        await StartChestDay();
+        var cut = Render<WorkoutPage>();
+
+        cut.Find("[data-testid=panel-handle]").Click();
+
+        Assert.NotNull(cut.Find("[data-testid=exercise-list]"));
     }
 
     [Fact]
