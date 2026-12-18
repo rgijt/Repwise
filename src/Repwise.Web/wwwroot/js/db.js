@@ -6,9 +6,31 @@ const STORES = ["exercises", "workouts", "sets", "plans"];
 
 let dbPromise;
 
+// A plain banner outside Blazor: it must work while the app is still waiting for the database.
+function showNotice(id, text, withReload) {
+    if (document.getElementById(id)) return;
+    const el = document.createElement("div");
+    el.id = id;
+    el.setAttribute("role", "alert");
+    el.style.cssText = "position:fixed;left:12px;right:12px;top:max(12px,env(safe-area-inset-top));z-index:110;" +
+        "display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:16px;background:#1f2937;color:#f5f5f5;" +
+        "font:500 15px system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.5)";
+    el.innerHTML = `<span style="flex:1">${text}</span>` + (withReload
+        ? '<button type="button" style="min-height:44px;padding:0 16px;border:0;border-radius:12px;background:#a3e635;color:#0a0a0a;font-weight:700">Reload</button>'
+        : "");
+    el.querySelector("button")?.addEventListener("click", () => location.reload());
+    document.body.appendChild(el);
+}
+
+function hideNotice(id) {
+    document.getElementById(id)?.remove();
+}
+
 function openDb() {
     dbPromise ??= new Promise((resolve, reject) => {
         const req = indexedDB.open(DB_NAME, DB_VERSION);
+        // An older Repwise tab or window still has the database open, so the upgrade waits for it.
+        req.onblocked = () => showNotice("db-blocked", "Repwise is updating. Close other Repwise tabs or windows to continue.", false);
         req.onupgradeneeded = () => {
             const db = req.result;
             for (const name of STORES) {
@@ -17,8 +39,14 @@ function openDb() {
         };
         req.onsuccess = () => {
             const db = req.result;
-            // A newer version opened in another tab: let it upgrade instead of blocking it.
-            db.onversionchange = () => db.close();
+            hideNotice("db-blocked");
+            // A newer version opened in another tab: step aside so it can upgrade, and ask for a reload
+            // (this tab's code is now out of date). Every logged set is already saved.
+            db.onversionchange = () => {
+                db.close();
+                dbPromise = undefined;
+                showNotice("db-replaced", "Repwise was updated in another tab. Reload to continue.", true);
+            };
             resolve(db);
         };
         req.onerror = () => reject(req.error);
