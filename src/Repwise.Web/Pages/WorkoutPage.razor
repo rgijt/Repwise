@@ -2,6 +2,8 @@
 @inject IWorkoutRepository WorkoutRepo
 @inject IExerciseRepository ExerciseRepo
 @inject IPlanRepository PlanRepo
+@inject IRoutineRepository RoutineRepo
+@inject TimeProvider Time
 
 <PageTitle>Workout · Repwise</PageTitle>
 
@@ -20,7 +22,40 @@ else if (_active is null)
 {
     <h1 class="mb-6 text-2xl font-bold">Workout</h1>
     <InstallHint />
-    @if (_plans.Count > 0)
+    @if (_routine is not null && _today is not null)
+    {
+        <section data-testid="today-card" class="mb-3 space-y-2">
+            @if (_today.Kind == RoutineDayKind.Train && _todayPlan is not null)
+            {
+                <button type="button" data-testid="start-today" @onclick="() => Start(_todayPlan)" disabled="@(_busy || _todayPlan.ExerciseIds.Count == 0)"
+                        class="flex min-h-24 w-full flex-col items-start justify-center rounded-2xl bg-lime-400 px-5 text-left text-neutral-950 ring-2 ring-lime-200 active:bg-lime-300 disabled:opacity-50">
+                    <span class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide opacity-75">
+                        Today · @_routine.Name · Day @_today.DayNumber
+                        @if (_today.IsChanged) { <span data-testid="today-changed" class="rounded bg-neutral-950/15 px-1.5 normal-case">changed</span> }
+                    </span>
+                    <span class="text-2xl font-bold">@_todayPlan.Name</span>
+                    <span class="text-sm font-medium opacity-75">@_todayPlan.ExerciseIds.Count @(_todayPlan.ExerciseIds.Count == 1 ? "exercise" : "exercises")</span>
+                </button>
+            }
+            else
+            {
+                <div class="flex min-h-20 flex-col justify-center rounded-2xl border border-neutral-700 bg-neutral-900 px-5">
+                    <span data-testid="today-rest" class="flex items-center gap-2 text-lg font-semibold">
+                        @RestText()
+                        @if (_today.IsChanged) { <span data-testid="today-changed" class="rounded bg-neutral-700 px-1.5 text-xs font-normal text-neutral-300">changed</span> }
+                    </span>
+                    <span class="text-sm text-neutral-400">Feel like training anyway? Pick a plan below.</span>
+                </div>
+            }
+            <div class="flex gap-2">
+                <a data-testid="today-change" href="routine?change=@_today.Date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)"
+                   class="flex min-h-12 flex-1 items-center justify-center rounded-xl border border-neutral-700 text-sm font-semibold text-neutral-200 active:bg-neutral-900">Change today</a>
+                <a data-testid="today-upcoming" href="routine"
+                   class="flex min-h-12 flex-1 items-center justify-center rounded-xl border border-neutral-700 text-sm font-semibold text-neutral-200 active:bg-neutral-900">Upcoming</a>
+            </div>
+        </section>
+    }
+    @if (_plans.Count > 0 || _todayPlan is not null)
     {
         <div class="space-y-3">
             @foreach (var plan in _plans)
@@ -87,6 +122,29 @@ else
     private int _lastSetCount;
     private List<string> _lastNames = [];
     private List<WorkoutPlan> _plans = [];
+    private Routine? _routine;
+    private RoutineDay? _today;
+    /// <summary>Today's plan when it is a training day and the plan still exists (archived included).</summary>
+    private WorkoutPlan? _todayPlan;
+
+    private string RestText() => _today switch
+    {
+        { Kind: RoutineDayKind.Skipped, PlanId: not null } => $"Skipped · {_skippedName ?? "Plan removed"}",
+        { Kind: RoutineDayKind.Skipped } => "Skipped · Rest",
+        { Kind: RoutineDayKind.Train } => $"Plan removed · Day {_today.DayNumber} of {_routine!.Name}",
+        _ => $"Rest day · Day {_today!.DayNumber} of {_routine!.Name}",
+    };
+    private string? _skippedName;
+
+    private async Task LoadToday()
+    {
+        var today = DateOnly.FromDateTime(Time.GetLocalNow().DateTime);
+        _routine = RoutineSchedule.ActiveOn(await RoutineRepo.GetAllAsync(), today);
+        _today = _routine is null ? null : RoutineSchedule.Resolve(_routine, today);
+        var plan = _today?.PlanId is { } id ? await PlanRepo.GetAsync(id) : null;
+        _todayPlan = _today?.Kind == RoutineDayKind.Train ? plan : null;
+        _skippedName = _today?.Kind == RoutineDayKind.Skipped ? plan?.Name : null;
+    }
 
     protected override async Task OnInitializedAsync() => await Reset();
 
@@ -100,7 +158,8 @@ else
         }
         else
         {
-            _plans = (await PlanRepo.GetAllAsync()).Where(p => p.ExerciseIds.Count > 0).ToList();
+            await LoadToday();
+            _plans = (await PlanRepo.GetAllAsync()).Where(p => p.ExerciseIds.Count > 0 && p.Id != _todayPlan?.Id).ToList();
             _last = (await WorkoutRepo.GetAllAsync()).FirstOrDefault(w => !w.IsActive);
             if (_last is not null)
             {
