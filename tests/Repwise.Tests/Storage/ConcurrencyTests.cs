@@ -60,4 +60,43 @@ public class ExerciseListConcurrencyTests
 
         Assert.Equal([a, b], (await repo.GetActiveAsync())!.ExerciseIds);
     }
+
+    [Fact]
+    public async Task FinishWhileRemovingExercise_StaysFinished_AndKeepsTheEdit()
+    {
+        var repo = new WorkoutRepository(_store, _time);
+        Guid a = Guid.NewGuid(), b = Guid.NewGuid();
+        var w = await repo.StartAsync();
+        await repo.AddExerciseAsync(w.Id, a);
+        await repo.AddExerciseAsync(w.Id, b);
+        _store.Hold();
+
+        var remove = repo.RemoveExerciseAsync(w.Id, a);
+        var finish = repo.FinishAsync(w.Id);
+        _store.Release();
+        await Task.WhenAll(remove, finish);
+
+        var stored = (await repo.GetAllAsync()).Single();
+        Assert.False(stored.IsActive);
+        Assert.Equal([b], stored.ExerciseIds);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CancelWhileRemovingExercise_StaysDeleted(bool cancelFirst)
+    {
+        var repo = new WorkoutRepository(_store, _time);
+        var w = await repo.StartAsync();
+        await repo.AddExerciseAsync(w.Id, Guid.NewGuid());
+        _store.Hold();
+
+        Task delete, remove;
+        if (cancelFirst) { delete = repo.DeleteAsync(w.Id); remove = repo.RemoveExerciseAsync(w.Id, w.Id); }
+        else { remove = repo.RemoveExerciseAsync(w.Id, w.Id); delete = repo.DeleteAsync(w.Id); }
+        _store.Release();
+        await Task.WhenAll(remove, delete);
+
+        Assert.Empty(await repo.GetAllAsync());
+    }
 }

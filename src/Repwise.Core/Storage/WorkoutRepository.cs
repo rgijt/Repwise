@@ -88,13 +88,14 @@ public sealed class WorkoutRepository(IRecordStore store, TimeProvider time) : I
         return saved;
     }
 
-    public async Task<Workout> FinishAsync(Guid workoutId)
+    // Finish and delete run under the same lock as list edits, so neither can overwrite the other.
+    public Task<Workout> FinishAsync(Guid workoutId) => Locked(async () =>
     {
         var workout = await GetWorkout(workoutId);
         return await SaveAsync(workout with { EndedAt = time.GetUtcNow() });
-    }
+    });
 
-    public async Task DeleteAsync(Guid workoutId)
+    public Task DeleteAsync(Guid workoutId) => Locked(async () =>
     {
         var now = time.GetUtcNow();
         var workout = await GetWorkout(workoutId);
@@ -103,8 +104,8 @@ public sealed class WorkoutRepository(IRecordStore store, TimeProvider time) : I
             .Select(s => Stamp(s) with { DeletedAt = now })
             .ToList();
         if (sets.Count > 0) await store.PutManyAsync(StoreNames.Sets, sets);
-        await SaveAsync(workout with { DeletedAt = now });
-    }
+        return await SaveAsync(workout with { DeletedAt = now });
+    });
 
     public async Task<IReadOnlyList<Workout>> GetAllAsync() =>
         (await RawWorkouts()).Where(w => w.DeletedAt is null).OrderByDescending(w => w.StartedAt).ToList();
