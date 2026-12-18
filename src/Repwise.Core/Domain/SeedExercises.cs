@@ -54,6 +54,15 @@ public static class SeedExercises
         Seed("7e9a6aad-afa1-4f5c-90bd-e37b05c01f92", "Hanging Leg Raise", Equipment.Bodyweight, [T(Muscle.Abs, 1.0m), T(Muscle.Obliques, 0.5m)]),
         Seed("0e2a6820-ffeb-4236-95dd-2329bbd8990b", "Cable Crunch", Equipment.Cable, [T(Muscle.Abs, 1.0m)]),
         Seed("15c96557-26bc-496f-80ef-16b417074da0", "Russian Twist", Equipment.Bodyweight, [T(Muscle.Obliques, 1.0m), T(Muscle.Abs, 0.5m)]),
+        // Added with workout plans (2026-12-18). Cable and machine versions are separate because their weights differ.
+        Seed("278ad333-a424-43c0-a3a1-4dd42153961e", "Incline Chest Press", Equipment.Machine, [T(Muscle.Chest, 1.0m), T(Muscle.FrontDelts, 0.5m), T(Muscle.Triceps, 0.5m)]),
+        Seed("a12dea84-9ac6-4aa3-8b66-524d1084ebc4", "Cable Chest Press", Equipment.Cable, [T(Muscle.Chest, 1.0m), T(Muscle.Triceps, 0.5m), T(Muscle.FrontDelts, 0.5m)]),
+        Seed("5889bb75-9fcd-4dc2-97f8-aaac1b5d9790", "Shoulder Press Machine", Equipment.Machine, [T(Muscle.FrontDelts, 1.0m), T(Muscle.Triceps, 0.5m), T(Muscle.SideDelts, 0.5m)]),
+        Seed("5bf7efc1-e682-4a1b-8946-0fdae9035378", "Bayesian Curl", Equipment.Cable, [T(Muscle.Biceps, 1.0m)]),
+        Seed("a28b9249-37ae-4fdb-80f0-cc797d710507", "Cable Hammer Curl", Equipment.Cable, [T(Muscle.Biceps, 1.0m), T(Muscle.Forearms, 0.5m)]),
+        Seed("9c0ec12f-eb0b-4aac-b227-6ac9ff482c50", "Cable Wrist Curl", Equipment.Cable, [T(Muscle.Forearms, 1.0m)]),
+        Seed("da3187a6-b61c-48a5-ba3f-3bb72b21f1cd", "Barbell Upright Row", Equipment.Barbell, [T(Muscle.SideDelts, 1.0m), T(Muscle.Traps, 0.5m), T(Muscle.FrontDelts, 0.5m)]),
+        Seed("7dc2a574-17ed-407d-b9d5-2b41641d30de", "Overhead Cable Triceps Extension", Equipment.Cable, [T(Muscle.Triceps, 1.0m)]),
     ];
 
     private static MuscleTarget T(Muscle muscle, decimal factor) => new(muscle, factor);

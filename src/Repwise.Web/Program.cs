@@ -14,6 +14,7 @@ builder.Services.AddSingleton<IndexedDbRecordStore>();
 builder.Services.AddSingleton<IRecordStore>(sp => sp.GetRequiredService<IndexedDbRecordStore>());
 builder.Services.AddSingleton<IExerciseRepository, ExerciseRepository>();
 builder.Services.AddSingleton<IWorkoutRepository, WorkoutRepository>();
+builder.Services.AddSingleton<IPlanRepository, PlanRepository>();
 builder.Services.AddSingleton<BackupService>();
 builder.Services.AddSingleton<FileDownloader>();
 

@@ -14,19 +14,68 @@ public sealed class WorkoutRepository(IRecordStore store, TimeProvider time) : I
     public async Task<Workout?> GetActiveAsync() =>
         (await RawWorkouts()).Where(w => w.DeletedAt is null && w.IsActive).MaxBy(w => w.StartedAt);
 
-    public async Task<Workout> StartAsync()
+    public Task<Workout> StartAsync(WorkoutPlan? plan = null) => Locked(async () =>
+    {
+        if (await GetActiveAsync() is not null)
+            throw new InvalidOperationException("A workout is already in progress.");
+        return await SaveAsync(new Workout
+        {
+            Id = Guid.NewGuid(),
+            StartedAt = time.GetUtcNow(),
+            PlanId = plan?.Id,
+            PlanName = plan?.Name,
+            PlannedExerciseIds = plan?.ExerciseIds.ToList() ?? [],
+            ExerciseIds = plan?.ExerciseIds.ToList() ?? [],
+        });
+    });
+
+    public Task<Workout> AddExerciseAsync(Guid workoutId, Guid exerciseId) =>
+        EditList(workoutId, list => { if (!list.Contains(exerciseId)) list.Add(exerciseId); });
+
+    public Task<Workout> SwapExerciseAsync(Guid workoutId, Guid fromId, Guid toId) =>
+        EditList(workoutId, list =>
+        {
+            var index = list.IndexOf(fromId);
+            if (list.Contains(toId) || index < 0)
+            {
+                list.Remove(fromId);
+                if (!list.Contains(toId)) list.Add(toId);
+            }
+            else
+            {
+                list[index] = toId;
+            }
+        });
+
+    public Task<Workout> RemoveExerciseAsync(Guid workoutId, Guid exerciseId) =>
+        EditList(workoutId, list => list.Remove(exerciseId));
+
+    public Task<Workout> UpdateDetailsAsync(Guid workoutId, DateTimeOffset startedAt, string? notes) => Locked(async () =>
+    {
+        var workout = await GetWorkout(workoutId);
+        var duration = (workout.EndedAt ?? workout.StartedAt) - workout.StartedAt;
+        return await SaveAsync(workout with
+        {
+            StartedAt = startedAt,
+            EndedAt = workout.EndedAt is null ? null : startedAt + duration,
+            Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),
+        });
+    });
+
+    /// <summary>Re-reads the workout under the lock so concurrent list edits are never lost.</summary>
+    private Task<Workout> EditList(Guid workoutId, Action<List<Guid>> edit) => Locked(async () =>
+    {
+        var workout = await GetWorkout(workoutId);
+        var list = workout.ExerciseIds.ToList();
+        edit(list);
+        return await SaveAsync(workout with { ExerciseIds = list });
+    });
+
+    private async Task<T> Locked<T>(Func<Task<T>> action)
     {
         await _writeLock.WaitAsync();
-        try
-        {
-            if (await GetActiveAsync() is not null)
-                throw new InvalidOperationException("A workout is already in progress.");
-            return await SaveAsync(new Workout { Id = Guid.NewGuid(), StartedAt = time.GetUtcNow() });
-        }
-        finally
-        {
-            _writeLock.Release();
-        }
+        try { return await action(); }
+        finally { _writeLock.Release(); }
     }
 
     public Task<Workout> CreatePastAsync(DateTimeOffset startedAt) =>
@@ -39,13 +88,14 @@ public sealed class WorkoutRepository(IRecordStore store, TimeProvider time) : I
         return saved;
     }
 
-    public async Task<Workout> FinishAsync(Guid workoutId)
+    // Finish and delete run under the same lock as list edits, so neither can overwrite the other.
+    public Task<Workout> FinishAsync(Guid workoutId) => Locked(async () =>
     {
         var workout = await GetWorkout(workoutId);
         return await SaveAsync(workout with { EndedAt = time.GetUtcNow() });
-    }
+    });
 
-    public async Task DeleteAsync(Guid workoutId)
+    public Task DeleteAsync(Guid workoutId) => Locked(async () =>
     {
         var now = time.GetUtcNow();
         var workout = await GetWorkout(workoutId);
@@ -54,8 +104,8 @@ public sealed class WorkoutRepository(IRecordStore store, TimeProvider time) : I
             .Select(s => Stamp(s) with { DeletedAt = now })
             .ToList();
         if (sets.Count > 0) await store.PutManyAsync(StoreNames.Sets, sets);
-        await SaveAsync(workout with { DeletedAt = now });
-    }
+        return await SaveAsync(workout with { DeletedAt = now });
+    });
 
     public async Task<IReadOnlyList<Workout>> GetAllAsync() =>
         (await RawWorkouts()).Where(w => w.DeletedAt is null).OrderByDescending(w => w.StartedAt).ToList();

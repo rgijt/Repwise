@@ -53,4 +53,19 @@ public class SettingsTests : AppTestContext
         cut.WaitForElement("[data-testid=import-done]");
         Assert.Equal(kept.Id, Assert.Single(await Workouts.GetAllAsync()).Id);
     }
+
+    [Fact]
+    public async Task ImportValidFile_RefreshesPlansList()
+    {
+        var json = await Services.GetRequiredService<BackupService>().ExportAsync();
+        await Plans.SaveAsync(new Repwise.Core.Domain.WorkoutPlan { Id = Guid.NewGuid(), Name = "Made after export" });
+        var cut = Render<Settings>();
+        Assert.Single(cut.FindAll("[data-testid=plan-row]"));
+
+        Upload(cut, json);
+        cut.WaitForElement("[data-testid=import-confirm]").Click();
+
+        cut.WaitForElement("[data-testid=import-done]");
+        Assert.Empty(cut.FindAll("[data-testid=plan-row]"));
+    }
 }

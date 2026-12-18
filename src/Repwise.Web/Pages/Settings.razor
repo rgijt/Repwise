@@ -1,4 +1,5 @@
 @page "/settings"
+@inject IPlanRepository PlanRepo
 @inject BackupService Backup
 @inject FileDownloader Downloader
 @inject IExerciseRepository ExerciseRepo
@@ -44,6 +45,38 @@
     }
 </section>
 
+<section class="mb-6 space-y-2">
+    <div class="flex items-center justify-between">
+        <h2 class="text-lg font-semibold">Plans</h2>
+        <a data-testid="new-plan" href="settings/plans/new" class="flex min-h-12 items-center rounded-xl border border-neutral-700 px-4 text-sm font-semibold">+ New plan</a>
+    </div>
+    @if (_plans.All(p => p.IsArchived))
+    {
+        <p class="text-sm text-neutral-500">No plans yet. A plan is a list of exercises you can start a workout from.</p>
+    }
+    else
+    {
+        <ul class="divide-y divide-neutral-800 rounded-2xl bg-neutral-900">
+            @foreach (var plan in _plans.Where(p => !p.IsArchived))
+            {
+                <li>@PlanRow(plan)</li>
+            }
+        </ul>
+    }
+    @if (_plans.Any(p => p.IsArchived))
+    {
+        <details data-testid="archived-plans" class="rounded-2xl bg-neutral-900">
+            <summary class="flex min-h-12 cursor-pointer items-center px-4 text-sm text-neutral-400">Archived (@_plans.Count(p => p.IsArchived))</summary>
+            <ul class="divide-y divide-neutral-800 border-t border-neutral-800">
+                @foreach (var plan in _plans.Where(p => p.IsArchived))
+                {
+                    <li>@PlanRow(plan)</li>
+                }
+            </ul>
+        </details>
+    }
+</section>
+
 <section class="space-y-2">
     <div class="flex items-center justify-between">
         <h2 class="text-lg font-semibold">Exercises</h2>
@@ -69,13 +102,25 @@
     private const long MaxBackupBytes = 50 * 1024 * 1024;
 
     private IReadOnlyList<Exercise> _exercises = [];
+    private IReadOnlyList<WorkoutPlan> _plans = [];
+
+    private RenderFragment PlanRow(WorkoutPlan plan) =>
+        @<a data-testid="plan-row" href="settings/plans/@plan.Id" class="flex min-h-12 items-center justify-between gap-2 px-4 py-2">
+            <span class="@(plan.IsArchived ? "text-neutral-500" : "")">@plan.Name</span>
+            <span class="text-xs text-neutral-400">@plan.ExerciseIds.Count @(plan.ExerciseIds.Count == 1 ? "exercise" : "exercises")</span>
+        </a>;
     private string? _pendingJson;
     private string? _importError;
     private string? _importDone;
 
     protected override async Task OnInitializedAsync() => await LoadExercises();
 
-    private async Task LoadExercises() => _exercises = await ExerciseRepo.GetAllAsync(includeArchived: true);
+    /// <summary>Loads exercises and plans (also after an import replaced them).</summary>
+    private async Task LoadExercises()
+    {
+        _plans = await PlanRepo.GetAllAsync(includeArchived: true);
+        _exercises = await ExerciseRepo.GetAllAsync(includeArchived: true);
+    }
 
     private async Task Export()
     {

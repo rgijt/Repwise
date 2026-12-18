@@ -58,4 +58,20 @@ public class SeedExercisesTests
     [Fact]
     public void Ids_AreStableAcrossCalls() =>
         Assert.Equal(SeedExercises.All.Select(e => e.Id), SeedExercises.All.Select(e => e.Id));
+
+    [Theory]
+    [InlineData("Incline Chest Press", Equipment.Machine, Muscle.Chest)]
+    [InlineData("Cable Chest Press", Equipment.Cable, Muscle.Chest)]
+    [InlineData("Shoulder Press Machine", Equipment.Machine, Muscle.FrontDelts)]
+    [InlineData("Bayesian Curl", Equipment.Cable, Muscle.Biceps)]
+    [InlineData("Cable Hammer Curl", Equipment.Cable, Muscle.Biceps)]
+    [InlineData("Cable Wrist Curl", Equipment.Cable, Muscle.Forearms)]
+    [InlineData("Barbell Upright Row", Equipment.Barbell, Muscle.SideDelts)]
+    [InlineData("Overhead Cable Triceps Extension", Equipment.Cable, Muscle.Triceps)]
+    public void All_ContainsPlanExercises(string name, Equipment equipment, Muscle primary)
+    {
+        var exercise = Named(name);
+        Assert.Equal(equipment, exercise.Equipment);
+        Assert.Equal(primary, exercise.Targets.Single(t => t.Factor == 1.0m).Muscle);
+    }
 }
