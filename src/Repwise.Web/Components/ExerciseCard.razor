@@ -93,13 +93,11 @@
 
     protected override void OnParametersSet()
     {
-        var earlier = EarlierWorkingSets.ToList();
-        _prSets = [];
-        foreach (var set in Sets)
-        {
-            if (PersonalRecords.Detect(Exercise.ProgressionType, earlier, set) != PrKind.None) _prSets.Add(set.Id);
-            if (!set.IsWarmup) earlier.Add(set);
-        }
+        // Same rule as ExerciseProgress (summary, Progress page): a set is a PR when it beats
+        // earlier workouts. Sets from today don't count against each other.
+        _prSets = Sets.Where(set => PersonalRecords.Detect(Exercise.ProgressionType, EarlierWorkingSets, set) != PrKind.None)
+            .Select(set => set.Id)
+            .ToHashSet();
     }
 
     private async Task Update(WorkoutSet set, LoggedValues v)

@@ -4,6 +4,10 @@ namespace Repwise.Core.Storage;
 
 public sealed class WorkoutRepository(IRecordStore store, TimeProvider time) : IWorkoutRepository
 {
+    // Serializes read-then-write operations so a double tap can't start two workouts
+    // or give two sets the same Order while an IndexedDB write is still in flight.
+    private readonly SemaphoreSlim _writeLock = new(1, 1);
+
     private Task<IReadOnlyList<Workout>> RawWorkouts() => store.GetAllAsync<Workout>(StoreNames.Workouts);
     private Task<IReadOnlyList<WorkoutSet>> RawSets() => store.GetAllAsync<WorkoutSet>(StoreNames.Sets);
 
@@ -12,9 +16,17 @@ public sealed class WorkoutRepository(IRecordStore store, TimeProvider time) : I
 
     public async Task<Workout> StartAsync()
     {
-        if (await GetActiveAsync() is not null)
-            throw new InvalidOperationException("A workout is already in progress.");
-        return await SaveAsync(new Workout { Id = Guid.NewGuid(), StartedAt = time.GetUtcNow() });
+        await _writeLock.WaitAsync();
+        try
+        {
+            if (await GetActiveAsync() is not null)
+                throw new InvalidOperationException("A workout is already in progress.");
+            return await SaveAsync(new Workout { Id = Guid.NewGuid(), StartedAt = time.GetUtcNow() });
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
     }
 
     public Task<Workout> CreatePastAsync(DateTimeOffset startedAt) =>
@@ -58,6 +70,19 @@ public sealed class WorkoutRepository(IRecordStore store, TimeProvider time) : I
     }
 
     public async Task<WorkoutSet> AddSetAsync(Guid workoutId, Guid exerciseId, decimal weightKg, int reps, bool isWarmup)
+    {
+        await _writeLock.WaitAsync();
+        try
+        {
+            return await AddSetLocked(workoutId, exerciseId, weightKg, reps, isWarmup);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    private async Task<WorkoutSet> AddSetLocked(Guid workoutId, Guid exerciseId, decimal weightKg, int reps, bool isWarmup)
     {
         var order = (await RawSets()).Where(s => s.WorkoutId == workoutId).Select(s => s.Order).DefaultIfEmpty(0).Max() + 1;
         var set = Stamp(new WorkoutSet

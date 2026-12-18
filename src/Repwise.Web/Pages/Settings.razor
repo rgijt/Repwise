@@ -119,6 +119,10 @@
         {
             _importError = ex.Message;
         }
+        catch (Exception)
+        {
+            _importError = "Restoring failed and nothing was changed. Try again, or free up storage on your phone.";
+        }
         _pendingJson = null;
     }
 }

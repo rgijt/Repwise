@@ -1,4 +1,5 @@
 using Bunit;
+using Repwise.Core.Storage;
 using Repwise.Web.Pages;
 
 namespace Repwise.Tests.Web;
@@ -92,6 +93,76 @@ public class WorkoutPageTests : AppTestContext
         var summary = cut.Find("[data-testid=summary]").TextContent;
         Assert.Contains("Chest", summary);
         Assert.Contains("3", summary);
+    }
+
+    [Fact]
+    public async Task DoubleTapStart_StartsOneWorkout_WithoutError()
+    {
+        var cut = Render<WorkoutPage>();
+        Store.Hold();
+
+        cut.Find("[data-testid=start-workout]").Click();
+        cut.Find("[data-testid=start-workout]").Click();
+        Store.Release();
+
+        cut.WaitForElement("[data-testid=add-exercise]");
+        Assert.Single(await Workouts.GetAllAsync());
+    }
+
+    [Fact]
+    public async Task DoubleTapLogSet_SavesOneSet()
+    {
+        var cut = StartAndAdd("Bench Press");
+        cut.Find("[data-testid=weight-input]").Input("80");
+        cut.Find("[data-testid=reps-input]").Input("8");
+        Store.Hold();
+
+        cut.Find("[data-testid=log-set]").Click();
+        cut.Find("[data-testid=log-set]").Click();
+        Store.Release();
+
+        cut.WaitForState(() => cut.FindAll("[data-testid=logged-set]").Count > 0);
+        var active = await Workouts.GetActiveAsync();
+        Assert.Single(await Workouts.GetSetsAsync(active!.Id));
+    }
+
+    [Fact]
+    public void FirstSessionOfExercise_ShowsNoPrBadges()
+    {
+        var cut = StartAndAdd("Bench Press");
+        LogSet(cut, "60", "8");
+        LogSet(cut, "65", "8");
+
+        Assert.Empty(cut.FindAll("[data-testid=pr-badge]"));
+    }
+
+    [Fact]
+    public async Task BeatingAnEarlierWorkout_ShowsPrBadge_AndSummaryAgrees()
+    {
+        var past = await Workouts.CreatePastAsync(Time.GetUtcNow().AddDays(-3));
+        await Workouts.AddSetAsync(past.Id, ExerciseId("Bench Press"), 80, 8, false);
+        var cut = StartAndAdd("Bench Press");
+
+        LogSet(cut, "85", "8");
+
+        Assert.Single(cut.FindAll("[data-testid=pr-badge]"));
+        cut.Find("[data-testid=finish-workout]").Click();
+        Assert.Contains("Bench Press", cut.Find("[data-testid=summary]").TextContent);
+    }
+
+    [Fact]
+    public void LoggingASet_ReadsAllSetsAtMostTwice()
+    {
+        // One read to assign the set's Order, one to refresh the cards. Every extra full read
+        // makes "Log set" slower as history grows.
+        var cut = StartAndAdd("Bench Press");
+        cut.Find("[data-testid=weight-input]").Input("80");
+        cut.Find("[data-testid=reps-input]").Input("8");
+        Store.Reads.Clear();
+
+        cut.Find("[data-testid=log-set]").Click();
+
+        Assert.True(Store.Reads.GetValueOrDefault(StoreNames.Sets) <= 2, $"sets read {Store.Reads.GetValueOrDefault(StoreNames.Sets)} times");
     }
 
     [Fact]

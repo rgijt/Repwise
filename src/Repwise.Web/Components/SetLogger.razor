@@ -31,7 +31,7 @@
                 class="min-h-14 rounded-xl border px-4 text-sm font-medium @(_warmup ? "border-amber-400 bg-amber-400/15 text-amber-300" : "border-neutral-700 text-neutral-400")">
             Warm-up
         </button>
-        <button type="button" data-testid="log-set" @onclick="Submit"
+        <button type="button" data-testid="log-set" @onclick="Submit" disabled="@_submitting"
                 class="min-h-14 flex-1 rounded-xl bg-lime-400 text-lg font-bold text-neutral-950 active:bg-lime-300">
             @(IsEdit ? "Save set" : "✓ Log set")
         </button>
@@ -40,7 +40,7 @@
     @if (IsEdit)
     {
         <div class="flex gap-2">
-            <button type="button" data-testid="delete-set" @onclick="OnDelete"
+            <button type="button" data-testid="delete-set" @onclick="Delete" disabled="@_submitting"
                     class="min-h-12 flex-1 rounded-xl border border-red-500/50 text-red-400">Delete set</button>
             <button type="button" data-testid="cancel-edit" @onclick="OnCancel"
                     class="min-h-12 flex-1 rounded-xl border border-neutral-700 text-neutral-300">Cancel</button>
@@ -75,8 +75,20 @@
         _reps = Math.Clamp(current + delta, LogInput.MinReps, LogInput.MaxReps).ToString();
     }
 
+    private bool _submitting;
+
+    private async Task Delete()
+    {
+        if (_submitting) return;
+        _submitting = true;
+        try { await OnDelete.InvokeAsync(); }
+        finally { _submitting = false; }
+    }
+
     private async Task Submit()
     {
+        // A second tap while the set is still being saved is ignored.
+        if (_submitting) return;
         if (!LogInput.TryParseWeight(_weight, out var kg))
         {
             _error = "Enter a weight in kg, like 82.5 (0 for bodyweight).";
@@ -88,6 +100,8 @@
             return;
         }
         _error = null;
-        await OnSubmit.InvokeAsync(new LoggedValues(kg, reps, _warmup));
+        _submitting = true;
+        try { await OnSubmit.InvokeAsync(new LoggedValues(kg, reps, _warmup)); }
+        finally { _submitting = false; }
     }
 }

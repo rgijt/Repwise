@@ -11,7 +11,7 @@ namespace Repwise.Tests.Web;
 /// <summary>bUnit context with the real repositories over an in-memory store, seeded.</summary>
 public abstract class AppTestContext : BunitContext
 {
-    protected readonly InMemoryRecordStore Store = new();
+    protected readonly GatedRecordStore Store = new(new InMemoryRecordStore());
     protected readonly FakeTimeProvider Time = new(new DateTimeOffset(2026, 12, 18, 17, 0, 0, TimeSpan.Zero));
     protected readonly ExerciseRepository Exercises;
     protected readonly WorkoutRepository Workouts;

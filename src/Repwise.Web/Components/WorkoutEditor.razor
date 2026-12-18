@@ -27,7 +27,8 @@
 
 @code {
     [Parameter, EditorRequired] public Guid WorkoutId { get; set; }
-    [Parameter] public EventCallback OnChanged { get; set; }
+    /// <summary>Raised after a set is added, changed or deleted, with this workout's set count.</summary>
+    [Parameter] public EventCallback<int> OnChanged { get; set; }
 
     private sealed record CardProgress(SessionProgress? Previous, SessionProgress? Today, IReadOnlyList<WorkoutSet> Earlier);
 
@@ -39,7 +40,15 @@
     private List<Exercise> _order = [];
     private Dictionary<Guid, CardProgress> _progress = [];
 
-    protected override async Task OnParametersSetAsync() => await Load();
+    private Guid _loadedFor;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Parent re-renders (e.g. after OnChanged) must not reload all history again.
+        if (_loadedFor == WorkoutId) return;
+        await Load();
+        _loadedFor = WorkoutId;
+    }
 
     private async Task Load()
     {
@@ -92,6 +101,6 @@
     private async Task Changed()
     {
         await Load();
-        await OnChanged.InvokeAsync();
+        await OnChanged.InvokeAsync(_sets.Count);
     }
 }

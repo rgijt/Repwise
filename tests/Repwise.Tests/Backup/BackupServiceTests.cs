@@ -88,6 +88,18 @@ public class BackupServiceTests
     }
 
     [Fact]
+    public async Task Import_ReplacesAtomically_NeverClearsStoresOneByOne()
+    {
+        await SeedData();
+        var json = await Backup.ExportAsync();
+        var gated = new GatedRecordStore(_store);
+
+        await new BackupService(gated, _time).ImportAsync(json);
+
+        Assert.Equal(0, gated.Clears);
+    }
+
+    [Fact]
     public async Task Import_ReplacesExistingData()
     {
         await SeedData();

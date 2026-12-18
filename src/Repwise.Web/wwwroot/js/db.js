@@ -60,6 +60,20 @@ export async function clear(store) {
     await done(tx);
 }
 
+// Replaces all stores in ONE transaction: if anything fails (or the app is killed),
+// IndexedDB rolls back and the old data stays.
+export async function replaceAll(exercises, workouts, sets) {
+    const db = await openDb();
+    const tx = db.transaction(STORES, "readwrite");
+    const data = { exercises, workouts, sets };
+    for (const name of STORES) {
+        const os = tx.objectStore(name);
+        os.clear();
+        for (const obj of data[name]) os.put(obj);
+    }
+    await done(tx);
+}
+
 export async function requestPersist() {
     try {
         return (await navigator.storage?.persist?.()) ?? false;
@@ -68,13 +82,24 @@ export async function requestPersist() {
     }
 }
 
-export function downloadFile(fileName, text) {
-    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+// Saves a backup file. Where the share sheet can take files (iPhone, Android) it is used,
+// because <a download> often does nothing in an iOS Home Screen app. Elsewhere: normal download.
+export async function downloadFile(fileName, text) {
+    const file = new File([text], fileName, { type: "application/json" });
+    if (navigator.canShare?.({ files: [file] })) {
+        try {
+            await navigator.share({ files: [file], title: fileName });
+            return;
+        } catch (e) {
+            if (e?.name === "AbortError") return; // user closed the share sheet
+        }
+    }
+    const url = URL.createObjectURL(file);
     const a = document.createElement("a");
     a.href = url;
     a.download = fileName;
     document.body.appendChild(a);
     a.click();
     a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
 }

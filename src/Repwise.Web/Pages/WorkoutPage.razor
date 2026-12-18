@@ -19,7 +19,7 @@ else if (_active is null)
 {
     <h1 class="mb-6 text-2xl font-bold">Workout</h1>
     <InstallHint />
-    <button type="button" data-testid="start-workout" @onclick="Start"
+    <button type="button" data-testid="start-workout" @onclick="Start" disabled="@_busy"
             class="min-h-20 w-full rounded-2xl bg-lime-400 text-2xl font-bold text-neutral-950 active:bg-lime-300">
         Start workout
     </button>
@@ -40,11 +40,11 @@ else
         <p class="text-sm text-neutral-400">Started @_active.StartedAt.ToLocalTime().ToString("ddd d MMM, HH:mm")</p>
     </header>
 
-    <WorkoutEditor WorkoutId="_active.Id" OnChanged="CountSets" />
+    <WorkoutEditor WorkoutId="_active.Id" OnChanged="count => _activeSetCount = count" />
 
     <div class="h-20"></div>
     <div class="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-30 px-4 pb-2">
-        <button type="button" data-testid="finish-workout" @onclick="Finish"
+        <button type="button" data-testid="finish-workout" @onclick="Finish" disabled="@_busy"
                 class="mx-auto block min-h-14 w-full max-w-xl rounded-xl border border-neutral-700 bg-neutral-800/95 text-lg font-semibold backdrop-blur active:bg-neutral-700">
             @(_activeSetCount == 0 ? "Cancel workout" : "Finish workout")
         </button>
@@ -84,16 +84,29 @@ else
         _loaded = true;
     }
 
-    private async Task Start()
+    private bool _busy;
+
+    /// <summary>Ignores taps while a previous Start/Finish is still being saved.</summary>
+    private async Task Once(Func<Task> action)
+    {
+        if (_busy) return;
+        _busy = true;
+        try { await action(); }
+        finally { _busy = false; }
+    }
+
+    private Task Start() => Once(async () =>
     {
         _active = await WorkoutRepo.GetActiveAsync() ?? await WorkoutRepo.StartAsync();
         _activeSetCount = 0;
-    }
+    });
 
     private async Task CountSets() =>
         _activeSetCount = _active is null ? 0 : (await WorkoutRepo.GetSetsAsync(_active.Id)).Count;
 
-    private async Task Finish()
+    private Task Finish() => Once(FinishCore);
+
+    private async Task FinishCore()
     {
         if (_active is null) return;
         await CountSets();
