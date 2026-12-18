@@ -5,8 +5,18 @@ namespace Repwise.Core.Storage;
 public interface IWorkoutRepository
 {
     Task<Workout?> GetActiveAsync();
-    /// <summary>Starts a workout now. Throws InvalidOperationException if one is active.</summary>
-    Task<Workout> StartAsync();
+    /// <summary>
+    /// Starts a workout now, optionally from a plan (its name and exercises are copied).
+    /// Throws InvalidOperationException if one is active.
+    /// </summary>
+    Task<Workout> StartAsync(WorkoutPlan? plan = null);
+    /// <summary>Appends an exercise to the workout's list; does nothing if it is already listed.</summary>
+    Task<Workout> AddExerciseAsync(Guid workoutId, Guid exerciseId);
+    /// <summary>Puts <paramref name="toId"/> in <paramref name="fromId"/>'s place; if it is already listed, only removes fromId.</summary>
+    Task<Workout> SwapExerciseAsync(Guid workoutId, Guid fromId, Guid toId);
+    Task<Workout> RemoveExerciseAsync(Guid workoutId, Guid exerciseId);
+    /// <summary>Changes start time (keeping the duration) and notes, on the latest stored workout.</summary>
+    Task<Workout> UpdateDetailsAsync(Guid workoutId, DateTimeOffset startedAt, string? notes);
     /// <summary>Creates a finished workout in the past (EndedAt = startedAt).</summary>
     Task<Workout> CreatePastAsync(DateTimeOffset startedAt);
     Task<Workout> SaveAsync(Workout workout);

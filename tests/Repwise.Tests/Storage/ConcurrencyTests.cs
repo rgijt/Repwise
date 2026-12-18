@@ -39,3 +39,25 @@ public class ConcurrencyTests
         Assert.Equal([1, 2], (await repo.GetSetsAsync(w.Id)).Select(s => s.Order));
     }
 }
+
+public class ExerciseListConcurrencyTests
+{
+    private readonly GatedRecordStore _store = new(new InMemoryRecordStore());
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 10, 0, 0, TimeSpan.Zero));
+
+    [Fact]
+    public async Task AddExercise_TwiceConcurrently_BothKept()
+    {
+        var repo = new WorkoutRepository(_store, _time);
+        var w = await repo.StartAsync();
+        Guid a = Guid.NewGuid(), b = Guid.NewGuid();
+        _store.Hold();
+
+        var first = repo.AddExerciseAsync(w.Id, a);
+        var second = repo.AddExerciseAsync(w.Id, b);
+        _store.Release();
+        await Task.WhenAll(first, second);
+
+        Assert.Equal([a, b], (await repo.GetActiveAsync())!.ExerciseIds);
+    }
+}
