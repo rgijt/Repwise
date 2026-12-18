@@ -212,6 +212,37 @@ public class RoutineStartTests : AppTestContext
     }
 
     [Fact]
+    public async Task WorkoutDoneToday_HidesStart_ButKeepsOtherWorkouts()
+    {
+        var legs = await Plan("Legs A");
+        await Plan("Chest A");
+        await Routine(1, legs.Id);
+        await Workouts.CreatePastAsync(Time.GetUtcNow().AddHours(-2));
+
+        var cut = Render<WorkoutPage>();
+
+        Assert.Empty(cut.FindAll("[data-testid=start-today]"));
+        Assert.Contains("Done for today", cut.Find("[data-testid=today-done]").TextContent);
+        Assert.Contains("Legs A", CardText(cut));
+        Assert.DoesNotContain("Last workout", cut.Markup);
+        cut.Find("[data-testid=other-workout]").Click();
+        Assert.Single(cut.FindAll("[data-testid=start-plan]"));
+    }
+
+    [Fact]
+    public async Task WorkoutDoneYesterday_StillOffersStart()
+    {
+        var legs = await Plan("Legs A");
+        await Routine(1, legs.Id);
+        await Workouts.CreatePastAsync(Time.GetUtcNow().AddDays(-1));
+
+        var cut = Render<WorkoutPage>();
+
+        Assert.NotNull(cut.Find("[data-testid=start-today]"));
+        Assert.Empty(cut.FindAll("[data-testid=today-done]"));
+    }
+
+    [Fact]
     public async Task NoActiveRoutine_NoCard()
     {
         var legs = await Plan("Legs A");
