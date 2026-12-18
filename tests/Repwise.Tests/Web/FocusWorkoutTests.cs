@@ -316,6 +316,17 @@ public class FocusWorkoutTests : AppTestContext
     }
 
     [Fact]
+    public async Task Handle_ShowsOnlyOnTouchScreens()
+    {
+        await StartChestDay();
+        var cut = Render<WorkoutPage>();
+
+        var classes = cut.Find("[data-testid=panel-handle]").ClassList;
+        Assert.Contains("hidden", classes);
+        Assert.Contains("pointer-coarse:flex", classes);
+    }
+
+    [Fact]
     public async Task TapOnHandle_OpensList()
     {
         await StartChestDay();

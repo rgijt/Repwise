@@ -51,7 +51,7 @@
 
     <button type="button" data-testid="panel-handle" aria-label="Show exercises" @onclick="() => _listOpen = true"
             @onpointerdown="HandleDown" @onpointerup="HandleUp"
-            class="fixed inset-x-0 bottom-[calc(7.75rem+env(safe-area-inset-bottom))] z-30 flex h-7 touch-none items-center justify-center">
+            class="fixed inset-x-0 bottom-[calc(7.75rem+env(safe-area-inset-bottom))] z-30 hidden h-7 touch-none items-center justify-center pointer-coarse:flex">
         <span class="h-1.5 w-12 rounded-full bg-neutral-600"></span>
     </button>
 
