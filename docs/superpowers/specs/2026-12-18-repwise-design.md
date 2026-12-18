@@ -125,7 +125,7 @@ All entities *(sync-ready)*:
   - **Bodyweight with no added weight:** more reps in one set than ever.
   - **Assisted:** less assistance than ever at that rep count, or more reps than ever at that assistance.
 - **Muscle volume:** weighted set count per muscle = `Σ Factor` over working sets in the period. Example: 3 sets of bench press → Chest 3, Triceps 1.5, Front delts 1.5.
-- **Body-part volume:** each working set counts once per body part, with the largest factor among its targets in that body part. For example, 4 squat sets = 4 leg sets, not 8, although squats hit quads, glutes and adductors. Bench press adds 0.5 to Arms. *(Corrected during the build: summing the muscles double-counted compound lifts.)*
+- **Body-part volume:** each working set counts once per body part, with the largest factor among its targets in that body part. For example, 4 squat sets = 4 leg sets, not 8, although squats hit quads, glutes and adductors. Bench press adds 0.5 to Arms. *(Corrected during the build, because summing the muscles double-counted compound lifts. Approved by the owner on 2026-12-18.)*
 - **Coverage:** a muscle or body part with 0 weighted sets in the period is flagged "not trained."
 - **Weeks start on Monday** (ISO 8601, local time zone).
 
