@@ -51,9 +51,9 @@
 
     @if (_listOpen)
     {
-        <div class="fixed inset-x-0 top-0 bottom-[calc(7.75rem+env(safe-area-inset-bottom))] z-40 flex items-end bg-black/60" @onclick="() => _listOpen = false">
+        <div class="fixed inset-x-0 top-0 bottom-[calc(7.75rem+env(safe-area-inset-bottom))] z-40 flex items-end overflow-hidden bg-black/60" @onclick="() => _listOpen = false">
             <div data-testid="exercise-list" @onclick:stopPropagation="true"
-                 class="max-h-full w-full overflow-y-auto rounded-2xl bg-neutral-900 p-4 shadow-2xl">
+                 class="max-h-full w-full animate-slide-up overflow-y-auto rounded-2xl bg-neutral-900 p-4 shadow-2xl">
                 <div class="mb-3 flex items-center justify-between">
                     <h2 class="text-lg font-bold">@(_workout.PlanName ?? "Exercises")</h2>
                     <button type="button" data-testid="close-list" @onclick="() => _listOpen = false"
@@ -66,17 +66,33 @@
                         var item = _order[i];
                         var isCurrent = i == _index;
                         var isDone = _sets.Any(s => s.ExerciseId == item.Id);
-                        <li @key="item.Id">
+                        var listed = _workout.ExerciseIds.Contains(item.Id);
+                        <li @key="item.Id" data-testid="list-row" class="flex items-center gap-1 rounded-xl @(isCurrent ? "bg-neutral-800" : "")">
                             <button type="button" data-testid="list-item" @onclick="() => JumpTo(position)"
                                     aria-current="@(isCurrent ? "true" : null)" data-done="@(isDone ? "true" : null)"
-                                    class="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left active:bg-neutral-800 @(isCurrent ? "bg-neutral-800" : "")">
+                                    class="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-xl px-3 text-left active:bg-neutral-700">
                                 <span class="w-5 text-sm text-neutral-500">@(i + 1)</span>
-                                <span class="flex-1 font-medium">@item.Name</span>
+                                <span class="min-w-0 flex-1 truncate font-medium">@item.Name</span>
                                 @if (isDone)
                                 {
                                     <span class="font-bold text-lime-300">✓</span>
                                 }
                             </button>
+                            @if (listed && i > 0)
+                            {
+                                <button type="button" data-testid="move-up" aria-label="Move @item.Name up" @onclick="() => Move(item.Id, -1)"
+                                        class="size-11 shrink-0 rounded-xl text-lg text-neutral-300 active:bg-neutral-700">↑</button>
+                            }
+                            @if (listed && i < _workout.ExerciseIds.Count - 1)
+                            {
+                                <button type="button" data-testid="move-down" aria-label="Move @item.Name down" @onclick="() => Move(item.Id, 1)"
+                                        class="size-11 shrink-0 rounded-xl text-lg text-neutral-300 active:bg-neutral-700">↓</button>
+                            }
+                            @if (!isDone)
+                            {
+                                <button type="button" data-testid="remove-from-list" aria-label="Remove @item.Name" @onclick="() => RemoveFromList(item.Id)"
+                                        class="size-11 shrink-0 rounded-xl text-lg text-neutral-500 active:bg-neutral-700">✕</button>
+                            }
                         </li>
                     }
                 </ol>
@@ -206,6 +222,31 @@
         await Load();
     }
 
+    private async Task RemoveFromList(Guid exerciseId)
+    {
+        if (exerciseId == _order[_index].Id)
+        {
+            await Remove();
+            return;
+        }
+        await WorkoutRepo.RemoveExerciseAsync(WorkoutId, exerciseId);
+        await StayOnCurrent(Load);
+    }
+
+    private async Task Move(Guid exerciseId, int by)
+    {
+        await WorkoutRepo.MoveExerciseAsync(WorkoutId, exerciseId, by);
+        await StayOnCurrent(Load);
+    }
+
+    /// <summary>Runs <paramref name="change"/> and keeps showing the same exercise wherever it ends up in the list.</summary>
+    private async Task StayOnCurrent(Func<Task> change)
+    {
+        var current = _order[_index].Id;
+        await change();
+        _index = WorkoutFocus.Clamp(_order.FindIndex(e => e.Id == current), _order.Count);
+    }
+
     private async Task Log(Exercise exercise, LoggedValues v)
     {
         await WorkoutRepo.AddSetAsync(WorkoutId, exercise.Id, v.WeightKg, v.Reps, v.IsWarmup);
@@ -226,9 +267,7 @@
 
     private async Task Changed()
     {
-        var current = _order[_index].Id;
-        await Load();
-        _index = WorkoutFocus.Clamp(_order.FindIndex(e => e.Id == current), _order.Count);
+        await StayOnCurrent(Load);
         await OnChanged.InvokeAsync(_sets.Count);
     }
 }

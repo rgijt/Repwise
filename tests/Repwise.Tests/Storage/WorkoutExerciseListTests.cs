@@ -86,6 +86,29 @@ public class WorkoutExerciseListTests
         Assert.Equal([B], (await Repo.RemoveExerciseAsync(w.Id, A)).ExerciseIds);
     }
 
+    [Theory]
+    [InlineData(1, 1, new[] { 0, 2, 1 })]
+    [InlineData(1, -1, new[] { 1, 0, 2 })]
+    [InlineData(0, -1, new[] { 0, 1, 2 })]
+    [InlineData(2, 1, new[] { 0, 1, 2 })]
+    public async Task MoveExercise_ByOne_StaysInList(int from, int by, int[] expected)
+    {
+        Guid[] ids = [A, B, C];
+        var w = await Repo.StartAsync(await Plan(ids));
+
+        var moved = await Repo.MoveExerciseAsync(w.Id, ids[from], by);
+
+        Assert.Equal(expected.Select(i => ids[i]), moved.ExerciseIds);
+        Assert.Equal(ids, moved.PlannedExerciseIds);
+    }
+
+    [Fact]
+    public async Task MoveExercise_NotListed_ChangesNothing()
+    {
+        var w = await Repo.StartAsync(await Plan(A, B));
+        Assert.Equal([A, B], (await Repo.MoveExerciseAsync(w.Id, D, 1)).ExerciseIds);
+    }
+
     [Fact]
     public async Task UpdateDetails_KeepsExerciseList_AndDuration()
     {

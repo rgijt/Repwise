@@ -204,6 +204,98 @@ public class FocusWorkoutTests : AppTestContext
         Assert.Null(items[2].GetAttribute("data-done"));
     }
 
+    private static List<string> ListNames(IRenderedComponent<WorkoutPage> cut) =>
+        cut.FindAll("[data-testid=list-item]").Select(e => e.Children[1].TextContent.Trim()).ToList();
+
+    private static AngleSharp.Dom.IElement Row(IRenderedComponent<WorkoutPage> cut, int index) =>
+        cut.FindAll("[data-testid=list-row]")[index];
+
+    [Fact]
+    public async Task List_SlidesUpFromTheBottom()
+    {
+        await StartChestDay();
+        var cut = Render<WorkoutPage>();
+        OpenList(cut);
+
+        Assert.Contains("animate-slide-up", cut.Find("[data-testid=exercise-list]").ClassList);
+    }
+
+    [Fact]
+    public async Task List_MoveDown_Reorders_AndKeepsCurrentExercise()
+    {
+        await StartChestDay();
+        var cut = Render<WorkoutPage>();
+        OpenList(cut);
+
+        Row(cut, 0).QuerySelector("[data-testid=move-down]")!.Click();
+
+        Assert.Equal(["Dumbbell Fly", "Incline Chest Press", "Cable Chest Press"], ListNames(cut));
+        cut.Find("[data-testid=close-list]").Click();
+        Assert.Equal("Incline Chest Press", Current(cut));
+        Assert.Equal("2 of 3", cut.Find("[data-testid=focus-position]").TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task List_MoveUp_Reorders()
+    {
+        await StartChestDay();
+        var cut = Render<WorkoutPage>();
+        OpenList(cut);
+
+        Row(cut, 2).QuerySelector("[data-testid=move-up]")!.Click();
+
+        Assert.Equal(["Incline Chest Press", "Cable Chest Press", "Dumbbell Fly"], ListNames(cut));
+    }
+
+    [Fact]
+    public async Task List_FirstHasNoMoveUp_LastHasNoMoveDown()
+    {
+        await StartChestDay();
+        var cut = Render<WorkoutPage>();
+        OpenList(cut);
+
+        Assert.Null(Row(cut, 0).QuerySelector("[data-testid=move-up]"));
+        Assert.Null(Row(cut, 2).QuerySelector("[data-testid=move-down]"));
+    }
+
+    [Fact]
+    public async Task List_Remove_OnlyForExercisesWithoutSets()
+    {
+        await StartChestDay();
+        var cut = Render<WorkoutPage>();
+        LogSet(cut, "50", "10");
+        OpenList(cut);
+
+        Assert.Null(Row(cut, 0).QuerySelector("[data-testid=remove-from-list]"));
+        Assert.NotNull(Row(cut, 1).QuerySelector("[data-testid=remove-from-list]"));
+    }
+
+    [Fact]
+    public async Task List_RemoveOther_KeepsCurrentExercise()
+    {
+        await StartChestDay();
+        var cut = Render<WorkoutPage>();
+        Drag(cut, -100);
+        OpenList(cut);
+
+        Row(cut, 0).QuerySelector("[data-testid=remove-from-list]")!.Click();
+
+        Assert.Equal(["Dumbbell Fly", "Cable Chest Press"], ListNames(cut));
+        Assert.Equal("Dumbbell Fly", Current(cut));
+    }
+
+    [Fact]
+    public async Task List_RemoveCurrent_ShowsTheOneTakingItsPlace()
+    {
+        await StartChestDay();
+        var cut = Render<WorkoutPage>();
+        OpenList(cut);
+
+        Row(cut, 0).QuerySelector("[data-testid=remove-from-list]")!.Click();
+
+        Assert.Equal("Dumbbell Fly", Current(cut));
+    }
+
     [Fact]
     public async Task AddFromList_JumpsToAddedExercise()
     {
