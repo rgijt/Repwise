@@ -8,6 +8,7 @@ public static class StoreNames
     public const string Workouts = "workouts";
     public const string Sets = "sets";
     public const string Plans = "plans";
+    public const string Routines = "routines";
 }
 
 /// <summary>Raw persistent storage (IndexedDB in the app). Returns soft-deleted records too.</summary>
@@ -22,5 +23,5 @@ public interface IRecordStore
     /// Replaces the contents of all stores in one atomic operation:
     /// either everything is replaced or nothing changes.
     /// </summary>
-    Task ReplaceAllAsync(IReadOnlyList<Exercise> exercises, IReadOnlyList<Workout> workouts, IReadOnlyList<WorkoutSet> sets, IReadOnlyList<WorkoutPlan> plans);
+    Task ReplaceAllAsync(IReadOnlyList<Exercise> exercises, IReadOnlyList<Workout> workouts, IReadOnlyList<WorkoutSet> sets, IReadOnlyList<WorkoutPlan> plans, IReadOnlyList<Routine> routines);
 }

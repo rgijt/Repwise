@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Components.Web;
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,6 +23,14 @@ public class PlanEditTests : AppTestContext
         cut.FindAll("[data-testid=picker-item]").First(e => e.TextContent.Trim() == exercise).Click();
     }
 
+    /// <summary>Drags a row by its handle, the way the workout's exercise panel is reordered.</summary>
+    private static void DragRow(IRenderedComponent<PlanEdit> cut, int row, double dy, bool release = true)
+    {
+        cut.FindAll("[data-testid=plan-exercise]")[row].QuerySelector("[data-testid=drag-handle]")!.PointerDown(new PointerEventArgs { ClientY = 100, PointerId = 1 });
+        cut.Find("[data-testid=plan-exercises]").PointerMove(new PointerEventArgs { ClientY = 100 + dy, PointerId = 1 });
+        if (release) cut.Find("[data-testid=plan-exercises]").PointerUp(new PointerEventArgs { ClientY = 100 + dy, PointerId = 1 });
+    }
+
     private static List<string> Rows(IRenderedComponent<PlanEdit> cut) =>
         cut.FindAll("[data-testid=plan-exercise] [data-testid=plan-exercise-name]").Select(e => e.TextContent.Trim()).ToList();
 
@@ -43,17 +52,18 @@ public class PlanEditTests : AppTestContext
     }
 
     [Fact]
-    public async Task MoveUpDown_Reorders()
+    public async Task DragHandles_Reorder()
     {
         var plan = await Saved("Back", "Barbell Row", "Lat Pulldown", "Face Pull");
         var cut = Render<PlanEdit>(p => p.Add(x => x.Id, plan.Id));
 
-        Assert.Null(cut.FindAll("[data-testid=plan-exercise]")[0].QuerySelector("[data-testid=move-up]"));
-        Assert.Null(cut.FindAll("[data-testid=plan-exercise]")[2].QuerySelector("[data-testid=move-down]"));
+        Assert.Equal(3, cut.FindAll("[data-testid=drag-handle]").Count);
+        Assert.Empty(cut.FindAll("[data-testid=move-up]"));
+        Assert.Empty(cut.FindAll("[data-testid=move-down]"));
 
-        cut.FindAll("[data-testid=plan-exercise]")[2].QuerySelector("[data-testid=move-up]")!.Click();
+        DragRow(cut, 2, -60);
         Assert.Equal(["Barbell Row", "Face Pull", "Lat Pulldown"], Rows(cut));
-        cut.FindAll("[data-testid=plan-exercise]")[0].QuerySelector("[data-testid=move-down]")!.Click();
+        DragRow(cut, 0, 60);
         Assert.Equal(["Face Pull", "Barbell Row", "Lat Pulldown"], Rows(cut));
         cut.FindAll("[data-testid=plan-exercise]")[1].QuerySelector("[data-testid=remove-plan-exercise]")!.Click();
         Assert.Equal(["Face Pull", "Lat Pulldown"], Rows(cut));
@@ -104,12 +114,26 @@ public class PlanEditTests : AppTestContext
     }
 
     [Fact]
+    public async Task Drag_ShowsNewOrderWhileDragging_AndCancelKeepsOrder()
+    {
+        var plan = await Saved("Back", "Barbell Row", "Lat Pulldown", "Face Pull");
+        var cut = Render<PlanEdit>(p => p.Add(x => x.Id, plan.Id));
+
+        DragRow(cut, 0, 120, release: false);
+        Assert.Equal(["Lat Pulldown", "Face Pull", "Barbell Row"], Rows(cut));
+        Assert.Contains("translateY", cut.FindAll("[data-testid=plan-exercise]")[2].GetAttribute("style"));
+
+        cut.Find("[data-testid=plan-exercises]").PointerCancel(new PointerEventArgs { PointerId = 1 });
+        Assert.Equal(["Barbell Row", "Lat Pulldown", "Face Pull"], Rows(cut));
+    }
+
+    [Fact]
     public async Task UnsavedEdits_DoNotChangePlan()
     {
         var plan = await Saved("Back", "Barbell Row", "Lat Pulldown");
         var cut = Render<PlanEdit>(p => p.Add(x => x.Id, plan.Id));
 
-        cut.FindAll("[data-testid=plan-exercise]")[1].QuerySelector("[data-testid=move-up]")!.Click();
+        DragRow(cut, 1, -60);
         cut.Find("[data-testid=plan-name]").Change("Changed");
 
         var stored = (await Plans.GetAsync(plan.Id))!;

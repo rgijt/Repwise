@@ -32,6 +32,15 @@ public class BackupServiceTests
         await plans.SaveAsync(new WorkoutPlan { Id = Guid.NewGuid(), Name = "Chest day", ExerciseIds = [SeedExercises.All[0].Id] });
         var old = await plans.SaveAsync(new WorkoutPlan { Id = Guid.NewGuid(), Name = "Old plan" });
         await plans.DeleteAsync(old.Id);
+        var routines = new RoutineRepository(_store, _time);
+        var routine = await routines.SaveAsync(new Routine
+        {
+            Id = Guid.NewGuid(), Name = "PPL", StartDate = new DateOnly(2026, 12, 1), Days = [SeedExercises.All[0].Id, null],
+        });
+        await routines.SkipAsync(routine.Id, new DateOnly(2026, 12, 19));
+        await routines.ReplaceAsync(routine.Id, new DateOnly(2026, 12, 20), null);
+        var gone = await routines.SaveAsync(new Routine { Id = Guid.NewGuid(), Name = "Gone" });
+        await routines.DeleteAsync(gone.Id);
         return await Snapshot();
     }
 
@@ -42,6 +51,7 @@ public class BackupServiceTests
         workouts = (await _store.GetAllAsync<Workout>(StoreNames.Workouts)).OrderBy(e => e.Id),
         sets = (await _store.GetAllAsync<WorkoutSet>(StoreNames.Sets)).OrderBy(e => e.Id),
         plans = (await _store.GetAllAsync<WorkoutPlan>(StoreNames.Plans)).OrderBy(e => e.Id),
+        routines = (await _store.GetAllAsync<Routine>(StoreNames.Routines)).OrderBy(e => e.Id),
     });
 
     private async Task ClearAll()
@@ -50,6 +60,7 @@ public class BackupServiceTests
         await _store.ClearAsync(StoreNames.Workouts);
         await _store.ClearAsync(StoreNames.Sets);
         await _store.ClearAsync(StoreNames.Plans);
+        await _store.ClearAsync(StoreNames.Routines);
     }
 
     [Fact]
@@ -71,7 +82,10 @@ public class BackupServiceTests
         await SeedData();
         using var doc = JsonDocument.Parse(await Backup.ExportAsync());
 
-        Assert.Equal(2, doc.RootElement.GetProperty("schemaVersion").GetInt32());
+        Assert.Equal(3, doc.RootElement.GetProperty("schemaVersion").GetInt32());
+        var routine = Assert.Single(doc.RootElement.GetProperty("routines").EnumerateArray(), r => r.GetProperty("name").GetString() == "PPL");
+        Assert.Equal("2026-12-01", routine.GetProperty("startDate").GetString());
+        Assert.Equal(2, routine.GetProperty("changes").GetArrayLength());
         Assert.Contains(doc.RootElement.GetProperty("plans").EnumerateArray(), p => p.GetProperty("name").GetString() == "Chest day");
         Assert.Equal(_time.GetUtcNow(), doc.RootElement.GetProperty("exportedAt").GetDateTimeOffset());
         Assert.Contains(doc.RootElement.GetProperty("exercises").EnumerateArray(),
@@ -86,6 +100,8 @@ public class BackupServiceTests
     [InlineData("""{"schemaVersion":1,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[{"name":"x"}],"workouts":[],"sets":[]}""")]
     [InlineData("""[1,2,3]""")]
     [InlineData("""{"schemaVersion":3,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[]}""")]
+    [InlineData("""{"schemaVersion":4,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[],"routines":[]}""")]
+    [InlineData("""{"schemaVersion":3,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[],"routines":[{"name":"x"}]}""")]
     [InlineData("""{"schemaVersion":2,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[{"name":"x"}]}""")]
     public async Task Import_Invalid_Throws_AndLeavesDataUntouched(string json)
     {
@@ -138,14 +154,59 @@ public class BackupServiceTests
         await Backup.ImportAsync(v1);
 
         Assert.Empty(await _store.GetAllAsync<WorkoutPlan>(StoreNames.Plans));
+        Assert.Empty(await _store.GetAllAsync<Routine>(StoreNames.Routines));
         Assert.Single(await _store.GetAllAsync<Workout>(StoreNames.Workouts));
+    }
+
+    [Fact]
+    public async Task Import_Version2_RestoresPlans_AndClearsRoutines()
+    {
+        await SeedData();
+        using var exported = JsonDocument.Parse(await Backup.ExportAsync());
+        var v2 = JsonSerializer.Serialize(new
+        {
+            schemaVersion = 2,
+            exportedAt = exported.RootElement.GetProperty("exportedAt"),
+            exercises = exported.RootElement.GetProperty("exercises"),
+            workouts = exported.RootElement.GetProperty("workouts"),
+            sets = exported.RootElement.GetProperty("sets"),
+            plans = exported.RootElement.GetProperty("plans"),
+        });
+
+        await Backup.ImportAsync(v2);
+
+        Assert.Empty(await _store.GetAllAsync<Routine>(StoreNames.Routines));
+        Assert.Equal(2, (await _store.GetAllAsync<WorkoutPlan>(StoreNames.Plans)).Count);
+    }
+
+    [Fact]
+    public async Task Import_Version3_WithoutRoutines_SaysSo()
+    {
+        var e = await Assert.ThrowsAsync<BackupFormatException>(() => Backup.ImportAsync(
+            """{"schemaVersion":3,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[]}"""));
+        Assert.Equal("This backup is incomplete: routines are missing.", e.Message);
+    }
+
+    [Fact]
+    public async Task Import_OverlappingRoutines_RestoredAsIs()
+    {
+        var a = new Routine { Id = Guid.NewGuid(), Name = "A", StartDate = new DateOnly(2026, 12, 1), Days = [null] };
+        var b = a with { Id = Guid.NewGuid(), Name = "B" };
+        await _store.PutAsync(StoreNames.Routines, a);
+        await _store.PutAsync(StoreNames.Routines, b);
+        var json = await Backup.ExportAsync();
+        await ClearAll();
+
+        await Backup.ImportAsync(json);
+
+        Assert.Equal(["A", "B"], (await _store.GetAllAsync<Routine>(StoreNames.Routines)).Select(r => r.Name).Order());
     }
 
     [Fact]
     public async Task Import_NewerVersion_SaysWhichVersionsWork()
     {
         var e = await Assert.ThrowsAsync<BackupFormatException>(() => Backup.ImportAsync(
-            """{"schemaVersion":3,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[]}"""));
-        Assert.Contains("versions 1 and 2", e.Message);
+            """{"schemaVersion":4,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[],"routines":[]}"""));
+        Assert.Equal("This backup has version 4; this app can restore versions 1, 2 and 3.", e.Message);
     }
 }

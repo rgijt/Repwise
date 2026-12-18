@@ -1,0 +1,200 @@
+@page "/settings/routines/new"
+@page "/settings/routines/{Id:guid}"
+@using System.Globalization
+@inject IRoutineRepository RoutineRepo
+@inject IPlanRepository PlanRepo
+@inject NavigationManager Nav
+
+<PageTitle>Routine · Repwise</PageTitle>
+
+<a href="settings" class="mb-2 inline-flex min-h-10 items-center text-sm text-neutral-400">‹ Settings</a>
+<h1 class="mb-4 text-2xl font-bold">@(_existing is null ? "New routine" : _existing.Name)</h1>
+
+@if (Id is not null && _existing is null)
+{
+    <p class="text-neutral-500">@(_loaded ? "Routine not found." : "Loading…")</p>
+}
+else if (_loaded)
+{
+    <div class="space-y-4">
+        <label class="block">
+            <span class="text-xs font-medium uppercase tracking-wide text-neutral-400">Name</span>
+            <input data-testid="routine-name" type="text" value="@_name" @onchange="e => _name = e.Value?.ToString() ?? string.Empty"
+                   placeholder="e.g. PPL 9-day"
+                   class="mt-1 h-12 w-full rounded-xl border border-neutral-700 bg-neutral-800 px-3 text-base focus:border-lime-400 focus:outline-none" />
+        </label>
+
+        <div class="grid grid-cols-2 gap-3">
+            <label class="block">
+                <span class="text-xs font-medium uppercase tracking-wide text-neutral-400">Start date</span>
+                <input data-testid="routine-start" type="date" value="@Format(_start)" @onchange="e => _start = Parse(e.Value)"
+                       class="mt-1 h-12 w-full rounded-xl border border-neutral-700 bg-neutral-800 px-3 text-base focus:border-lime-400 focus:outline-none" />
+            </label>
+            <label class="block">
+                <span class="text-xs font-medium uppercase tracking-wide text-neutral-400">End date</span>
+                <input data-testid="routine-end" type="date" value="@Format(_end)" @onchange="e => _end = Parse(e.Value)"
+                       class="mt-1 h-12 w-full rounded-xl border border-neutral-700 bg-neutral-800 px-3 text-base focus:border-lime-400 focus:outline-none" />
+            </label>
+        </div>
+        <p class="text-xs text-neutral-500">Day 1 falls on the start date, then the days repeat. Without a start date the routine is saved but not scheduled. Without an end date it keeps running.</p>
+
+        <section>
+            <h2 class="mb-2 text-xs font-medium uppercase tracking-wide text-neutral-400">Days, in order</h2>
+            @if (_days.Count == 0)
+            {
+                <p class="mb-2 text-sm text-neutral-500">No days yet.</p>
+            }
+            <ol data-testid="routine-days" class="select-none rounded-2xl bg-neutral-900 px-1"
+                @onpointermove="e => _drag.Move(e.ClientY, _days.Count)" @onpointerup="() => _drag.End(_days)" @onpointercancel="_drag.Cancel">
+                @{ var rows = _drag.Rows(_days); }
+                @for (var i = 0; i < rows.Count; i++)
+                {
+                    var (index, day) = rows[i];
+                    var missing = day is { } pid && !_plans.ContainsKey(pid);
+                    var isDragged = _drag.IsDragged(index);
+                    <li data-testid="routine-day"
+                        class="relative flex h-14 items-center gap-1 rounded-xl @(isDragged ? "z-10 bg-neutral-700 shadow-lg ring-1 ring-lime-400/60" : "")"
+                        style="@_drag.OffsetStyle(index)">
+                        <span data-testid="drag-handle" aria-label="Drag day @(index + 1) to reorder" role="button"
+                              @onpointerdown="e => _drag.Start(index, e.ClientY)"
+                              class="flex size-11 shrink-0 cursor-grab touch-none items-center justify-center text-xl leading-none text-neutral-500">⠿</span>
+                        <span class="w-12 text-sm text-neutral-500">Day @(i + 1)</span>
+                        <span data-testid="routine-day-name" class="min-w-0 flex-1 truncate @(day is null ? "text-neutral-400" : "") @(missing ? "text-red-400" : "")">@NameOf(day)</span>
+                        @if (missing)
+                        {
+                            <span data-testid="routine-day-missing" class="rounded bg-red-500/15 px-1.5 text-xs text-red-300">fix</span>
+                        }
+                        <button type="button" data-testid="day-remove" aria-label="Remove" @onclick="() => _days.RemoveAt(index)"
+                                class="size-11 shrink-0 rounded-xl text-lg text-neutral-500 active:bg-neutral-800">✕</button>
+                    </li>
+                }
+            </ol>
+            @if (_adding)
+            {
+                <div class="mt-2 overflow-hidden rounded-2xl border border-neutral-700">
+                    <button type="button" data-testid="add-day-option" @onclick="() => Add(null)"
+                            class="flex min-h-12 w-full items-center px-4 text-left text-neutral-300 active:bg-neutral-800">Rest</button>
+                    @foreach (var plan in _plans.Values.Where(p => !p.IsArchived))
+                    {
+                        <button type="button" data-testid="add-day-option" @onclick="() => Add(plan.Id)"
+                                class="flex min-h-12 w-full items-center border-t border-neutral-800 px-4 text-left active:bg-neutral-800">@plan.Name</button>
+                    }
+                    <button type="button" @onclick="() => _adding = false"
+                            class="flex min-h-12 w-full items-center justify-center border-t border-neutral-800 text-sm text-neutral-500">Cancel</button>
+                </div>
+            }
+            else
+            {
+                <button type="button" data-testid="add-day" @onclick="() => _adding = true"
+                        class="mt-2 flex min-h-12 w-full items-center justify-center rounded-xl border-2 border-dashed border-neutral-700 font-semibold text-neutral-200 active:bg-neutral-900">
+                    + Add day
+                </button>
+            }
+        </section>
+
+        @if (_error is not null)
+        {
+            <p data-testid="routine-error" class="text-sm text-red-400">@_error</p>
+        }
+
+        <button type="button" data-testid="save-routine" @onclick="Save" disabled="@_saving"
+                class="min-h-14 w-full rounded-xl bg-lime-400 text-lg font-bold text-neutral-950">Save</button>
+
+        @if (_existing is not null)
+        {
+            <button type="button" data-testid="delete-routine" @onclick="Delete"
+                    class="min-h-12 w-full rounded-xl border border-red-500/50 font-semibold text-red-400 @(_confirmDelete ? "bg-red-500/15" : "")">
+                @(_confirmDelete ? "Tap again to delete this routine" : "Delete routine")
+            </button>
+            <p class="text-xs text-neutral-500">Changes apply right away, including today. Days you changed on the Upcoming page keep their change.</p>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public Guid? Id { get; set; }
+
+    private bool _loaded;
+    private Routine? _existing;
+    private string _name = "";
+    private DateOnly? _start;
+    private DateOnly? _end;
+    // Edits stay local until Save.
+    private List<Guid?> _days = [];
+    /// <summary>Plans that are not deleted (archived included), in creation order.</summary>
+    private Dictionary<Guid, WorkoutPlan> _plans = [];
+    private readonly DragReorder _drag = new();
+    private bool _adding;
+    private bool _confirmDelete;
+    private string? _error;
+    private bool _saving;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _plans = (await PlanRepo.GetAllAsync(includeArchived: true)).ToDictionary(p => p.Id);
+        if (Id is { } id)
+        {
+            _existing = await RoutineRepo.GetAsync(id);
+            if (_existing is not null)
+            {
+                _name = _existing.Name;
+                _start = _existing.StartDate;
+                _end = _existing.EndDate;
+                _days = _existing.Days.ToList();
+            }
+        }
+        _loaded = true;
+    }
+
+    private static string Format(DateOnly? date) => date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
+
+    private static DateOnly? Parse(object? value) =>
+        DateOnly.TryParseExact(value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+
+    private string NameOf(Guid? id) => id switch
+    {
+        null => "Rest",
+        { } pid when _plans.TryGetValue(pid, out var plan) => plan.Name,
+        _ => "Plan removed",
+    };
+
+    private void Add(Guid? planId)
+    {
+        _adding = false;
+        _days.Add(planId);
+    }
+
+    private async Task Save()
+    {
+        // A second tap while the first save is still being written must not create a second routine.
+        if (_saving) return;
+        _saving = true;
+        _error = null;
+        var routine = (_existing ?? new Routine { Id = Guid.NewGuid(), Name = "" }) with
+        {
+            Name = _name, StartDate = _start, EndDate = _end, Days = _days.ToList(),
+        };
+        try
+        {
+            await RoutineRepo.SaveAsync(routine);
+            Nav.NavigateTo("settings");
+        }
+        catch (RoutineValidationException e)
+        {
+            _error = e.Message;
+            _saving = false;
+        }
+    }
+
+    private async Task Delete()
+    {
+        if (_existing is null) return;
+        if (!_confirmDelete)
+        {
+            _confirmDelete = true;
+            return;
+        }
+        await RoutineRepo.DeleteAsync(_existing.Id);
+        Nav.NavigateTo("settings");
+    }
+}

@@ -1,5 +1,6 @@
 @page "/settings"
 @inject IPlanRepository PlanRepo
+@inject IRoutineRepository RoutineRepo
 @inject BackupService Backup
 @inject FileDownloader Downloader
 @inject IExerciseRepository ExerciseRepo
@@ -77,6 +78,31 @@
     }
 </section>
 
+<section class="mb-6 space-y-2">
+    <div class="flex items-center justify-between">
+        <h2 class="text-lg font-semibold">Routines</h2>
+        <a data-testid="new-routine" href="settings/routines/new" class="flex min-h-12 items-center rounded-xl border border-neutral-700 px-4 text-sm font-semibold">+ New routine</a>
+    </div>
+    @if (_routines.Count == 0)
+    {
+        <p class="text-sm text-neutral-500">No routines yet. A routine puts your plans and rest days in a repeating order, so the Workout tab shows what's on today.</p>
+    }
+    else
+    {
+        <ul class="divide-y divide-neutral-800 rounded-2xl bg-neutral-900">
+            @foreach (var routine in _routines)
+            {
+                <li>
+                    <a data-testid="routine-row" href="settings/routines/@routine.Id" class="flex min-h-12 items-center justify-between gap-2 px-4 py-2">
+                        <span>@routine.Name</span>
+                        <span class="text-xs @(RoutineSchedule.Status(routine, _today) == RoutineStatus.Active ? "font-semibold text-lime-300" : "text-neutral-400")">@StatusText(routine)</span>
+                    </a>
+                </li>
+            }
+        </ul>
+    }
+</section>
+
 <section class="space-y-2">
     <div class="flex items-center justify-between">
         <h2 class="text-lg font-semibold">Exercises</h2>
@@ -103,6 +129,16 @@
 
     private IReadOnlyList<Exercise> _exercises = [];
     private IReadOnlyList<WorkoutPlan> _plans = [];
+    private IReadOnlyList<Routine> _routines = [];
+    private DateOnly _today;
+
+    private string StatusText(Routine r) => RoutineSchedule.Status(r, _today) switch
+    {
+        RoutineStatus.Draft => "Not scheduled",
+        RoutineStatus.Upcoming => $"Starts {r.StartDate:d MMM yyyy}",
+        RoutineStatus.Ended => $"Ended {r.EndDate:d MMM yyyy}",
+        _ => "Active",
+    };
 
     private RenderFragment PlanRow(WorkoutPlan plan) =>
         @<a data-testid="plan-row" href="settings/plans/@plan.Id" class="flex min-h-12 items-center justify-between gap-2 px-4 py-2">
@@ -115,10 +151,12 @@
 
     protected override async Task OnInitializedAsync() => await LoadExercises();
 
-    /// <summary>Loads exercises and plans (also after an import replaced them).</summary>
+    /// <summary>Loads exercises, plans and routines (also after an import replaced them).</summary>
     private async Task LoadExercises()
     {
+        _today = DateOnly.FromDateTime(Time.GetLocalNow().DateTime);
         _plans = await PlanRepo.GetAllAsync(includeArchived: true);
+        _routines = await RoutineRepo.GetAllAsync();
         _exercises = await ExerciseRepo.GetAllAsync(includeArchived: true);
     }
 

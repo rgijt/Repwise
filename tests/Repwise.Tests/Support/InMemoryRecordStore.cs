@@ -26,12 +26,13 @@ public sealed class InMemoryRecordStore : IRecordStore
         return Task.CompletedTask;
     }
 
-    public Task ReplaceAllAsync(IReadOnlyList<Exercise> exercises, IReadOnlyList<Workout> workouts, IReadOnlyList<WorkoutSet> sets, IReadOnlyList<WorkoutPlan> plans)
+    public Task ReplaceAllAsync(IReadOnlyList<Exercise> exercises, IReadOnlyList<Workout> workouts, IReadOnlyList<WorkoutSet> sets, IReadOnlyList<WorkoutPlan> plans, IReadOnlyList<Routine> routines)
     {
         _stores[StoreNames.Exercises] = exercises.ToDictionary(e => e.Id, e => (object)e);
         _stores[StoreNames.Workouts] = workouts.ToDictionary(e => e.Id, e => (object)e);
         _stores[StoreNames.Sets] = sets.ToDictionary(e => e.Id, e => (object)e);
         _stores[StoreNames.Plans] = plans.ToDictionary(e => e.Id, e => (object)e);
+        _stores[StoreNames.Routines] = routines.ToDictionary(e => e.Id, e => (object)e);
         return Task.CompletedTask;
     }
 

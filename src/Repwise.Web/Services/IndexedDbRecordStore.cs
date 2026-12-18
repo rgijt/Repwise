@@ -24,8 +24,8 @@ public sealed class IndexedDbRecordStore(IJSRuntime js) : IRecordStore, IAsyncDi
     public async Task ClearAsync(string store) =>
         await (await Module()).InvokeVoidAsync("clear", store);
 
-    public async Task ReplaceAllAsync(IReadOnlyList<Exercise> exercises, IReadOnlyList<Workout> workouts, IReadOnlyList<WorkoutSet> sets, IReadOnlyList<WorkoutPlan> plans) =>
-        await (await Module()).InvokeVoidAsync("replaceAll", exercises, workouts, sets, plans);
+    public async Task ReplaceAllAsync(IReadOnlyList<Exercise> exercises, IReadOnlyList<Workout> workouts, IReadOnlyList<WorkoutSet> sets, IReadOnlyList<WorkoutPlan> plans, IReadOnlyList<Routine> routines) =>
+        await (await Module()).InvokeVoidAsync("replaceAll", exercises, workouts, sets, plans, routines);
 
     /// <summary>Asks the browser not to evict stored data.</summary>
     public async Task<bool> RequestPersistAsync() =>

@@ -27,6 +27,28 @@ public class SettingsTests : AppTestContext
     }
 
     [Fact]
+    public async Task Settings_ListsRoutinesWithStatus()
+    {
+        using var _ = new Repwise.Tests.Support.CultureScope("en-GB");
+        Task Save(string name, DateOnly? start, DateOnly? end) =>
+            Routines.SaveAsync(new Routine { Id = Guid.NewGuid(), Name = name, StartDate = start, EndDate = end, Days = [null] });
+        await Save("Draft", null, null);
+        await Save("Next", new DateOnly(2027, 1, 1), null);
+        await Save("Now", new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31));
+        await Save("Past", new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30));
+
+        var cut = Render<Settings>();
+
+        var rows = cut.FindAll("[data-testid=routine-row]").Select(r => r.TextContent.Trim()).ToList();
+        Assert.Equal(4, rows.Count);
+        Assert.Contains(rows, r => r.Contains("Draft") && r.Contains("Not scheduled"));
+        Assert.Contains(rows, r => r.Contains("Next") && r.Contains("Starts 1 Jan 2027"));
+        Assert.Contains(rows, r => r.Contains("Now") && r.Contains("Active"));
+        Assert.Contains(rows, r => r.Contains("Past") && r.Contains("Ended 30 Nov 2026"));
+        Assert.Equal("settings/routines/new", cut.Find("[data-testid=new-routine]").GetAttribute("href"));
+    }
+
+    [Fact]
     public async Task ImportInvalidFile_ShowsError_AndKeepsData()
     {
         var w = await Workouts.CreatePastAsync(Time.GetUtcNow().AddDays(-1));
