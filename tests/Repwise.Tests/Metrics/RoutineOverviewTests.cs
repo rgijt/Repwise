@@ -288,4 +288,98 @@ public class RoutineOverviewTests
 
         Assert.Equal("20x8", Kg(Build(Ppl()).Exercises.Single().Pr));
     }
+
+    private static Routine WithDays(params Guid?[] days) => new() { Id = Guid.NewGuid(), Name = "R", StartDate = D(12, 14), Days = days };
+
+    private PlannedSpread Planned(Routine routine, Dictionary<Guid, WorkoutPlan>? plans = null, Dictionary<Guid, Exercise>? exercises = null) =>
+        RoutineOverview.Build(routine, plans ?? Plans, _workouts, _sets, exercises ?? Exercises, Today, Amsterdam).Planned;
+
+    [Fact]
+    public void Planned_CountsFactorsPerCycle()
+    {
+        var p = Planned(WithDays(_chestA.Id, null));
+
+        Assert.Equal(1m, p.PerMuscle[Muscle.Chest]);
+        Assert.Equal(0.5m, p.PerMuscle[Muscle.Triceps]);
+        Assert.Equal(0m, p.PerMuscle[Muscle.Quads]);
+        Assert.Equal(1m, p.PerBodyPart[BodyPart.Chest]);
+        Assert.Equal(0.5m, p.PerBodyPart[BodyPart.Arms]);
+        Assert.Equal(0m, p.PerBodyPart[BodyPart.Legs]);
+    }
+
+    [Fact]
+    public void Planned_RepeatedPlanCountsTwice() =>
+        Assert.Equal(2m, Planned(WithDays(_chestA.Id, _chestA.Id)).PerMuscle[Muscle.Chest]);
+
+    [Fact]
+    public void Planned_DeletedPlanAndMissingExerciseAddNothing()
+    {
+        var withGhost = _chestA with { ExerciseIds = [Ex("Bench Press").Id, Guid.NewGuid()] };
+        var plans = new Dictionary<Guid, WorkoutPlan> { [withGhost.Id] = withGhost };
+
+        var p = Planned(WithDays(withGhost.Id, Guid.NewGuid()), plans);
+
+        Assert.Equal(1m, p.PerMuscle[Muscle.Chest]);
+        Assert.Equal(1m, p.PerBodyPart.Values.Max());
+    }
+
+    [Fact]
+    public void Planned_ArchivedPlanCounts()
+    {
+        var archived = _chestA with { IsArchived = true };
+        var p = Planned(WithDays(archived.Id), new() { [archived.Id] = archived });
+        Assert.Equal(1m, p.PerMuscle[Muscle.Chest]);
+    }
+
+    [Fact]
+    public void Planned_IgnoresDayChanges()
+    {
+        var routine = WithDays(_chestA.Id) with { Changes = [new RoutineDayChange(D(12, 14), DayChangeKind.Replace, null)] };
+        Assert.Equal(1m, Planned(routine).PerMuscle[Muscle.Chest]);
+    }
+
+    [Fact]
+    public void Planned_BodyPartCountsExerciseOnceWithLargestFactor()
+    {
+        var p = Planned(WithDays(_legsA.Id));
+
+        Assert.Equal(1m, p.PerBodyPart[BodyPart.Legs]);
+        Assert.Equal(0.5m, p.PerBodyPart[BodyPart.Back]);
+        Assert.Equal(1m, p.PerMuscle[Muscle.Quads]);
+        Assert.Equal(0.5m, p.PerMuscle[Muscle.Glutes]);
+    }
+
+    [Fact]
+    public void Planned_DraftWithoutStart_StillComputed() =>
+        Assert.Equal(1m, Planned(WithDays(_chestA.Id) with { StartDate = null }).PerMuscle[Muscle.Chest]);
+
+    [Fact]
+    public void Planned_NoDays_AllZero()
+    {
+        var p = Planned(WithDays() with { StartDate = null });
+        Assert.All(p.PerMuscle.Values, v => Assert.Equal(0m, v));
+        Assert.Equal(Enum.GetValues<BodyPart>().Length, p.PerBodyPart.Count);
+        Assert.All(p.PerBodyPart.Values, v => Assert.Equal(0m, v));
+    }
+
+    [Fact]
+    public void Performed_EqualsMuscleVolumeForRange()
+    {
+        Log(At(D(12, 13)), sets: [("Bench Press", 80, 8, false)]);
+        Log(At(D(12, 15)), sets: [("Bench Press", 80, 8, false), ("Squat", 100, 5, false), ("Squat", 60, 5, true)]);
+
+        var performed = Build(Ppl()).Performed!;
+        var expected = MuscleVolume.Compute(new Period(D(12, 14), D(12, 18)), _workouts, _sets, Exercises, Amsterdam);
+
+        Assert.Equal(new Period(D(12, 14), D(12, 18)), performed.Period);
+        Assert.Equal(expected.SetsPerMuscle, performed.SetsPerMuscle);
+        Assert.Equal(1m, performed.SetsPerMuscle[Muscle.Chest]);
+    }
+
+    [Fact]
+    public void Performed_NullWithoutRange()
+    {
+        Assert.Null(Build(Ppl(draft: true)).Performed);
+        Assert.Null(Build(Ppl(start: D(12, 19))).Performed);
+    }
 }

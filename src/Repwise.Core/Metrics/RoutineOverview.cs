@@ -61,7 +61,9 @@ public static class RoutineOverview
             return new RoutineWorkout(w, ws.Count(s => !s.IsWarmup), names, day, offPlan);
         }).ToList();
 
-        return new RoutineOverviewReport(range, rows, ExercisesOf(inRoutine, setsByWorkout, exercises, timeZone), null, EmptySpread());
+        return new RoutineOverviewReport(range, rows, ExercisesOf(inRoutine, setsByWorkout, exercises, timeZone),
+            range is null ? null : MuscleVolume.Compute(range, workouts, sets, exercises, timeZone),
+            PlannedOf(routine, plans, exercises));
     }
 
     /// <summary>Working sets per exercise, newest first; the best set within the routine is the PR (ties: earliest).</summary>
@@ -90,7 +92,30 @@ public static class RoutineOverview
             .ToList();
     }
 
-    private static PlannedSpread EmptySpread() => new(
-        Enum.GetValues<Muscle>().ToDictionary(m => m, _ => 0m),
-        Enum.GetValues<BodyPart>().ToDictionary(b => b, _ => 0m));
+    /// <summary>
+    /// One cycle of the current pattern: each plan exercise adds its target factors. Day changes are ignored.
+    /// Per body part an exercise counts once, with its largest factor there (as MuscleVolume counts a set).
+    /// </summary>
+    private static PlannedSpread PlannedOf(Routine routine, IReadOnlyDictionary<Guid, WorkoutPlan> plans,
+        IReadOnlyDictionary<Guid, Exercise> exercises)
+    {
+        var planned = routine.Days
+            .Where(id => id is { } pid && plans.ContainsKey(pid))
+            .SelectMany(id => plans[id!.Value].ExerciseIds)
+            .Where(exercises.ContainsKey)
+            .Select(id => exercises[id])
+            .ToList();
+
+        var perMuscle = Enum.GetValues<Muscle>().ToDictionary(m => m, _ => 0m);
+        foreach (var target in planned.SelectMany(e => e.Targets))
+            perMuscle[target.Muscle] += target.Factor;
+
+        var perBodyPart = Enum.GetValues<BodyPart>().ToDictionary(part => part, part => planned.Sum(e => e.Targets
+            .Where(t => MuscleGroups.BodyPartOf(t.Muscle) == part)
+            .Select(t => t.Factor)
+            .DefaultIfEmpty(0m)
+            .Max()));
+
+        return new PlannedSpread(perMuscle, perBodyPart);
+    }
 }
