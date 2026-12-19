@@ -83,37 +83,6 @@ public class RoutineOverviewPageTests : AppTestContext
     }
 
     [Fact]
-    public async Task Summary_CountsWorkoutsSetsExercises()
-    {
-        var routine = await Routine();
-        await Log(D(12, 17), _chest, ("Bench Press", 80, 8), ("Bench Press", 80, 8), ("Bench Press", 80, 7));
-        await Log(D(12, 18), _legs, ("Squat", 100, 5), ("Squat", 100, 5));
-        await Log(D(12, 16), null, ("Squat", 100, 5));
-
-        var cut = Open(routine);
-
-        Assert.Equal("2 workouts · 5 sets · 2 exercises", Text(cut, "routine-summary"));
-    }
-
-    [Fact]
-    public async Task DefaultTab_ActiveAndUpcoming_IsUpcoming()
-    {
-        var active = await Routine(end: D(12, 19), name: "A");
-        var upcoming = await Routine(start: D(12, 20), name: "U");
-
-        Assert.Equal("tab-upcoming", CurrentTab(Open(active)));
-        Assert.Equal("tab-upcoming", CurrentTab(Open(upcoming)));
-    }
-
-    [Fact]
-    public async Task DefaultTab_Ended_IsHistory() =>
-        Assert.Equal("tab-history", CurrentTab(Open(await Routine(start: D(12, 1), end: D(12, 16)))));
-
-    [Fact]
-    public async Task DefaultTab_Draft_IsMuscles() =>
-        Assert.Equal("tab-muscles", CurrentTab(Open(await Routine(draft: true))));
-
-    [Fact]
     public async Task TabQuery_SelectsTab() =>
         Assert.Equal("tab-exercises", CurrentTab(Open(await Routine(), "?tab=exercises")));
 
@@ -121,7 +90,7 @@ public class RoutineOverviewPageTests : AppTestContext
     public async Task TabLinks_KeepRoutineId()
     {
         var routine = await Routine();
-        var cut = Open(routine);
+        var cut = Open(routine, "?tab=upcoming");
 
         Assert.Equal($"routine/{routine.Id}?tab=history", cut.Find("[data-testid=tab-history]").GetAttribute("href"));
         Assert.Equal($"routine/{routine.Id}?tab=muscles", cut.Find("[data-testid=tab-muscles]").GetAttribute("href"));
@@ -136,7 +105,7 @@ public class RoutineOverviewPageTests : AppTestContext
         var cut = Open();
 
         Assert.Equal("Now", cut.Find("h1").TextContent.Trim());
-        Assert.Equal("tab-upcoming", CurrentTab(cut));
+        Assert.NotNull(cut.Find("[data-testid=routine-home]"));
     }
 
     [Fact]
@@ -195,7 +164,7 @@ public class RoutineOverviewPageTests : AppTestContext
         await Routine(start: D(12, 20), end: D(12, 31), name: "First");
         var second = await Routine(start: D(1, 4, 2027), name: "Second");
 
-        var cut = Open(second);
+        var cut = Open(second, "?tab=upcoming");
 
         var first = cut.FindAll("[data-testid=upcoming-day]")[0];
         Assert.Equal("2027-01-04", first.GetAttribute("data-date"));
@@ -429,7 +398,7 @@ public class RoutineOverviewPageTests : AppTestContext
     {
         var routine = await Routine(draft: true, noDays: true);
 
-        var cut = Open(routine);
+        var cut = Open(routine, "?tab=muscles");
 
         Assert.Equal("tab-muscles", CurrentTab(cut));
         Assert.Equal(6, cut.FindAll("[data-testid=bodypart-card]").Count);
@@ -447,7 +416,7 @@ public class RoutineOverviewPageTests : AppTestContext
         var back = cut.Find("[data-testid=overview-back]");
         Assert.Equal("settings", back.GetAttribute("href"));
         Assert.Equal("‹ Settings", back.TextContent.Trim());
-        Assert.Equal($"routine/{routine.Id}?tab=history&from=settings", cut.Find("[data-testid=tab-history]").GetAttribute("href"));
+        Assert.All(cut.FindAll("[data-testid=home-link]"), a => Assert.EndsWith("&from=settings", a.GetAttribute("href")));
     }
 
     [Fact]
@@ -492,5 +461,166 @@ public class RoutineOverviewPageTests : AppTestContext
         var cut = Open(routine, "?tab=exercises&prs=1");
 
         Assert.Equal("true", cut.Find("[data-testid=filter-prs]").GetAttribute("aria-pressed"));
+    }
+
+    // ---- Overview (home) ----
+
+    [Fact]
+    public async Task Default_IsOverview_ForEveryStatus()
+    {
+        var active = await Routine(end: D(12, 19), name: "A");
+        var upcoming = await Routine(start: D(12, 20), end: D(12, 31), name: "U");
+        var ended = await Routine(start: D(12, 1), end: D(12, 16), name: "E");
+        var draft = await Routine(draft: true, name: "D");
+
+        foreach (var routine in new[] { active, upcoming, ended, draft })
+        {
+            var cut = Open(routine);
+            Assert.NotNull(cut.Find("[data-testid=routine-home]"));
+            Assert.Empty(cut.FindAll("[data-testid=tab-history]"));
+        }
+    }
+
+    [Fact]
+    public async Task DetailView_HasTabRowAndOverviewBackLink()
+    {
+        var routine = await Routine();
+
+        var cut = Open(routine, "?tab=history");
+        Assert.NotNull(cut.Find("[data-testid=tab-history]"));
+        var back = cut.Find("[data-testid=overview-back]");
+        Assert.Equal("‹ Overview", back.TextContent.Trim());
+        Assert.Equal($"routine/{routine.Id}", back.GetAttribute("href"));
+
+        var fromSettings = Open(routine, "?tab=history&from=settings");
+        Assert.Equal($"routine/{routine.Id}?from=settings", fromSettings.Find("[data-testid=overview-back]").GetAttribute("href"));
+        Assert.Equal($"routine/{routine.Id}?tab=muscles&from=settings", fromSettings.Find("[data-testid=tab-muscles]").GetAttribute("href"));
+    }
+
+    [Fact]
+    public async Task Overview_NoSummaryLine()
+    {
+        var routine = await Routine();
+        await Log(D(12, 17), _chest, ("Bench Press", 80, 8));
+
+        Assert.Empty(Open(routine).FindAll("[data-testid=routine-summary]"));
+    }
+
+    private static List<(string Label, string What)> Tiles(IRenderedComponent<RoutineOverviewPage> cut) =>
+        cut.FindAll("[data-testid=next-day]")
+            .Select(t => (In(t, "next-day-label"), In(t, "next-day-what")))
+            .ToList();
+
+    [Fact]
+    public async Task NextDays_FiveTilesFromToday()
+    {
+        using var _ = new CultureScope("en-GB");
+        var routine = await Routine();
+
+        var tiles = Tiles(Open(routine));
+
+        Assert.Equal([("Today", "Legs A"), ("Sat", "Rest"), ("Sun", "Chest A"), ("Mon", "Legs A"), ("Tue", "Rest")], tiles);
+    }
+
+    [Fact]
+    public async Task NextDays_CutAtEnd() =>
+        Assert.Equal(3, Tiles(Open(await Routine(end: D(12, 20)))).Count);
+
+    [Fact]
+    public async Task NextDays_FutureStart_BeginsAtStart()
+    {
+        using var _ = new CultureScope("en-GB");
+        var tiles = Tiles(Open(await Routine(start: D(1, 4, 2027))));
+
+        Assert.Equal(5, tiles.Count);
+        Assert.Equal(("Mon", "Chest A"), tiles[0]);
+    }
+
+    [Fact]
+    public async Task NextDays_Ended()
+    {
+        using var _ = new CultureScope("en-GB");
+        var cut = Open(await Routine(start: D(12, 1), end: D(12, 16)));
+
+        Assert.Equal("Ended 16 Dec 2026.", Text(cut, "next-days-ended"));
+        Assert.Empty(cut.FindAll("[data-testid=next-day]"));
+    }
+
+    [Fact]
+    public async Task NextDays_Draft() =>
+        Assert.Equal("Not scheduled.", Text(Open(await Routine(draft: true)), "next-days-draft"));
+
+    [Fact]
+    public async Task NextDays_ChangedDayHasDot()
+    {
+        var routine = await Routine();
+        await Routines.SkipAsync(routine.Id, D(12, 19));
+
+        var tile = Open(routine).FindAll("[data-testid=next-day]")[1];
+
+        Assert.Equal("Skipped", In(tile, "next-day-what"));
+        Assert.NotNull(tile.QuerySelector("[data-testid=next-day-changed]"));
+    }
+
+    [Fact]
+    public async Task Counts_WorkoutsAndPrs()
+    {
+        var routine = await Routine();
+        await Log(D(12, 10), _chest, ("Bench Press", 80, 8));
+        await Log(D(12, 17), _chest, ("Bench Press", 85, 8));
+        await Log(D(12, 18), _legs, ("Squat", 100, 5));
+
+        var cut = Open(routine);
+
+        var workouts = cut.Find("[data-testid=count-workouts]");
+        var prs = cut.Find("[data-testid=count-prs]");
+        Assert.Equal("2", In(workouts, "count"));
+        Assert.Equal("1", In(prs, "count"));
+        Assert.Equal($"routine/{routine.Id}?tab=history", workouts.GetAttribute("href"));
+        Assert.Equal($"routine/{routine.Id}?tab=exercises&prs=1", prs.GetAttribute("href"));
+    }
+
+    [Fact]
+    public async Task Figure_Shown_AndLinksToMuscles()
+    {
+        var routine = await Routine();
+
+        var link = Open(routine).Find("[data-testid=figure-link]");
+
+        Assert.Equal($"routine/{routine.Id}?tab=muscles", link.GetAttribute("href"));
+        Assert.StartsWith("Planned per cycle: ", link.QuerySelector("[role=img]")!.GetAttribute("aria-label"));
+        Assert.Equal(2, link.QuerySelectorAll("svg").Length);
+    }
+
+    [Fact]
+    public async Task BottomLinks()
+    {
+        var routine = await Routine();
+
+        var links = Open(routine).FindAll("[data-testid=home-link]");
+
+        Assert.Equal(["History", "Upcoming", "Exercises", "Muscles"], links.Select(a => a.TextContent.Replace("›", "").Trim()));
+        Assert.Equal(new[] { "history", "upcoming", "exercises", "muscles" }.Select(t => $"routine/{routine.Id}?tab={t}"), links.Select(a => a.GetAttribute("href")));
+    }
+
+    [Fact]
+    public async Task BareRoute_LinksUseResolvedId()
+    {
+        var routine = await Routine();
+
+        var cut = Open();
+
+        Assert.Contains(routine.Id.ToString(), cut.Find("[data-testid=count-workouts]").GetAttribute("href"));
+    }
+
+    [Fact]
+    public async Task ChangeQuery_StillOpensUpcoming()
+    {
+        var routine = await Routine();
+
+        var cut = Open(null, "?change=2026-12-18");
+
+        Assert.Equal("tab-upcoming", CurrentTab(cut));
+        Assert.NotNull(cut.Find("[data-testid=change-skip]"));
     }
 }

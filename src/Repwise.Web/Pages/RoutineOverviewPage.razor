@@ -9,7 +9,7 @@
 
 <PageTitle>@(_routine?.Name ?? "Routine") · Repwise</PageTitle>
 
-<a data-testid="overview-back" href="@(FromSettings ? "settings" : "")" class="mb-2 inline-flex min-h-10 items-center text-sm text-stone-400">‹ @(FromSettings ? "Settings" : "Workout")</a>
+<a data-testid="overview-back" href="@BackHref()" class="mb-2 inline-flex min-h-10 items-center text-sm text-stone-400">‹ @BackLabel()</a>
 
 @if (!_loaded)
 {
@@ -38,21 +38,23 @@ else
                class="flex min-h-11 items-center rounded-xl border border-stone-700 px-4 text-sm font-semibold">Edit</a>
         </div>
         <p data-testid="routine-status" class="text-sm @(_status == RoutineStatus.Active ? "font-semibold text-accent-300" : "text-stone-400")">@StatusText()</p>
-        @if (_report?.Range is not null)
-        {
-            <p data-testid="routine-summary" class="mt-1 text-sm text-stone-400">@SummaryText()</p>
-        }
     </header>
 
-    <nav class="mb-4 grid grid-cols-4 gap-1 rounded-xl bg-stone-900 p-1 text-sm">
-        @TabLink(Tab.History, "History")
-        @TabLink(Tab.Upcoming, "Upcoming")
-        @TabLink(Tab.Exercises, "Exercises")
-        @TabLink(Tab.Muscles, "Muscles")
-    </nav>
+    @if (_tab != Tab.Overview)
+    {
+        <nav class="mb-4 grid grid-cols-4 gap-1 rounded-xl bg-stone-900 p-1 text-sm">
+            @TabLink(Tab.History, "History")
+            @TabLink(Tab.Upcoming, "Upcoming")
+            @TabLink(Tab.Exercises, "Exercises")
+            @TabLink(Tab.Muscles, "Muscles")
+        </nav>
+    }
 
     @switch (_tab)
     {
+        case Tab.Overview:
+            <RoutineOverviewHome Routine="_routine" Plans="_plans" Today="_today" Report="_report!" TabHref="TabName" />
+            break;
         case Tab.History:
             <RoutineHistoryTab Workouts="_report!.Workouts" Plans="_plans" Routine="_routine" Today="_today" />
             break;
@@ -69,7 +71,7 @@ else
 }
 
 @code {
-    private enum Tab { History, Upcoming, Exercises, Muscles }
+    private enum Tab { Overview, History, Upcoming, Exercises, Muscles }
 
     [Parameter] public Guid? Id { get; set; }
     [SupplyParameterFromQuery(Name = "tab")] public string? TabQuery { get; set; }
@@ -115,7 +117,7 @@ else
         _changeDate = DateOnly.TryParseExact(ChangeQuery, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
         _tab = _changeDate is not null ? Tab.Upcoming
             : Enum.TryParse<Tab>(TabQuery, ignoreCase: true, out var t) && Enum.IsDefined(t) ? t
-            : DefaultTab();
+            : Tab.Overview;
     }
 
     private void Compute()
@@ -131,13 +133,6 @@ else
         Compute();
     }
 
-    private Tab DefaultTab() => _status switch
-    {
-        RoutineStatus.Ended => Tab.History,
-        RoutineStatus.Draft => Tab.Muscles,
-        _ => Tab.Upcoming,
-    };
-
     private string StatusText() => _status switch
     {
         RoutineStatus.Draft => "Not scheduled",
@@ -146,18 +141,18 @@ else
         _ => RoutineSchedule.Resolve(_routine!, _today) is { } day ? $"Active · Day {day.DayNumber} of {_routine!.Days.Count}" : "Active",
     };
 
-    private string SummaryText()
-    {
-        var workouts = _report!.Workouts.Count;
-        var sets = _report.Workouts.Sum(w => w.WorkingSets);
-        var exercises = _report.Exercises.Count;
-        return $"{Count(workouts, "workout")} · {Count(sets, "set")} · {Count(exercises, "exercise")}";
-    }
+    private string TabHref(Tab tab) => tab == Tab.Overview
+        ? $"routine/{_routine!.Id}{(FromSettings ? "?from=settings" : "")}"
+        : $"routine/{_routine!.Id}?tab={tab.ToString().ToLowerInvariant()}{(FromSettings ? "&from=settings" : "")}";
 
-    private static string Count(int n, string noun) => $"{n} {noun}{(n == 1 ? "" : "s")}";
+    private string TabName(string tab) => TabHref(Enum.Parse<Tab>(tab, ignoreCase: true));
 
-    private string TabHref(Tab tab) =>
-        $"routine/{_routine!.Id}?tab={tab.ToString().ToLowerInvariant()}{(FromSettings ? "&from=settings" : "")}";
+    /// <summary>Detail views go back to the overview; the overview goes back to where it was opened from.</summary>
+    private string BackHref() =>
+        _routine is not null && _tab != Tab.Overview ? TabHref(Tab.Overview) : FromSettings ? "settings" : "";
+
+    private string BackLabel() =>
+        _routine is not null && _tab != Tab.Overview ? "Overview" : FromSettings ? "Settings" : "Workout";
 
     private RenderFragment TabLink(Tab tab, string label) =>
         @<a data-testid="tab-@tab.ToString().ToLowerInvariant()" href="@TabHref(tab)"
