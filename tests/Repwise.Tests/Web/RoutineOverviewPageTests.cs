@@ -382,6 +382,21 @@ public class RoutineOverviewPageTests : AppTestContext
     }
 
     [Fact]
+    public async Task Muscles_SortLeastFirst()
+    {
+        var cut = Open(await SplitRoutine(), "?tab=muscles");
+
+        cut.Find("[data-testid=sort-least]").Click();
+
+        var names = MuscleNames(cut);
+        Assert.Equal(["Triceps", "Lower back", "Chest"], names.TakeLast(3));
+        Assert.Equal("Abs", names[0]);
+        Assert.Equal("true", cut.Find("[data-testid=sort-least]").GetAttribute("aria-pressed"));
+        Assert.Equal(["Most", "Least", "A–Z", "Z–A"],
+            new[] { "sort-count", "sort-least", "sort-az", "sort-za" }.Select(id => cut.Find($"[data-testid={id}]").TextContent.Trim()));
+    }
+
+    [Fact]
     public async Task Muscles_FilterBodyPart()
     {
         var cut = Open(await SplitRoutine(), "?tab=muscles");

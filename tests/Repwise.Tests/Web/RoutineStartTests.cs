@@ -28,7 +28,7 @@ public class RoutineStartTests : AppTestContext
     public async Task TrainingDay_ShowsCard_AndStartsPlan()
     {
         var legs = await Plan("Legs A");
-        await Routine(2, null, legs.Id, null);
+        var routine = await Routine(2, null, legs.Id, null);
 
         var cut = Render<WorkoutPage>();
 
@@ -37,7 +37,9 @@ public class RoutineStartTests : AppTestContext
         Assert.Contains("Legs A", CardText(cut));
         Assert.Contains("2 exercises", CardText(cut));
         Assert.Equal("routine", cut.Find("[data-testid=today-upcoming]").GetAttribute("href"));
-        Assert.Equal("routine?change=2026-12-18", cut.Find("[data-testid=today-change]").GetAttribute("href"));
+        var menu = cut.Find("[data-testid=today-change]");
+        Assert.Equal($"routine/{routine.Id}", menu.GetAttribute("href"));
+        Assert.Equal("Routine overview", menu.GetAttribute("aria-label"));
 
         cut.Find("[data-testid=start-today]").Click();
         cut.WaitForElement("[data-testid=exercise-card]");

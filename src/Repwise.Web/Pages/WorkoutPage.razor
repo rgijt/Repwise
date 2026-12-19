@@ -33,8 +33,8 @@ else if (_active is null)
                     @_routine.Name · Day @_today.DayNumber
                     @if (_today.IsChanged) { <span data-testid="today-changed" class="rounded bg-stone-800 px-1.5 font-medium normal-case tracking-normal text-stone-300">changed</span> }
                 </span>
-                <a data-testid="today-change" aria-label="Change today" title="Change today"
-                   href="routine?change=@_today.Date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)"
+                <a data-testid="today-change" aria-label="Routine overview" title="Routine overview"
+                   href="routine/@_routine.Id"
                    class="-m-2.5 flex size-11 items-center justify-center rounded-xl text-stone-400 active:bg-stone-800">
                     <svg class="size-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
                 </a>

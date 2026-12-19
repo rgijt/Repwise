@@ -4,8 +4,9 @@
 }
 else
 {
-    <div class="mb-2 grid grid-cols-3 gap-1 rounded-xl bg-stone-900 p-1 text-sm">
-        @SortButton(Sort.Count, "sort-count", "Most exercises")
+    <div class="mb-2 grid grid-cols-4 gap-1 rounded-xl bg-stone-900 p-1 text-sm">
+        @SortButton(Sort.Count, "sort-count", "Most")
+        @SortButton(Sort.Least, "sort-least", "Least")
         @SortButton(Sort.AZ, "sort-az", "A–Z")
         @SortButton(Sort.ZA, "sort-za", "Z–A")
     </div>
@@ -53,7 +54,7 @@ else
 }
 
 @code {
-    private enum Sort { Count, AZ, ZA }
+    private enum Sort { Count, Least, AZ, ZA }
 
     [Parameter, EditorRequired] public IReadOnlyList<MuscleExercises> Rows { get; set; } = [];
 
@@ -68,6 +69,7 @@ else
         {
             Sort.AZ => rows.OrderBy(r => DisplayNames.Of(r.Muscle), byName),
             Sort.ZA => rows.OrderByDescending(r => DisplayNames.Of(r.Muscle), byName),
+            Sort.Least => rows.OrderBy(r => r.Count).ThenBy(r => DisplayNames.Of(r.Muscle), byName),
             _ => rows.OrderByDescending(r => r.Count).ThenBy(r => DisplayNames.Of(r.Muscle), byName),
         };
     }
