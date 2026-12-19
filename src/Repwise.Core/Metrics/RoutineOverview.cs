@@ -33,12 +33,10 @@ public sealed record ExerciseUse(Exercise Exercise, int Times);
 public sealed record MuscleExercises(Muscle Muscle, BodyPart BodyPart, int Count, IReadOnlyList<ExerciseUse> Primary, IReadOnlyList<ExerciseUse> Secondary);
 
 /// <param name="Range">The elapsed range, or null before the start or for a draft.</param>
-/// <param name="Performed">Sets per muscle in <paramref name="Range"/>; null when there is no range.</param>
 public sealed record RoutineOverviewReport(
     Period? Range,
     IReadOnlyList<RoutineWorkout> Workouts,
     IReadOnlyList<RoutineExercise> Exercises,
-    MuscleReport? Performed,
     PlannedSpread Planned,
     IReadOnlyList<MuscleExercises> MuscleExercises);
 
@@ -76,7 +74,6 @@ public static class RoutineOverview
         }).ToList();
 
         return new RoutineOverviewReport(range, rows, ExercisesOf(range, workouts, inRoutine, setsByWorkout, exercises, timeZone),
-            range is null ? null : MuscleVolume.Compute(range, workouts, sets, exercises, timeZone),
             PlannedOf(routine, plans, exercises),
             MuscleExercisesOf(routine, plans, exercises));
     }

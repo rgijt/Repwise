@@ -437,27 +437,6 @@ public class RoutineOverviewTests
         Assert.All(p.PerBodyPart.Values, v => Assert.Equal(0m, v));
     }
 
-    [Fact]
-    public void Performed_EqualsMuscleVolumeForRange()
-    {
-        Log(At(D(12, 13)), sets: [("Bench Press", 80, 8, false)]);
-        Log(At(D(12, 15)), sets: [("Bench Press", 80, 8, false), ("Squat", 100, 5, false), ("Squat", 60, 5, true)]);
-
-        var performed = Build(Ppl()).Performed!;
-        var expected = MuscleVolume.Compute(new Period(D(12, 14), D(12, 18)), _workouts, _sets, Exercises, Amsterdam);
-
-        Assert.Equal(new Period(D(12, 14), D(12, 18)), performed.Period);
-        Assert.Equal(expected.SetsPerMuscle, performed.SetsPerMuscle);
-        Assert.Equal(1m, performed.SetsPerMuscle[Muscle.Chest]);
-    }
-
-    [Fact]
-    public void Performed_NullWithoutRange()
-    {
-        Assert.Null(Build(Ppl(draft: true)).Performed);
-        Assert.Null(Build(Ppl(start: D(12, 19))).Performed);
-    }
-
     // ---- Exercises per muscle ----
 
     private static WorkoutPlan PlanOf(string name, params Exercise[] exercises) =>

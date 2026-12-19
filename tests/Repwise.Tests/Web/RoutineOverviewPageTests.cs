@@ -304,109 +304,110 @@ public class RoutineOverviewPageTests : AppTestContext
     public async Task Exercises_Empty() =>
         Assert.Equal("No exercises yet in this routine.", Text(Open(await Routine(), "?tab=exercises"), "exercises-empty"));
 
-    // ---- Muscles tab ----
-    // Chest A (Bench Press) + Legs A (Squat) per cycle: Chest 1, Arms 0.5, Shoulders 0.5, Legs 1, Back 0.5 (total 3.5).
-
-    private static IElement Card(IRenderedComponent<RoutineOverviewPage> cut, string bodyPart) =>
-        cut.FindAll("[data-testid=bodypart-card]").Single(c => c.GetAttribute("data-bodypart") == bodyPart);
+    // ---- Muscles view ----
 
     private static string In(IElement e, string testId) => e.QuerySelector($"[data-testid={testId}]")!.TextContent.Trim();
 
-    [Fact]
-    public async Task Muscles_BodyPartCards_ShowPlannedAndDone()
+    private async Task<WorkoutPlan> PlanOf(string name, params string[] exercises) =>
+        await Plans.SaveAsync(new WorkoutPlan { Id = Guid.NewGuid(), Name = name, ExerciseIds = exercises.Select(ExerciseId).ToList() });
+
+    /// <summary>Chest A (Bench, Incline Bench, Dip), Back A (Deadlift, Back Extension), Arms A (Skull Crusher), rest.</summary>
+    private async Task<Routine> SplitRoutine(bool chestTwice = false)
     {
-        using var _ = new CultureScope("en-GB");
-        var routine = await Routine();
-        await Log(D(12, 17), _chest, ("Bench Press", 80, 8), ("Bench Press", 80, 8), ("Bench Press", 80, 8));
+        var chest = await PlanOf("Chest A", "Bench Press", "Incline Bench Press", "Dip");
+        var back = await PlanOf("Back A", "Deadlift", "Back Extension");
+        var arms = await PlanOf("Arms A", "Skull Crusher");
+        Guid?[] days = chestTwice ? [chest.Id, back.Id, arms.Id, chest.Id, null] : [chest.Id, back.Id, arms.Id, null];
+        return await Routines.SaveAsync(new Routine { Id = Guid.NewGuid(), Name = "Split", StartDate = D(12, 17), Days = days });
+    }
 
-        var cut = Open(routine, "?tab=muscles");
+    private static List<string> MuscleNames(IRenderedComponent<RoutineOverviewPage> cut) =>
+        cut.FindAll("[data-testid=muscle-row]").Select(r => In(r, "muscle-name")).ToList();
 
-        Assert.Equal("1 per cycle", In(Card(cut, "Chest"), "planned"));
-        Assert.Equal("3 sets", In(Card(cut, "Chest"), "done"));
-        Assert.Equal("0.5 per cycle", In(Card(cut, "Arms"), "planned"));
-        Assert.Equal("1.5 sets", In(Card(cut, "Arms"), "done"));
+    private static IElement MuscleRow(IRenderedComponent<RoutineOverviewPage> cut, Muscle muscle) =>
+        cut.FindAll("[data-testid=muscle-row]").Single(r => r.GetAttribute("data-muscle") == muscle.ToString());
+
+    [Fact]
+    public async Task Muscles_DefaultSort_MostExercisesFirst()
+    {
+        var cut = Open(await SplitRoutine(), "?tab=muscles");
+
+        var rows = cut.FindAll("[data-testid=muscle-row]");
+        Assert.Equal(18, rows.Count);
+        Assert.Equal(["Chest", "Lower back", "Triceps"], MuscleNames(cut).Take(3));
+        Assert.Equal(["3", "2", "1"], rows.Take(3).Select(r => In(r, "muscle-count")));
+        Assert.Contains("opacity-60", MuscleRow(cut, Muscle.Calves).ClassName);
+        Assert.DoesNotContain("opacity-60", MuscleRow(cut, Muscle.Chest).ClassName);
+        Assert.Equal("true", cut.Find("[data-testid=sort-count]").GetAttribute("aria-pressed"));
     }
 
     [Fact]
-    public async Task Muscles_Expand_ShowsMuscleRows_WithoutWeeklyAverageForShortRange()
+    public async Task Muscles_Row_ShowsExercisesAndAlso()
     {
-        using var _ = new CultureScope("en-GB");
-        var routine = await Routine();
-        await Log(D(12, 17), _chest, ("Bench Press", 80, 8));
+        var cut = Open(await SplitRoutine(), "?tab=muscles");
 
-        var cut = Open(routine, "?tab=muscles");
-        Card(cut, "Arms").QuerySelector("button")!.Click();
-
-        var triceps = cut.FindAll("[data-testid=muscle-row]").Single(r => r.TextContent.Contains("Triceps"));
-        Assert.Equal("0.5 per cycle", In(triceps, "planned"));
-        Assert.Equal("0.5 sets", In(triceps, "done"));
-        Assert.DoesNotContain("/wk", triceps.TextContent);
+        var triceps = MuscleRow(cut, Muscle.Triceps);
+        var link = triceps.QuerySelector("[data-testid=primary-exercise]")!;
+        Assert.Equal("Skull Crusher", link.TextContent.Trim());
+        Assert.Equal($"exercises/{ExerciseId("Skull Crusher")}/log", link.GetAttribute("href"));
+        Assert.Equal("Also: Bench Press, Dip, Incline Bench Press", In(triceps, "also"));
     }
 
     [Fact]
-    public async Task Muscles_LongRange_ShowsWeeklyAverage()
+    public async Task Muscles_TimesSuffix()
     {
-        using var _ = new CultureScope("en-GB");
-        var routine = await Routine(start: D(12, 1));
-        await Log(D(12, 17), _chest, ("Bench Press", 80, 8));
+        var cut = Open(await SplitRoutine(chestTwice: true), "?tab=muscles");
 
-        var cut = Open(routine, "?tab=muscles");
-        Card(cut, "Chest").QuerySelector("button")!.Click();
-
-        var chest = cut.FindAll("[data-testid=muscle-row]").Single(r => r.TextContent.Contains("Chest"));
-        Assert.Contains("/wk", In(chest, "done"));
+        var chest = MuscleRow(cut, Muscle.Chest);
+        Assert.Equal("6", In(chest, "muscle-count"));
+        Assert.Contains("Bench Press ×2", chest.TextContent);
     }
 
     [Fact]
-    public async Task Muscles_ShareBars()
+    public async Task Muscles_SortAZ_And_ZA()
     {
-        var routine = await Routine();
-        await Log(D(12, 17), _chest, ("Bench Press", 80, 8), ("Bench Press", 80, 8));
+        var expected = Enum.GetValues<Muscle>().Select(Repwise.Web.Services.DisplayNames.Of)
+            .OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase).ToList();
+        var cut = Open(await SplitRoutine(), "?tab=muscles");
 
-        var chest = Card(Open(routine, "?tab=muscles"), "Chest");
+        cut.Find("[data-testid=sort-az]").Click();
+        Assert.Equal(expected, MuscleNames(cut));
 
-        // Planned: 1 of 3.5. Done: Chest 2, Arms 1, Shoulders 1 → 2 of 4.
-        Assert.Contains("width:29%", chest.QuerySelector("[data-testid=planned-bar]")!.GetAttribute("style"));
-        Assert.Contains("width:50%", chest.QuerySelector("[data-testid=done-bar]")!.GetAttribute("style"));
+        cut.Find("[data-testid=sort-za]").Click();
+        Assert.Equal(Enumerable.Reverse(expected), MuscleNames(cut));
+        Assert.Equal("true", cut.Find("[data-testid=sort-za]").GetAttribute("aria-pressed"));
     }
 
     [Fact]
-    public async Task Muscles_NotInRoutineWarning()
+    public async Task Muscles_FilterBodyPart()
     {
-        var routine = await Routine();
+        var cut = Open(await SplitRoutine(), "?tab=muscles");
 
-        var text = Text(Open(routine, "?tab=muscles"), "not-planned");
+        cut.Find("[data-testid=filter-arms]").Click();
 
-        Assert.StartsWith("Not in this routine:", text);
-        Assert.Contains("Core", text);
-        Assert.Contains("Biceps", text);
-        Assert.DoesNotContain("Abs", text);
-        Assert.DoesNotContain("Chest", text);
+        Assert.Equal(["Triceps", "Biceps", "Forearms"], MuscleNames(cut));
+        Assert.Equal("true", cut.Find("[data-testid=filter-arms]").GetAttribute("aria-pressed"));
+        cut.Find("[data-testid=filter-all]").Click();
+        Assert.Equal(18, MuscleNames(cut).Count);
     }
 
     [Fact]
-    public async Task Muscles_BeforeStart_DoneDashAndNoDoneBars()
+    public async Task Muscles_FilterThenSortZA()
     {
-        var routine = await Routine(start: D(12, 20));
+        var cut = Open(await SplitRoutine(), "?tab=muscles");
 
-        var cut = Open(routine, "?tab=muscles");
+        cut.Find("[data-testid=filter-arms]").Click();
+        cut.Find("[data-testid=sort-za]").Click();
 
-        Assert.Equal("–", In(Card(cut, "Chest"), "done"));
-        Assert.Empty(cut.FindAll("[data-testid=done-bar]"));
-        Assert.Equal("1 per cycle", In(Card(cut, "Chest"), "planned"));
+        Assert.Equal(["Triceps", "Forearms", "Biceps"], MuscleNames(cut));
     }
 
     [Fact]
-    public async Task Muscles_EmptyDraft_ZeroTotals_NoCrash()
+    public async Task Muscles_EmptyDraft_ShowsHint()
     {
         var routine = await Routine(draft: true, noDays: true);
 
-        var cut = Open(routine, "?tab=muscles");
-
-        Assert.Equal("tab-muscles", CurrentTab(cut));
-        Assert.Equal(6, cut.FindAll("[data-testid=bodypart-card]").Count);
-        Assert.All(cut.FindAll("[data-testid=bodypart-card]"), c => Assert.Equal("0 per cycle", In(c, "planned")));
-        Assert.All(cut.FindAll("[data-testid=planned-bar]"), b => Assert.Contains("width:0%", b.GetAttribute("style")));
+        Assert.Equal("Add plan days to see which exercises train which muscles.", Text(Open(routine, "?tab=muscles"), "muscles-empty"));
     }
 
     [Fact]
