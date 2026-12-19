@@ -96,17 +96,30 @@ public static class RoutineOverview
             .Select(g =>
             {
                 var exercise = exercises[g.Key];
-                var routineBest = BestSet.Pick(exercise.ProgressionType, g.Select(x => x.Set).ToList());
-                var earlier = earlierByExercise[g.Key].ToList();
-                var isPr = earlier.Count > 0
-                    && ReferenceEquals(BestSet.Pick(exercise.ProgressionType, [BestSet.Pick(exercise.ProgressionType, earlier), routineBest]), routineBest);
-                var pr = isPr ? routineBest : null;
+                var pr = PrOf(exercise.ProgressionType, earlierByExercise[g.Key].ToList(), g.Select(x => x.Set).ToList());
                 var newestFirst = g.Reverse().Select(x => new RoutineSet(x.Set, x.Date, ReferenceEquals(x.Set, pr))).ToList();
                 return (Exercise: new RoutineExercise(exercise, newestFirst), LastIndex: chronological.FindLastIndex(x => x.Set.ExerciseId == g.Key));
             })
             .OrderByDescending(x => x.LastIndex)
             .Select(x => x.Exercise)
             .ToList();
+    }
+
+    /// <summary>
+    /// The routine's PR set: its best set when strictly better than the earlier best; null without earlier sets.
+    /// Bodyweight sets are only compared like for like (with or without added weight), so an unweighted set
+    /// never "beats" a weighted one or the other way round.
+    /// </summary>
+    private static WorkoutSet? PrOf(ProgressionType type, List<WorkoutSet> earlier, List<WorkoutSet> inRoutine)
+    {
+        if (earlier.Count == 0) return null;
+        var earlierBest = BestSet.Pick(type, earlier);
+        var candidates = type == ProgressionType.Bodyweight
+            ? inRoutine.Where(s => (s.WeightKg == 0) == (earlierBest.WeightKg == 0)).ToList()
+            : inRoutine;
+        if (candidates.Count == 0) return null;
+        var best = BestSet.Pick(type, candidates);
+        return ReferenceEquals(BestSet.Pick(type, [earlierBest, best]), best) ? best : null;
     }
 
     /// <summary>

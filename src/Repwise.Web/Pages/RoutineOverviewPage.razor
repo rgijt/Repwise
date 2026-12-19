@@ -147,12 +147,15 @@ else
 
     private string TabName(string tab) => TabHref(Enum.Parse<Tab>(tab, ignoreCase: true));
 
-    /// <summary>Detail views go back to the overview; the overview goes back to where it was opened from.</summary>
-    private string BackHref() =>
-        _routine is not null && _tab != Tab.Overview ? TabHref(Tab.Overview) : FromSettings ? "settings" : "";
+    /// <summary>
+    /// Detail views go back to the overview; the overview, and "Change today" from the Start screen,
+    /// go back to where they were opened from.
+    /// </summary>
+    private bool BackToOverview => _routine is not null && _tab != Tab.Overview && _changeDate is null;
 
-    private string BackLabel() =>
-        _routine is not null && _tab != Tab.Overview ? "Overview" : FromSettings ? "Settings" : "Workout";
+    private string BackHref() => BackToOverview ? TabHref(Tab.Overview) : FromSettings ? "settings" : "";
+
+    private string BackLabel() => BackToOverview ? "Overview" : FromSettings ? "Settings" : "Workout";
 
     private RenderFragment TabLink(Tab tab, string label) =>
         @<a data-testid="tab-@tab.ToString().ToLowerInvariant()" href="@TabHref(tab)"

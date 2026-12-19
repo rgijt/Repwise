@@ -49,5 +49,13 @@ else
 
     private bool _prsOnly;
 
-    protected override void OnInitialized() => _prsOnly = PrsOnly;
+    private bool? _appliedPrsOnly;
+
+    /// <summary>Follows the link's choice whenever it changes; the buttons decide in between.</summary>
+    protected override void OnParametersSet()
+    {
+        if (_appliedPrsOnly == PrsOnly) return;
+        _prsOnly = PrsOnly;
+        _appliedPrsOnly = PrsOnly;
+    }
 }

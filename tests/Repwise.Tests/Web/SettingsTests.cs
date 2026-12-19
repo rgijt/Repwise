@@ -108,4 +108,14 @@ public class SettingsTests : AppTestContext
 
         Assert.Contains("Body figure: react-native-body-highlighter by ELABBASSI Hicham (MIT License)", cut.Find("[data-testid=credits]").TextContent);
     }
+
+    [Fact]
+    public void Settings_Credits_IncludeMitNotice()
+    {
+        var text = Render<Settings>().Find("[data-testid=credits]").TextContent;
+
+        Assert.Contains("Copyright (c) 2022 ELABBASSI Hicham", text);
+        Assert.Contains("Permission is hereby granted, free of charge", text);
+        Assert.Contains("THE SOFTWARE IS PROVIDED \"AS IS\"", text);
+    }
 }

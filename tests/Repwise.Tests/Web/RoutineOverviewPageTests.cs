@@ -623,4 +623,31 @@ public class RoutineOverviewPageTests : AppTestContext
         Assert.Equal("tab-upcoming", CurrentTab(cut));
         Assert.NotNull(cut.Find("[data-testid=change-skip]"));
     }
+
+    [Fact]
+    public async Task Exercises_TabLinkAfterPrsQuery_ShowsAllSets()
+    {
+        var routine = await Routine();
+        await Log(D(12, 10), _chest, ("Bench Press", 80, 8));
+        await Log(D(12, 17), _chest, ("Bench Press", 85, 8), ("Bench Press", 80, 8));
+        var nav = Services.GetRequiredService<NavigationManager>();
+
+        var cut = Open(routine, "?tab=exercises&prs=1");
+        Assert.Single(cut.FindAll("[data-testid=routine-set]"));
+
+        nav.NavigateTo($"/routine/{routine.Id}?tab=exercises");
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("[data-testid=routine-set]").Count));
+        Assert.Equal("true", cut.Find("[data-testid=filter-all]").GetAttribute("aria-pressed"));
+    }
+
+    [Fact]
+    public async Task ChangeQuery_BackLinkGoesToWorkout()
+    {
+        await Routine();
+
+        var back = Open(null, "?change=2026-12-18").Find("[data-testid=overview-back]");
+
+        Assert.Equal("‹ Workout", back.TextContent.Trim());
+        Assert.Equal("", back.GetAttribute("href"));
+    }
 }

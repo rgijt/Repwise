@@ -307,6 +307,24 @@ public class RoutineOverviewTests
     }
 
     [Fact]
+    public void Pr_Bodyweight_WeightedEarlier_UnweightedSetDoesNotBeatIt()
+    {
+        Log(At(D(12, 1)), sets: [("Pull-Up", 20, 8, false)]);
+        Log(At(D(12, 15)), sets: [("Pull-Up", 0, 3, false)]);
+
+        Assert.Null(Build(Ppl()).Exercises.Single().Pr);
+    }
+
+    [Fact]
+    public void Pr_Bodyweight_WeightedEarlier_HeavierWeightedSetIsPr()
+    {
+        Log(At(D(12, 1)), sets: [("Pull-Up", 20, 8, false)]);
+        Log(At(D(12, 15)), sets: [("Pull-Up", 0, 12, false), ("Pull-Up", 25, 8, false)]);
+
+        Assert.Equal("25x8", Kg(Build(Ppl()).Exercises.Single().Pr!));
+    }
+
+    [Fact]
     public void Exercises_WarmupsAndDeletedSetsExcluded()
     {
         Log(At(D(12, 14)), sets: [("Bench Press", 120, 8, true), ("Bench Press", 80, 8, false)]);
