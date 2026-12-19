@@ -37,7 +37,7 @@ public static class ExerciseProgress
 
         if (type == ProgressionType.Assisted)
         {
-            var best = working.OrderBy(s => s.WeightKg).ThenByDescending(s => s.Reps).First();
+            var best = BestSet.Pick(type, working);
             return new(workout.Id, workout.StartedAt, working, best, null, null, null, null, null,
                 best.WeightKg, PrimaryMetric.Assistance, best.WeightKg, null, false, hasPr);
         }
@@ -45,12 +45,12 @@ public static class ExerciseProgress
         var loaded = type == ProgressionType.Bodyweight ? working.Where(s => s.WeightKg > 0).ToList() : working;
         var unloaded = type == ProgressionType.Bodyweight ? working.Where(s => s.WeightKg == 0).ToList() : [];
 
-        var bestLoaded = loaded.OrderByDescending(s => SetScore.Calculate(s.WeightKg, s.Reps)).FirstOrDefault();
+        var bestLoaded = loaded.Count > 0 ? BestSet.Pick(ProgressionType.Weighted, loaded) : null;
         decimal? bestScore = bestLoaded is null ? null : SetScore.Calculate(bestLoaded.WeightKg, bestLoaded.Reps);
         decimal? heaviest = loaded.Count > 0 ? loaded.Max(s => s.WeightKg) : null;
         decimal? volume = loaded.Count > 0 ? loaded.Sum(s => s.WeightKg * s.Reps) : null;
 
-        var bestUnloaded = unloaded.OrderByDescending(s => s.Reps).FirstOrDefault();
+        var bestUnloaded = unloaded.Count > 0 ? BestSet.Pick(ProgressionType.Bodyweight, unloaded) : null;
         int? maxReps = bestUnloaded?.Reps;
         int? totalReps = unloaded.Count > 0 ? unloaded.Sum(s => s.Reps) : null;
 

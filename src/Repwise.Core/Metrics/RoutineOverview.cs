@@ -61,7 +61,33 @@ public static class RoutineOverview
             return new RoutineWorkout(w, ws.Count(s => !s.IsWarmup), names, day, offPlan);
         }).ToList();
 
-        return new RoutineOverviewReport(range, rows, [], null, EmptySpread());
+        return new RoutineOverviewReport(range, rows, ExercisesOf(inRoutine, setsByWorkout, exercises, timeZone), null, EmptySpread());
+    }
+
+    /// <summary>Working sets per exercise, newest first; the best set within the routine is the PR (ties: earliest).</summary>
+    private static List<RoutineExercise> ExercisesOf(List<Workout> inRoutine, ILookup<Guid, WorkoutSet> setsByWorkout,
+        IReadOnlyDictionary<Guid, Exercise> exercises, TimeZoneInfo timeZone)
+    {
+        var chronological = inRoutine
+            .OrderBy(w => w.StartedAt)
+            .SelectMany(w => setsByWorkout[w.Id]
+                .Where(s => !s.IsWarmup && exercises.ContainsKey(s.ExerciseId))
+                .OrderBy(s => s.Order)
+                .Select(s => (Set: s, Date: Periods.LocalDate(w.StartedAt, timeZone))))
+            .ToList();
+
+        return chronological
+            .GroupBy(x => x.Set.ExerciseId)
+            .Select(g =>
+            {
+                var exercise = exercises[g.Key];
+                var pr = BestSet.Pick(exercise.ProgressionType, g.Select(x => x.Set).ToList());
+                var newestFirst = g.Reverse().Select(x => new RoutineSet(x.Set, x.Date, ReferenceEquals(x.Set, pr))).ToList();
+                return (Exercise: new RoutineExercise(exercise, newestFirst), LastIndex: chronological.FindLastIndex(x => x.Set.ExerciseId == g.Key));
+            })
+            .OrderByDescending(x => x.LastIndex)
+            .Select(x => x.Exercise)
+            .ToList();
     }
 
     private static PlannedSpread EmptySpread() => new(

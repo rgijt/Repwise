@@ -180,4 +180,112 @@ public class RoutineOverviewTests
         Assert.Equal(RoutineDayKind.Skipped, w.Day!.Kind);
         Assert.True(w.IsOffPlan);
     }
+
+    private static string Kg(RoutineSet s) => $"{s.Set.WeightKg}x{s.Set.Reps}";
+
+    [Fact]
+    public void Exercises_OnePrEach_BestWithinRange()
+    {
+        Log(At(D(12, 10)), sets: [("Bench Press", 100, 5, false)]);
+        Log(At(D(12, 14)), sets: [("Bench Press", 80, 8, false)]);
+        Log(At(D(12, 16)), sets: [("Bench Press", 85, 8, false)]);
+
+        var bench = Build(Ppl()).Exercises.Single();
+
+        Assert.Equal("Bench Press", bench.Exercise.Name);
+        Assert.Equal(["85x8", "80x8"], bench.Sets.Select(Kg));
+        Assert.Equal([true, false], bench.Sets.Select(s => s.IsPr));
+        Assert.Equal("85x8", Kg(bench.Pr));
+    }
+
+    [Fact]
+    public void Exercises_SetsAfterEnd_Ignored()
+    {
+        Log(At(D(12, 15)), sets: [("Bench Press", 80, 8, false)]);
+        Log(At(D(12, 17)), sets: [("Bench Press", 120, 8, false)]);
+
+        var bench = Build(Ppl(end: D(12, 16))).Exercises.Single();
+
+        Assert.Equal(["80x8"], bench.Sets.Select(Kg));
+        Assert.True(bench.Sets[0].IsPr);
+    }
+
+    [Fact]
+    public void Exercises_FirstTimeInRoutine_StillGetsPr()
+    {
+        Log(At(D(12, 15)), sets: [("Squat", 100, 5, false)]);
+        Assert.True(Build(Ppl()).Exercises.Single().Sets.Single().IsPr);
+    }
+
+    [Fact]
+    public void Exercises_Tie_EarliestKeepsPr()
+    {
+        Log(At(D(12, 14)), sets: [("Bench Press", 80, 8, false)]);
+        Log(At(D(12, 16)), sets: [("Bench Press", 80, 8, false)]);
+
+        var bench = Build(Ppl()).Exercises.Single();
+
+        Assert.Equal([D(12, 16), D(12, 14)], bench.Sets.Select(s => s.Date));
+        Assert.Equal([false, true], bench.Sets.Select(s => s.IsPr));
+    }
+
+    [Fact]
+    public void Exercises_TieInOneWorkout_LowerOrderKeepsPr()
+    {
+        Log(At(D(12, 14)), sets: [("Bench Press", 80, 8, false), ("Bench Press", 80, 8, false)]);
+
+        var bench = Build(Ppl()).Exercises.Single();
+
+        Assert.Equal([2, 1], bench.Sets.Select(s => s.Set.Order));
+        Assert.Equal([false, true], bench.Sets.Select(s => s.IsPr));
+    }
+
+    [Fact]
+    public void Exercises_WarmupsAndDeletedSetsExcluded()
+    {
+        Log(At(D(12, 14)), sets: [("Bench Press", 120, 8, true), ("Bench Press", 80, 8, false)]);
+        var w = Log(At(D(12, 15)), sets: [("Bench Press", 130, 8, false)]);
+        _sets[^1] = _sets[^1] with { DeletedAt = w.StartedAt };
+
+        var bench = Build(Ppl()).Exercises.Single();
+
+        Assert.Equal(["80x8"], bench.Sets.Select(Kg));
+    }
+
+    [Fact]
+    public void Exercises_MissingExerciseIgnored()
+    {
+        var w = Log(At(D(12, 14)), sets: [("Bench Press", 80, 8, false)]);
+        _sets.Add(S(50, 10, false, w.Id, Guid.NewGuid(), 2));
+
+        var r = Build(Ppl());
+
+        Assert.Equal(["Bench Press"], r.Exercises.Select(e => e.Exercise.Name));
+    }
+
+    [Fact]
+    public void Exercises_OrderedByLastDone()
+    {
+        Log(At(D(12, 14)), sets: [("Bench Press", 80, 8, false)]);
+        Log(At(D(12, 15)), sets: [("Squat", 100, 5, false)]);
+        Log(At(D(12, 17)), sets: [("Bench Press", 80, 8, false)]);
+
+        Assert.Equal(["Bench Press", "Squat"], Build(Ppl()).Exercises.Select(e => e.Exercise.Name));
+    }
+
+    [Fact]
+    public void Exercises_DatesAreLocal()
+    {
+        Log(new DateTimeOffset(2026, 12, 16, 23, 30, 0, TimeSpan.FromHours(1)), sets: [("Squat", 100, 5, false)]);
+        Assert.Equal(D(12, 16), Build(Ppl()).Exercises.Single().Sets.Single().Date);
+    }
+
+    [Fact]
+    public void Exercises_AssistedPr_LeastAssistance()
+    {
+        Log(At(D(12, 14)), sets: [("Assisted Dip", 30, 10, false)]);
+        Log(At(D(12, 15)), sets: [("Assisted Dip", 20, 8, false)]);
+
+        Assert.Equal("20x8", Kg(Build(Ppl()).Exercises.Single().Pr));
+    }
 }
