@@ -7,7 +7,7 @@
 
 <PageTitle>Routine · Repwise</PageTitle>
 
-<a href="settings" class="mb-2 inline-flex min-h-10 items-center text-sm text-stone-400">‹ Settings</a>
+<a data-testid="routine-back" href="@BackHref" class="mb-2 inline-flex min-h-10 items-center text-sm text-stone-400">‹ @(FromOverview ? _existing!.Name : "Settings")</a>
 <h1 class="mb-4 text-2xl font-bold">@(_existing is null ? "New routine" : _existing.Name)</h1>
 
 @if (Id is not null && _existing is null)
@@ -113,6 +113,11 @@ else if (_loaded)
 
 @code {
     [Parameter] public Guid? Id { get; set; }
+    /// <summary>"overview" when opened from the routine's overview: back and save return there.</summary>
+    [SupplyParameterFromQuery(Name = "from")] public string? From { get; set; }
+
+    private bool FromOverview => From == "overview" && _existing is not null;
+    private string BackHref => FromOverview ? $"routine/{_existing!.Id}" : "settings";
 
     private bool _loaded;
     private Routine? _existing;
@@ -177,7 +182,7 @@ else if (_loaded)
         try
         {
             await RoutineRepo.SaveAsync(routine);
-            Nav.NavigateTo("settings");
+            Nav.NavigateTo(BackHref);
         }
         catch (RoutineValidationException e)
         {

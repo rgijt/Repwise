@@ -49,6 +49,16 @@ public class SettingsTests : AppTestContext
     }
 
     [Fact]
+    public async Task RoutineRow_LinksToOverview()
+    {
+        var routine = await Routines.SaveAsync(new Routine { Id = Guid.NewGuid(), Name = "PPL", Days = [null] });
+
+        var cut = Render<Settings>();
+
+        Assert.Equal($"routine/{routine.Id}", cut.Find("[data-testid=routine-row]").GetAttribute("href"));
+    }
+
+    [Fact]
     public async Task ImportInvalidFile_ShowsError_AndKeepsData()
     {
         var w = await Workouts.CreatePastAsync(Time.GetUtcNow().AddDays(-1));
