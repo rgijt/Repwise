@@ -327,4 +327,109 @@ public class RoutineOverviewPageTests : AppTestContext
     [Fact]
     public async Task Exercises_Empty() =>
         Assert.Equal("No exercises yet in this routine.", Text(Open(await Routine(), "?tab=exercises"), "exercises-empty"));
+
+    // ---- Muscles tab ----
+    // Chest A (Bench Press) + Legs A (Squat) per cycle: Chest 1, Arms 0.5, Shoulders 0.5, Legs 1, Back 0.5 (total 3.5).
+
+    private static IElement Card(IRenderedComponent<RoutineOverviewPage> cut, string bodyPart) =>
+        cut.FindAll("[data-testid=bodypart-card]").Single(c => c.GetAttribute("data-bodypart") == bodyPart);
+
+    private static string In(IElement e, string testId) => e.QuerySelector($"[data-testid={testId}]")!.TextContent.Trim();
+
+    [Fact]
+    public async Task Muscles_BodyPartCards_ShowPlannedAndDone()
+    {
+        using var _ = new CultureScope("en-GB");
+        var routine = await Routine();
+        await Log(D(12, 17), _chest, ("Bench Press", 80, 8), ("Bench Press", 80, 8), ("Bench Press", 80, 8));
+
+        var cut = Open(routine, "?tab=muscles");
+
+        Assert.Equal("1 per cycle", In(Card(cut, "Chest"), "planned"));
+        Assert.Equal("3 sets", In(Card(cut, "Chest"), "done"));
+        Assert.Equal("0.5 per cycle", In(Card(cut, "Arms"), "planned"));
+        Assert.Equal("1.5 sets", In(Card(cut, "Arms"), "done"));
+    }
+
+    [Fact]
+    public async Task Muscles_Expand_ShowsMuscleRows_WithoutWeeklyAverageForShortRange()
+    {
+        using var _ = new CultureScope("en-GB");
+        var routine = await Routine();
+        await Log(D(12, 17), _chest, ("Bench Press", 80, 8));
+
+        var cut = Open(routine, "?tab=muscles");
+        Card(cut, "Arms").QuerySelector("button")!.Click();
+
+        var triceps = cut.FindAll("[data-testid=muscle-row]").Single(r => r.TextContent.Contains("Triceps"));
+        Assert.Equal("0.5 per cycle", In(triceps, "planned"));
+        Assert.Equal("0.5 sets", In(triceps, "done"));
+        Assert.DoesNotContain("/wk", triceps.TextContent);
+    }
+
+    [Fact]
+    public async Task Muscles_LongRange_ShowsWeeklyAverage()
+    {
+        using var _ = new CultureScope("en-GB");
+        var routine = await Routine(start: D(12, 1));
+        await Log(D(12, 17), _chest, ("Bench Press", 80, 8));
+
+        var cut = Open(routine, "?tab=muscles");
+        Card(cut, "Chest").QuerySelector("button")!.Click();
+
+        var chest = cut.FindAll("[data-testid=muscle-row]").Single(r => r.TextContent.Contains("Chest"));
+        Assert.Contains("/wk", In(chest, "done"));
+    }
+
+    [Fact]
+    public async Task Muscles_ShareBars()
+    {
+        var routine = await Routine();
+        await Log(D(12, 17), _chest, ("Bench Press", 80, 8), ("Bench Press", 80, 8));
+
+        var chest = Card(Open(routine, "?tab=muscles"), "Chest");
+
+        // Planned: 1 of 3.5. Done: Chest 2, Arms 1, Shoulders 1 → 2 of 4.
+        Assert.Contains("width:29%", chest.QuerySelector("[data-testid=planned-bar]")!.GetAttribute("style"));
+        Assert.Contains("width:50%", chest.QuerySelector("[data-testid=done-bar]")!.GetAttribute("style"));
+    }
+
+    [Fact]
+    public async Task Muscles_NotInRoutineWarning()
+    {
+        var routine = await Routine();
+
+        var text = Text(Open(routine, "?tab=muscles"), "not-planned");
+
+        Assert.StartsWith("Not in this routine:", text);
+        Assert.Contains("Core", text);
+        Assert.Contains("Biceps", text);
+        Assert.DoesNotContain("Abs", text);
+        Assert.DoesNotContain("Chest", text);
+    }
+
+    [Fact]
+    public async Task Muscles_BeforeStart_DoneDashAndNoDoneBars()
+    {
+        var routine = await Routine(start: D(12, 20));
+
+        var cut = Open(routine, "?tab=muscles");
+
+        Assert.Equal("–", In(Card(cut, "Chest"), "done"));
+        Assert.Empty(cut.FindAll("[data-testid=done-bar]"));
+        Assert.Equal("1 per cycle", In(Card(cut, "Chest"), "planned"));
+    }
+
+    [Fact]
+    public async Task Muscles_EmptyDraft_ZeroTotals_NoCrash()
+    {
+        var routine = await Routine(draft: true, noDays: true);
+
+        var cut = Open(routine);
+
+        Assert.Equal("tab-muscles", CurrentTab(cut));
+        Assert.Equal(6, cut.FindAll("[data-testid=bodypart-card]").Count);
+        Assert.All(cut.FindAll("[data-testid=bodypart-card]"), c => Assert.Equal("0 per cycle", In(c, "planned")));
+        Assert.All(cut.FindAll("[data-testid=planned-bar]"), b => Assert.Contains("width:0%", b.GetAttribute("style")));
+    }
 }

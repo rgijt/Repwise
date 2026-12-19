@@ -59,6 +59,9 @@ else
         case Tab.Exercises:
             <RoutineExercisesTab Exercises="_report!.Exercises" />
             break;
+        case Tab.Muscles:
+            <RoutineMusclesTab Planned="_report!.Planned" Performed="_report.Performed" />
+            break;
         case Tab.Upcoming:
             <RoutineUpcomingList Routine="_routine" Plans="_plans" Today="_today" OpenMenuFor="_changeDate" OnChanged="OnRoutineChanged" />
             break;

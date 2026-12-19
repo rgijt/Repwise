@@ -1,0 +1,101 @@
+@{
+    var notPlanned = NotPlannedNames();
+    var plannedTotal = Planned.PerBodyPart.Values.Sum();
+    var doneTotal = Performed?.BodyParts.Sum(b => b.Sets) ?? 0m;
+    var plannedMuscleTotal = Planned.PerMuscle.Values.Sum();
+    var doneMuscleTotal = Performed?.SetsPerMuscle.Values.Sum() ?? 0m;
+}
+
+@if (notPlanned.Count > 0)
+{
+    <div data-testid="not-planned" class="mb-4 rounded-2xl border border-amber-400/40 bg-amber-400/10 p-3 text-sm text-amber-200">
+        <span class="font-semibold">Not in this routine:</span> @string.Join(", ", notPlanned)
+    </div>
+}
+
+<p class="mb-2 flex items-center gap-4 px-1 text-xs text-stone-400">
+    <span class="flex items-center gap-1.5"><span class="inline-block h-2 w-4 rounded-full bg-accent-400"></span>Planned (exercises per cycle)</span>
+    <span class="flex items-center gap-1.5"><span class="inline-block h-2 w-4 rounded-full bg-stone-400"></span>Done (sets)</span>
+</p>
+
+<ul class="space-y-2">
+    @foreach (var part in Enum.GetValues<BodyPart>())
+    {
+        var planned = Planned.PerBodyPart[part];
+        var done = Performed?.BodyParts.Single(b => b.BodyPart == part).Sets;
+        var expanded = _expanded.Contains(part);
+        <li data-testid="bodypart-card" data-bodypart="@part" class="rounded-2xl bg-stone-900 @(planned == 0 ? "opacity-60" : "")">
+            <button type="button" @onclick="() => Toggle(part)" aria-expanded="@(expanded ? "true" : "false")" class="w-full p-4 text-left">
+                <div class="flex items-baseline justify-between gap-2">
+                    <span class="text-lg font-semibold">@DisplayNames.Of(part) @(expanded ? "▴" : "▾")</span>
+                </div>
+                @Values(planned, done, plannedTotal, doneTotal)
+            </button>
+            @if (expanded)
+            {
+                <ul class="space-y-3 px-4 pb-4">
+                    @foreach (var muscle in MuscleGroups.MusclesOf(part))
+                    {
+                        var mPlanned = Planned.PerMuscle[muscle];
+                        decimal? mDone = Performed?.SetsPerMuscle[muscle];
+                        <li data-testid="muscle-row">
+                            <span class="text-sm @(mPlanned == 0 ? "text-amber-300" : "")">@DisplayNames.Of(muscle)</span>
+                            @Values(mPlanned, mDone, plannedMuscleTotal, doneMuscleTotal)
+                        </li>
+                    }
+                </ul>
+            }
+        </li>
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired] public PlannedSpread Planned { get; set; } = null!;
+    /// <summary>Null before the routine starts (or for a draft).</summary>
+    [Parameter] public MuscleReport? Performed { get; set; }
+
+    private readonly HashSet<BodyPart> _expanded = [];
+
+    private void Toggle(BodyPart part)
+    {
+        if (!_expanded.Remove(part)) _expanded.Add(part);
+    }
+
+    /// <summary>Body parts with nothing planned, then muscles with nothing planned in otherwise planned body parts.</summary>
+    private List<string> NotPlannedNames()
+    {
+        var parts = Planned.PerBodyPart.Where(kv => kv.Value == 0).Select(kv => kv.Key).ToList();
+        return parts.Select(DisplayNames.Of)
+            .Concat(Planned.PerMuscle
+                .Where(kv => kv.Value == 0 && !parts.Contains(MuscleGroups.BodyPartOf(kv.Key)))
+                .Select(kv => DisplayNames.Of(kv.Key)))
+            .ToList();
+    }
+
+    private static string Num(decimal v) => v.ToString("0.#");
+
+    /// <summary>Share of the total, in whole percent; 0 when the total is 0.</summary>
+    private static int Share(decimal value, decimal total) => total == 0 ? 0 : (int)Math.Round(value / total * 100);
+
+    private string DoneText(decimal sets) =>
+        Performed is { Period.Weeks: > 1 } report
+            ? $"{Num(sets)} sets · {Num(sets / report.Period.Weeks)}/wk"
+            : $"{Num(sets)} sets";
+
+    private RenderFragment Values(decimal planned, decimal? done, decimal plannedTotal, decimal doneTotal) =>
+        @<div class="mt-1 space-y-1">
+            <div class="flex justify-between text-sm tabular-nums">
+                <span data-testid="planned" class="text-stone-300">@Num(planned) per cycle</span>
+                <span data-testid="done" class="text-stone-400">@(done is { } d ? DoneText(d) : "–")</span>
+            </div>
+            <div class="h-1.5 rounded-full bg-stone-800">
+                <div data-testid="planned-bar" class="h-1.5 rounded-full bg-accent-400" style="width:@Share(planned, plannedTotal)%"></div>
+            </div>
+            @if (done is { } dv)
+            {
+                <div class="h-1.5 rounded-full bg-stone-800">
+                    <div data-testid="done-bar" class="h-1.5 rounded-full bg-stone-400" style="width:@Share(dv, doneTotal)%"></div>
+                </div>
+            }
+        </div>;
+}
