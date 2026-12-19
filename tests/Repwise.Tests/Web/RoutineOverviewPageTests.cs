@@ -432,4 +432,28 @@ public class RoutineOverviewPageTests : AppTestContext
         Assert.All(cut.FindAll("[data-testid=bodypart-card]"), c => Assert.Equal("0 per cycle", In(c, "planned")));
         Assert.All(cut.FindAll("[data-testid=planned-bar]"), b => Assert.Contains("width:0%", b.GetAttribute("style")));
     }
+
+    [Fact]
+    public async Task BackLink_FromSettings_GoesToSettings_AndTabsKeepIt()
+    {
+        var routine = await Routine();
+
+        var cut = Open(routine, "?from=settings");
+
+        var back = cut.Find("[data-testid=overview-back]");
+        Assert.Equal("settings", back.GetAttribute("href"));
+        Assert.Equal("‹ Settings", back.TextContent.Trim());
+        Assert.Equal($"routine/{routine.Id}?tab=history&from=settings", cut.Find("[data-testid=tab-history]").GetAttribute("href"));
+    }
+
+    [Fact]
+    public async Task BackLink_Default_GoesToWorkout()
+    {
+        var routine = await Routine();
+
+        var back = Open(routine).Find("[data-testid=overview-back]");
+
+        Assert.Equal("", back.GetAttribute("href"));
+        Assert.Equal("‹ Workout", back.TextContent.Trim());
+    }
 }

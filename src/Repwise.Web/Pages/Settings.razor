@@ -93,7 +93,7 @@
             @foreach (var routine in _routines)
             {
                 <li>
-                    <a data-testid="routine-row" href="routine/@routine.Id" class="flex min-h-12 items-center justify-between gap-2 px-4 py-2">
+                    <a data-testid="routine-row" href="routine/@routine.Id?from=settings" class="flex min-h-12 items-center justify-between gap-2 px-4 py-2">
                         <span>@routine.Name</span>
                         <span class="text-xs @(RoutineSchedule.Status(routine, _today) == RoutineStatus.Active ? "font-semibold text-accent-300" : "text-stone-400")">@StatusText(routine)</span>
                     </a>

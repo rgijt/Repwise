@@ -55,7 +55,7 @@ public class SettingsTests : AppTestContext
 
         var cut = Render<Settings>();
 
-        Assert.Equal($"routine/{routine.Id}", cut.Find("[data-testid=routine-row]").GetAttribute("href"));
+        Assert.Equal($"routine/{routine.Id}?from=settings", cut.Find("[data-testid=routine-row]").GetAttribute("href"));
     }
 
     [Fact]

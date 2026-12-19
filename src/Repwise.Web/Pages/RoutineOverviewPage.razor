@@ -9,7 +9,7 @@
 
 <PageTitle>@(_routine?.Name ?? "Routine") · Repwise</PageTitle>
 
-<a href="" class="mb-2 inline-flex min-h-10 items-center text-sm text-stone-400">‹ Workout</a>
+<a data-testid="overview-back" href="@(FromSettings ? "settings" : "")" class="mb-2 inline-flex min-h-10 items-center text-sm text-stone-400">‹ @(FromSettings ? "Settings" : "Workout")</a>
 
 @if (!_loaded)
 {
@@ -75,6 +75,10 @@ else
     [SupplyParameterFromQuery(Name = "tab")] public string? TabQuery { get; set; }
     /// <summary>Set by "Change today" on the Start screen: opens that day's options on the Upcoming tab.</summary>
     [SupplyParameterFromQuery(Name = "change")] public string? ChangeQuery { get; set; }
+    /// <summary>"settings" when opened from the routine list in Settings: the back link returns there.</summary>
+    [SupplyParameterFromQuery(Name = "from")] public string? From { get; set; }
+
+    private bool FromSettings => From == "settings";
 
     private bool _loaded;
     private Guid? _loadedFor;
@@ -150,8 +154,11 @@ else
 
     private static string Count(int n, string noun) => $"{n} {noun}{(n == 1 ? "" : "s")}";
 
+    private string TabHref(Tab tab) =>
+        $"routine/{_routine!.Id}?tab={tab.ToString().ToLowerInvariant()}{(FromSettings ? "&from=settings" : "")}";
+
     private RenderFragment TabLink(Tab tab, string label) =>
-        @<a data-testid="tab-@tab.ToString().ToLowerInvariant()" href="routine/@_routine!.Id?tab=@tab.ToString().ToLowerInvariant()"
+        @<a data-testid="tab-@tab.ToString().ToLowerInvariant()" href="@TabHref(tab)"
             aria-current="@(_tab == tab ? "page" : null)"
             class="flex min-h-10 items-center justify-center rounded-lg px-1 font-medium @(_tab == tab ? "bg-stone-700 text-white" : "text-stone-400")">@label</a>;
 }
