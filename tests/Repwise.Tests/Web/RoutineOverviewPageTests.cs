@@ -351,6 +351,9 @@ public class RoutineOverviewPageTests : AppTestContext
         Assert.Equal("Skull Crusher", link.TextContent.Trim());
         Assert.Equal($"exercises/{ExerciseId("Skull Crusher")}/log", link.GetAttribute("href"));
         Assert.Equal("Also: Bench Press, Dip, Incline Bench Press", In(triceps, "also"));
+        var also = triceps.QuerySelectorAll("[data-testid=also-exercise]");
+        Assert.Equal(["Bench Press", "Dip", "Incline Bench Press"], also.Select(e => e.TextContent.Trim()));
+        Assert.Equal($"exercises/{ExerciseId("Dip")}/log", also[1].GetAttribute("href"));
     }
 
     [Fact]

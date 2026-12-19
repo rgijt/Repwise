@@ -40,7 +40,12 @@ else
                 }
                 @if (row.Secondary.Count > 0)
                 {
-                    <p data-testid="also" class="mt-1 text-xs text-stone-500">Also: @string.Join(", ", row.Secondary.Select(u => u.Exercise.Name + Times(u)))</p>
+                    <p data-testid="also" class="mt-1 text-xs text-stone-500">Also:&#32;@for (var i = 0; i < row.Secondary.Count; i++)
+                        {
+                            var use = row.Secondary[i];
+                            <a data-testid="also-exercise" href="exercises/@use.Exercise.Id/log" class="underline decoration-stone-700 underline-offset-2">@use.Exercise.Name</a>@Times(use)@(i < row.Secondary.Count - 1 ? ", " : "")
+                        }
+                    </p>
                 }
             </li>
         }
