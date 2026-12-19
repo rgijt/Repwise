@@ -1,0 +1,70 @@
+using Repwise.Core.Domain;
+
+namespace Repwise.Core.Metrics;
+
+/// <summary>A workout during a routine, with what the routine had scheduled on its date.</summary>
+/// <param name="Day">The routine's day for the workout's local date (null if the routine says nothing about it).</param>
+/// <param name="IsOffPlan">True unless the day is a training day and the workout started from that day's plan.</param>
+public sealed record RoutineWorkout(Workout Workout, int WorkingSets, IReadOnlyList<string> ExerciseNames, RoutineDay? Day, bool IsOffPlan);
+
+/// <summary>A working set during a routine. <see cref="IsPr"/> marks the exercise's best set within the routine.</summary>
+public sealed record RoutineSet(WorkoutSet Set, DateOnly Date, bool IsPr);
+
+/// <summary>An exercise done during a routine: its working sets, newest first, exactly one of them the PR.</summary>
+public sealed record RoutineExercise(Exercise Exercise, IReadOnlyList<RoutineSet> Sets)
+{
+    public RoutineSet Pr => Sets.Single(s => s.IsPr);
+}
+
+/// <summary>Exercises per cycle, weighted by target factor (primary 1.0, secondary 0.5).</summary>
+public sealed record PlannedSpread(IReadOnlyDictionary<Muscle, decimal> PerMuscle, IReadOnlyDictionary<BodyPart, decimal> PerBodyPart);
+
+/// <param name="Range">The elapsed range, or null before the start or for a draft.</param>
+/// <param name="Performed">Sets per muscle in <paramref name="Range"/>; null when there is no range.</param>
+public sealed record RoutineOverviewReport(
+    Period? Range,
+    IReadOnlyList<RoutineWorkout> Workouts,
+    IReadOnlyList<RoutineExercise> Exercises,
+    MuscleReport? Performed,
+    PlannedSpread Planned);
+
+/// <summary>Everything the routine overview shows, from data the repositories already return.</summary>
+public static class RoutineOverview
+{
+    /// <summary>Start .. min(today, end), or null for a draft or a routine that hasn't started.</summary>
+    public static Period? ElapsedRange(Routine routine, DateOnly today)
+    {
+        if (routine.StartDate is not { } start || start > today) return null;
+        var end = routine.EndDate is { } e && e < today ? e : today;
+        return new Period(start, end);
+    }
+
+    public static RoutineOverviewReport Build(Routine routine, IReadOnlyDictionary<Guid, WorkoutPlan> plans,
+        IReadOnlyList<Workout> workouts, IReadOnlyList<WorkoutSet> sets,
+        IReadOnlyDictionary<Guid, Exercise> exercises, DateOnly today, TimeZoneInfo timeZone)
+    {
+        var range = ElapsedRange(routine, today);
+        var inRoutine = range is null
+            ? []
+            : workouts
+                .Where(w => w.DeletedAt is null && range.Contains(Periods.LocalDate(w.StartedAt, timeZone)))
+                .OrderByDescending(w => w.StartedAt)
+                .ToList();
+        var setsByWorkout = sets.Where(s => s.DeletedAt is null).ToLookup(s => s.WorkoutId);
+
+        var rows = inRoutine.Select(w =>
+        {
+            var ws = setsByWorkout[w.Id].OrderBy(s => s.Order).ToList();
+            var names = ws.Select(s => s.ExerciseId).Distinct().Where(exercises.ContainsKey).Select(id => exercises[id].Name).ToList();
+            var day = RoutineSchedule.Resolve(routine, Periods.LocalDate(w.StartedAt, timeZone));
+            var offPlan = day is null || day.Kind != RoutineDayKind.Train || day.PlanId != w.PlanId;
+            return new RoutineWorkout(w, ws.Count(s => !s.IsWarmup), names, day, offPlan);
+        }).ToList();
+
+        return new RoutineOverviewReport(range, rows, [], null, EmptySpread());
+    }
+
+    private static PlannedSpread EmptySpread() => new(
+        Enum.GetValues<Muscle>().ToDictionary(m => m, _ => 0m),
+        Enum.GetValues<BodyPart>().ToDictionary(b => b, _ => 0m));
+}

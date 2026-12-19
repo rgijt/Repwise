@@ -1,0 +1,183 @@
+using Repwise.Core.Domain;
+using Repwise.Core.Metrics;
+using static Repwise.Tests.Support.Sets;
+
+namespace Repwise.Tests.Metrics;
+
+/// <summary>Today is Fri 18 Dec 2026. The routine "PPL" runs Chest A, Legs A, rest from Mon 14 Dec.</summary>
+public class RoutineOverviewTests
+{
+    private static readonly TimeZoneInfo Amsterdam = TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam");
+    private static readonly DateOnly Today = D(12, 18);
+    private static readonly Dictionary<Guid, Exercise> Exercises = SeedExercises.All.ToDictionary(e => e.Id);
+
+    private static DateOnly D(int month, int day) => new(2026, month, day);
+    private static Exercise Ex(string name) => SeedExercises.All.Single(e => e.Name == name);
+
+    /// <summary>18:00 Amsterdam time on the date.</summary>
+    private static DateTimeOffset At(DateOnly date, int hour = 18) =>
+        new(date.Year, date.Month, date.Day, hour, 0, 0, TimeSpan.FromHours(1));
+
+    private readonly WorkoutPlan _chestA = new() { Id = Guid.NewGuid(), Name = "Chest A", ExerciseIds = [Ex("Bench Press").Id] };
+    private readonly WorkoutPlan _legsA = new() { Id = Guid.NewGuid(), Name = "Legs A", ExerciseIds = [Ex("Squat").Id] };
+    private readonly List<Workout> _workouts = [];
+    private readonly List<WorkoutSet> _sets = [];
+
+    private Dictionary<Guid, WorkoutPlan> Plans => new[] { _chestA, _legsA }.ToDictionary(p => p.Id);
+
+    private Routine Ppl(DateOnly? start = null, DateOnly? end = null, bool draft = false, params RoutineDayChange[] changes) => new()
+    {
+        Id = Guid.NewGuid(),
+        Name = "PPL",
+        StartDate = draft ? null : start ?? D(12, 14),
+        EndDate = end,
+        Days = [_chestA.Id, _legsA.Id, null],
+        Changes = changes,
+    };
+
+    /// <summary>Logs a workout with the given sets (kg × reps), all working unless marked.</summary>
+    private Workout Log(DateTimeOffset at, WorkoutPlan? plan = null, bool deleted = false, bool active = false,
+        params (string exercise, decimal kg, int reps, bool warmup)[] sets)
+    {
+        var w = W(at, deleted) with { PlanId = plan?.Id, PlanName = plan?.Name };
+        if (active) w = w with { EndedAt = null };
+        _workouts.Add(w);
+        var order = 0;
+        foreach (var (exercise, kg, reps, warmup) in sets)
+            _sets.Add(S(kg, reps, warmup, w.Id, Ex(exercise).Id, ++order));
+        return w;
+    }
+
+    private RoutineOverviewReport Build(Routine routine) =>
+        RoutineOverview.Build(routine, Plans, _workouts, _sets, Exercises, Today, Amsterdam);
+
+    [Fact]
+    public void ElapsedRange_Draft_IsNull() => Assert.Null(RoutineOverview.ElapsedRange(Ppl(draft: true), Today));
+
+    [Fact]
+    public void ElapsedRange_StartsTomorrow_IsNull() => Assert.Null(RoutineOverview.ElapsedRange(Ppl(start: D(12, 19)), Today));
+
+    [Fact]
+    public void ElapsedRange_Active_IsStartToToday() =>
+        Assert.Equal(new Period(D(12, 14), D(12, 18)), RoutineOverview.ElapsedRange(Ppl(), Today));
+
+    [Fact]
+    public void ElapsedRange_EndsLater_IsStartToToday() =>
+        Assert.Equal(new Period(D(12, 14), D(12, 18)), RoutineOverview.ElapsedRange(Ppl(end: D(12, 31)), Today));
+
+    [Fact]
+    public void ElapsedRange_Ended_IsStartToEnd() =>
+        Assert.Equal(new Period(D(12, 14), D(12, 16)), RoutineOverview.ElapsedRange(Ppl(end: D(12, 16)), Today));
+
+    [Fact]
+    public void Workouts_InsideRange_NewestFirst()
+    {
+        Log(At(D(12, 13)));
+        var first = Log(At(D(12, 14)));
+        var second = Log(At(D(12, 16)));
+        Log(At(D(12, 19)));
+
+        var r = Build(Ppl());
+
+        Assert.Equal([second.Id, first.Id], r.Workouts.Select(w => w.Workout.Id));
+        Assert.Equal(new Period(D(12, 14), D(12, 18)), r.Range);
+    }
+
+    [Fact]
+    public void Workouts_LateEveningOnEndDate_Included()
+    {
+        var late = Log(new DateTimeOffset(2026, 12, 16, 23, 30, 0, TimeSpan.FromHours(1)));
+        Log(new DateTimeOffset(2026, 12, 17, 0, 30, 0, TimeSpan.FromHours(1)));
+
+        var r = Build(Ppl(end: D(12, 16)));
+
+        Assert.Equal([late.Id], r.Workouts.Select(w => w.Workout.Id));
+    }
+
+    [Fact]
+    public void Workouts_DeletedExcluded()
+    {
+        Log(At(D(12, 15)), deleted: true);
+        Assert.Empty(Build(Ppl()).Workouts);
+    }
+
+    [Fact]
+    public void Workouts_InProgressIncluded()
+    {
+        var active = Log(At(D(12, 18)), active: true);
+        Assert.Equal([active.Id], Build(Ppl()).Workouts.Select(w => w.Workout.Id));
+    }
+
+    [Fact]
+    public void Workouts_DraftOrUpcoming_Empty()
+    {
+        Log(At(D(12, 15)));
+        Assert.Empty(Build(Ppl(draft: true)).Workouts);
+        Assert.Empty(Build(Ppl(start: D(12, 19))).Workouts);
+        Assert.Null(Build(Ppl(draft: true)).Range);
+    }
+
+    [Fact]
+    public void Workouts_CountWorkingSetsAndNamesInOrder()
+    {
+        Log(At(D(12, 14)), sets:
+        [
+            ("Bench Press", 40, 10, true), ("Bench Press", 60, 5, true),
+            ("Bench Press", 80, 8, false), ("Bench Press", 80, 8, false), ("Bench Press", 80, 7, false),
+            ("Squat", 100, 5, false), ("Squat", 100, 5, false),
+        ]);
+
+        var w = Build(Ppl()).Workouts.Single();
+
+        Assert.Equal(5, w.WorkingSets);
+        Assert.Equal(["Bench Press", "Squat"], w.ExerciseNames);
+    }
+
+    [Fact]
+    public void Workouts_OnPlan_NotOffPlan()
+    {
+        Log(At(D(12, 14)), _chestA);
+
+        var w = Build(Ppl()).Workouts.Single();
+
+        Assert.Equal(1, w.Day!.DayNumber);
+        Assert.Equal(_chestA.Id, w.Day.PlanId);
+        Assert.False(w.IsOffPlan);
+    }
+
+    [Fact]
+    public void Workouts_OtherPlanSameDay_OffPlan()
+    {
+        Log(At(D(12, 14)), _chestA);
+        Log(At(D(12, 14), 20), _legsA);
+
+        var r = Build(Ppl());
+
+        Assert.Equal([true, false], r.Workouts.Select(w => w.IsOffPlan));
+    }
+
+    [Fact]
+    public void Workouts_NoPlanOnTrainingDay_OffPlan()
+    {
+        Log(At(D(12, 15)));
+        Assert.True(Build(Ppl()).Workouts.Single().IsOffPlan);
+    }
+
+    [Fact]
+    public void Workouts_OnRestDay_OffPlan()
+    {
+        Log(At(D(12, 16)), _chestA);
+        var w = Build(Ppl()).Workouts.Single();
+        Assert.Equal(RoutineDayKind.Rest, w.Day!.Kind);
+        Assert.True(w.IsOffPlan);
+    }
+
+    [Fact]
+    public void Workouts_OnSkippedDay_OffPlan()
+    {
+        Log(At(D(12, 15)), _legsA);
+        var w = Build(Ppl(changes: [new RoutineDayChange(D(12, 15), DayChangeKind.Skip)])).Workouts.Single();
+        Assert.Equal(RoutineDayKind.Skipped, w.Day!.Kind);
+        Assert.True(w.IsOffPlan);
+    }
+}
