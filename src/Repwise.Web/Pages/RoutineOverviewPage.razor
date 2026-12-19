@@ -54,7 +54,7 @@ else
             <RoutineHistoryTab Workouts="_report!.Workouts" Plans="_plans" Routine="_routine" Today="_today" />
             break;
         case Tab.Exercises:
-            <RoutineExercisesTab Exercises="_report!.Exercises" Planned="_report.PlannedExercises" PrsOnly="@(PrsQuery == "1")" />
+            <RoutineExercisesTab Exercises="_report!.Exercises" Planned="_report.PlannedExercises" StartView="@ViewQuery" />
             break;
         case Tab.Muscles:
             <RoutineMusclesTab Rows="_report!.MuscleExercises" />
@@ -75,7 +75,7 @@ else
     /// <summary>"settings" when opened from the routine list in Settings: the back link returns there.</summary>
     [SupplyParameterFromQuery(Name = "from")] public string? From { get; set; }
     /// <summary>"1" opens the Exercises tab with "PRs only" selected.</summary>
-    [SupplyParameterFromQuery(Name = "prs")] public string? PrsQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "view")] public string? ViewQuery { get; set; }
 
     private bool FromSettings => From == "settings";
 

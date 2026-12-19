@@ -438,7 +438,7 @@ public class RoutineOverviewPageTests : AppTestContext
         var back = cut.Find("[data-testid=overview-back]");
         Assert.Equal("settings", back.GetAttribute("href"));
         Assert.Equal("‹ Settings", back.TextContent.Trim());
-        Assert.All(cut.FindAll("[data-testid=home-link]"), a => Assert.EndsWith("&from=settings", a.GetAttribute("href")));
+        Assert.All(cut.FindAll("[data-testid=home-link]"), a => Assert.Contains("&from=settings", a.GetAttribute("href")));
     }
 
     [Fact]
@@ -480,9 +480,20 @@ public class RoutineOverviewPageTests : AppTestContext
         var routine = await Routine();
         await Log(D(12, 17), _chest, ("Bench Press", 80, 8));
 
-        var cut = Open(routine, "?tab=exercises&prs=1");
+        var cut = Open(routine, "?tab=exercises&view=prs");
 
         Assert.Equal("true", cut.Find("[data-testid=filter-prs]").GetAttribute("aria-pressed"));
+    }
+
+    [Fact]
+    public async Task Exercises_PlansQuery_PreselectsInPlans()
+    {
+        var routine = await SplitRoutine();
+
+        var cut = Open(routine, "?tab=exercises&view=plans");
+
+        Assert.Equal("true", cut.Find("[data-testid=filter-plans]").GetAttribute("aria-pressed"));
+        Assert.NotEmpty(cut.FindAll("[data-testid=planned-exercise]"));
     }
 
     // ---- Overview (home) ----
@@ -597,7 +608,7 @@ public class RoutineOverviewPageTests : AppTestContext
         Assert.Equal("2", In(workouts, "count"));
         Assert.Equal("1", In(prs, "count"));
         Assert.Equal($"routine/{routine.Id}?tab=history", workouts.GetAttribute("href"));
-        Assert.Equal($"routine/{routine.Id}?tab=exercises&prs=1", prs.GetAttribute("href"));
+        Assert.Equal($"routine/{routine.Id}?tab=exercises&view=prs", prs.GetAttribute("href"));
     }
 
     [Fact]
@@ -620,7 +631,7 @@ public class RoutineOverviewPageTests : AppTestContext
         var links = Open(routine).FindAll("[data-testid=home-link]");
 
         Assert.Equal(["History", "Upcoming", "Exercises", "Muscles"], links.Select(a => a.TextContent.Replace("›", "").Trim()));
-        Assert.Equal(new[] { "history", "upcoming", "exercises", "muscles" }.Select(t => $"routine/{routine.Id}?tab={t}"), links.Select(a => a.GetAttribute("href")));
+        Assert.Equal(new[] { "history", "upcoming", "exercises&view=plans", "muscles" }.Select(t => $"routine/{routine.Id}?tab={t}"), links.Select(a => a.GetAttribute("href")));
     }
 
     [Fact]
@@ -652,7 +663,7 @@ public class RoutineOverviewPageTests : AppTestContext
         await Log(D(12, 17), _chest, ("Bench Press", 85, 8), ("Bench Press", 80, 8));
         var nav = Services.GetRequiredService<NavigationManager>();
 
-        var cut = Open(routine, "?tab=exercises&prs=1");
+        var cut = Open(routine, "?tab=exercises&view=prs");
         Assert.Single(cut.FindAll("[data-testid=routine-set]"));
 
         nav.NavigateTo($"/routine/{routine.Id}?tab=exercises");

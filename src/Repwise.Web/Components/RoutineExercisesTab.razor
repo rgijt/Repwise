@@ -64,19 +64,21 @@ else
     /// <summary>The exercises in the routine's plans, for "In plans".</summary>
     [Parameter, EditorRequired] public IReadOnlyList<PlannedExercise> Planned { get; set; } = [];
 
-    /// <summary>Starts with "PRs only" selected (from the overview's PR count).</summary>
-    [Parameter] public bool PrsOnly { get; set; }
+    /// <summary>The view the link asked for: "prs" (the overview's PR count), "plans" (its Exercises link), else All sets.</summary>
+    [Parameter] public string? StartView { get; set; }
 
     private View _view;
 
-    private bool? _appliedPrsOnly;
+    private string? _appliedStartView;
+    private bool _applied;
 
     /// <summary>Follows the link's choice whenever it changes; the buttons decide in between.</summary>
     protected override void OnParametersSet()
     {
-        if (_appliedPrsOnly == PrsOnly) return;
-        _view = PrsOnly ? View.Prs : View.All;
-        _appliedPrsOnly = PrsOnly;
+        if (_applied && _appliedStartView == StartView) return;
+        _view = StartView switch { "prs" => View.Prs, "plans" => View.Plans, _ => View.All };
+        _appliedStartView = StartView;
+        _applied = true;
     }
 
     private RenderFragment ViewButton(View view, string testId, string label) =>
