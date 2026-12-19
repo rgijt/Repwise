@@ -203,4 +203,128 @@ public class RoutineOverviewPageTests : AppTestContext
         cut.Find("[data-testid=change-skip]").Click();
         Assert.Single((await Routines.GetAsync(second.Id))!.Changes);
     }
+
+    // ---- History tab ----
+
+    [Fact]
+    public async Task History_RowsLinkToWorkout_NewestFirst()
+    {
+        using var _ = new CultureScope("en-GB");
+        var routine = await Routine();
+        var first = await Log(D(12, 17), _chest, ("Bench Press", 80, 8), ("Bench Press", 80, 8), ("Bench Press", 80, 7));
+        var second = await Log(D(12, 18), _legs, ("Squat", 100, 5));
+
+        var rows = Open(routine, "?tab=history").FindAll("[data-testid=routine-workout]");
+
+        Assert.Equal([$"history/{second.Id}", $"history/{first.Id}"], rows.Select(r => r.GetAttribute("href")));
+        Assert.Contains("Thursday 17 December 2026", rows[1].TextContent);
+        Assert.Contains("Chest A", rows[1].TextContent);
+        Assert.Contains("3 sets", rows[1].TextContent);
+        Assert.Contains("Bench Press", rows[1].TextContent);
+    }
+
+    [Fact]
+    public async Task History_ShowsRoutineDayAndOffPlan()
+    {
+        var routine = await Routine();
+        await Log(D(12, 17), _chest, ("Bench Press", 80, 8));
+        await Log(D(12, 18), _chest, ("Bench Press", 80, 8));
+
+        var rows = Open(routine, "?tab=history").FindAll("[data-testid=routine-workout]");
+
+        var swapped = rows[0];
+        Assert.Equal("Day 2 · Legs A", swapped.QuerySelector("[data-testid=routine-day]")!.TextContent.Trim());
+        Assert.Equal("off plan", swapped.QuerySelector("[data-testid=off-plan]")!.TextContent.Trim());
+        var onPlan = rows[1];
+        Assert.Equal("Day 1 · Chest A", onPlan.QuerySelector("[data-testid=routine-day]")!.TextContent.Trim());
+        Assert.Null(onPlan.QuerySelector("[data-testid=off-plan]"));
+    }
+
+    [Fact]
+    public async Task History_RestDayWorkout_ShowsRest()
+    {
+        var routine = await Routine(start: D(12, 16));
+        await Log(D(12, 18), _chest, ("Bench Press", 80, 8));
+
+        var row = Open(routine, "?tab=history").Find("[data-testid=routine-workout]");
+
+        Assert.Equal("Day 3 · Rest", row.QuerySelector("[data-testid=routine-day]")!.TextContent.Trim());
+        Assert.NotNull(row.QuerySelector("[data-testid=off-plan]"));
+    }
+
+    [Fact]
+    public async Task History_InProgress_Marked()
+    {
+        var routine = await Routine();
+        await Workouts.StartAsync(_legs);
+
+        var row = Open(routine, "?tab=history").Find("[data-testid=routine-workout]");
+
+        Assert.Contains("in progress", row.TextContent);
+    }
+
+    [Fact]
+    public async Task History_Empty()
+    {
+        using var _ = new CultureScope("en-GB");
+        var active = await Routine(end: D(12, 19), name: "A");
+        var upcoming = await Routine(start: D(12, 20), name: "U");
+
+        Assert.Equal("No workouts yet in this routine.", Text(Open(active, "?tab=history"), "history-empty"));
+        Assert.Equal("Starts 20 Dec 2026.", Text(Open(upcoming, "?tab=history"), "history-empty"));
+    }
+
+    // ---- Exercises tab ----
+
+    [Fact]
+    public async Task Exercises_ListsSetsNewestFirst_WithOnePrBadge()
+    {
+        using var _ = new CultureScope("en-GB");
+        var routine = await Routine();
+        await Log(D(12, 17), _chest, ("Bench Press", 80, 8), ("Bench Press", 85, 8));
+        await Log(D(12, 18), _chest, ("Bench Press", 82.5m, 8));
+
+        var card = Open(routine, "?tab=exercises").Find("[data-testid=routine-exercise]");
+
+        Assert.Contains("Bench Press", card.TextContent);
+        Assert.Contains("3 sets", card.TextContent);
+        var sets = card.QuerySelectorAll("[data-testid=routine-set]");
+        Assert.Equal(["Fri 18 Dec · 82.5 kg × 8", "Thu 17 Dec · 85 kg × 8", "Thu 17 Dec · 80 kg × 8"],
+            sets.Select(e => e.QuerySelector("[data-testid=set-text]")!.TextContent.Trim()));
+        Assert.Equal([false, true, false], sets.Select(e => e.QuerySelector("[data-testid=pr-badge]") is not null));
+    }
+
+    [Fact]
+    public async Task Exercises_PrsOnlyFilter()
+    {
+        var routine = await Routine();
+        await Log(D(12, 17), _chest, ("Bench Press", 80, 8), ("Bench Press", 85, 8), ("Squat", 100, 5));
+        await Log(D(12, 18), _legs, ("Squat", 110, 5), ("Squat", 100, 5));
+
+        var cut = Open(routine, "?tab=exercises");
+        Assert.Equal(5, cut.FindAll("[data-testid=routine-set]").Count);
+
+        cut.Find("[data-testid=filter-prs]").Click();
+        var sets = cut.FindAll("[data-testid=routine-set]");
+        Assert.Equal(2, sets.Count);
+        Assert.All(sets, e => Assert.NotNull(e.QuerySelector("[data-testid=pr-badge]")));
+
+        cut.Find("[data-testid=filter-all]").Click();
+        Assert.Equal(5, cut.FindAll("[data-testid=routine-set]").Count);
+    }
+
+    [Fact]
+    public async Task Exercises_NameLinksToLog()
+    {
+        var routine = await Routine();
+        await Log(D(12, 17), _chest, ("Bench Press", 80, 8));
+
+        var link = Open(routine, "?tab=exercises").Find("[data-testid=routine-exercise] a");
+
+        Assert.Equal($"exercises/{ExerciseId("Bench Press")}/log", link.GetAttribute("href"));
+    }
+
+    [Fact]
+    public async Task Exercises_Empty() =>
+        Assert.Equal("No exercises yet in this routine.", Text(Open(await Routine(), "?tab=exercises"), "exercises-empty"));
 }

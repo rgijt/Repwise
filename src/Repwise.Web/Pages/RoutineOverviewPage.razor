@@ -53,6 +53,12 @@ else
 
     @switch (_tab)
     {
+        case Tab.History:
+            <RoutineHistoryTab Workouts="_report!.Workouts" Plans="_plans" Routine="_routine" Today="_today" />
+            break;
+        case Tab.Exercises:
+            <RoutineExercisesTab Exercises="_report!.Exercises" />
+            break;
         case Tab.Upcoming:
             <RoutineUpcomingList Routine="_routine" Plans="_plans" Today="_today" OpenMenuFor="_changeDate" OnChanged="OnRoutineChanged" />
             break;
