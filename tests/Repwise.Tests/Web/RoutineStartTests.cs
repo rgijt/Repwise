@@ -32,7 +32,8 @@ public class RoutineStartTests : AppTestContext
 
         var cut = Render<WorkoutPage>();
 
-        Assert.Contains("Today · PPL · Day 2", CardText(cut));
+        Assert.StartsWith("PPL · Day 2", CardText(cut));
+        Assert.DoesNotContain("Today", CardText(cut));
         Assert.Contains("Legs A", CardText(cut));
         Assert.Contains("2 exercises", CardText(cut));
         Assert.Equal("routine", cut.Find("[data-testid=today-upcoming]").GetAttribute("href"));
