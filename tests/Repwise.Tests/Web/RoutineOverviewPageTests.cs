@@ -1,0 +1,206 @@
+using AngleSharp.Dom;
+using Bunit;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+using Repwise.Core.Domain;
+using Repwise.Tests.Support;
+using Repwise.Web.Pages;
+
+namespace Repwise.Tests.Web;
+
+/// <summary>Today is Fri 18 Dec 2026.</summary>
+public class RoutineOverviewPageTests : AppTestContext
+{
+    private static DateOnly D(int month, int day, int year = 2026) => new(year, month, day);
+
+    private WorkoutPlan _chest = null!, _legs = null!;
+
+    private async Task MakePlans()
+    {
+        _chest ??= await Plans.SaveAsync(new WorkoutPlan { Id = Guid.NewGuid(), Name = "Chest A", ExerciseIds = [ExerciseId("Bench Press")] });
+        _legs ??= await Plans.SaveAsync(new WorkoutPlan { Id = Guid.NewGuid(), Name = "Legs A", ExerciseIds = [ExerciseId("Squat")] });
+    }
+
+    /// <summary>Chest A, Legs A, rest; from <paramref name="start"/> (default Thu 17 Dec). Null start = draft.</summary>
+    private async Task<Routine> Routine(DateOnly? start = default, DateOnly? end = null, bool draft = false, string name = "PPL", bool noDays = false)
+    {
+        await MakePlans();
+        return await Routines.SaveAsync(new Routine
+        {
+            Id = Guid.NewGuid(), Name = name, StartDate = draft ? null : start ?? D(12, 17), EndDate = end,
+            Days = noDays ? [] : [_chest.Id, _legs.Id, null],
+        });
+    }
+
+    /// <summary>A finished workout at 18:00 local on the date, with working sets of (exercise, kg, reps).</summary>
+    protected async Task<Workout> Log(DateOnly date, WorkoutPlan? plan = null, params (string exercise, decimal kg, int reps)[] sets)
+    {
+        var w = await Workouts.CreatePastAsync(Repwise.Web.Services.LocalTime.FromLocal(date.ToDateTime(new TimeOnly(18, 0))));
+        if (plan is not null) w = await Workouts.SaveAsync(w with { PlanId = plan.Id, PlanName = plan.Name });
+        foreach (var (exercise, kg, reps) in sets)
+            await Workouts.AddSetAsync(w.Id, ExerciseId(exercise), kg, reps, false);
+        return w;
+    }
+
+    private IRenderedComponent<RoutineOverviewPage> Open(Routine? routine = null, string query = "")
+    {
+        var path = routine is null ? "/routine" : $"/routine/{routine.Id}";
+        Services.GetRequiredService<NavigationManager>().NavigateTo(path + query);
+        return routine is null
+            ? Render<RoutineOverviewPage>()
+            : Render<RoutineOverviewPage>(p => p.Add(x => x.Id, routine.Id));
+    }
+
+    private static string CurrentTab(IRenderedComponent<RoutineOverviewPage> cut) =>
+        cut.Find("[aria-current=page]").GetAttribute("data-testid")!;
+
+    private static string Text(IRenderedComponent<RoutineOverviewPage> cut, string testId) =>
+        cut.Find($"[data-testid={testId}]").TextContent.Trim();
+
+    [Fact]
+    public async Task Header_ShowsNameStatusAndEditLink()
+    {
+        var routine = await Routine();
+
+        var cut = Open(routine);
+
+        Assert.Equal("PPL", cut.Find("h1").TextContent.Trim());
+        Assert.Equal("Active · Day 2 of 3", Text(cut, "routine-status"));
+        Assert.Equal($"settings/routines/{routine.Id}?from=overview", cut.Find("[data-testid=routine-edit]").GetAttribute("href"));
+    }
+
+    [Fact]
+    public async Task Header_StatusTexts()
+    {
+        using var _ = new CultureScope("en-GB");
+        var upcoming = await Routine(start: D(12, 20), end: D(12, 31), name: "Up");
+        var ended = await Routine(start: D(12, 1), end: D(12, 16), name: "Old");
+        var draft = await Routine(draft: true, name: "Draft");
+
+        Assert.Equal("Starts 20 Dec 2026", Text(Open(upcoming), "routine-status"));
+        Assert.Equal("Ended 16 Dec 2026", Text(Open(ended), "routine-status"));
+        Assert.Equal("Not scheduled", Text(Open(draft), "routine-status"));
+    }
+
+    [Fact]
+    public async Task Summary_CountsWorkoutsSetsExercises()
+    {
+        var routine = await Routine();
+        await Log(D(12, 17), _chest, ("Bench Press", 80, 8), ("Bench Press", 80, 8), ("Bench Press", 80, 7));
+        await Log(D(12, 18), _legs, ("Squat", 100, 5), ("Squat", 100, 5));
+        await Log(D(12, 16), null, ("Squat", 100, 5));
+
+        var cut = Open(routine);
+
+        Assert.Equal("2 workouts · 5 sets · 2 exercises", Text(cut, "routine-summary"));
+    }
+
+    [Fact]
+    public async Task DefaultTab_ActiveAndUpcoming_IsUpcoming()
+    {
+        var active = await Routine(end: D(12, 19), name: "A");
+        var upcoming = await Routine(start: D(12, 20), name: "U");
+
+        Assert.Equal("tab-upcoming", CurrentTab(Open(active)));
+        Assert.Equal("tab-upcoming", CurrentTab(Open(upcoming)));
+    }
+
+    [Fact]
+    public async Task DefaultTab_Ended_IsHistory() =>
+        Assert.Equal("tab-history", CurrentTab(Open(await Routine(start: D(12, 1), end: D(12, 16)))));
+
+    [Fact]
+    public async Task DefaultTab_Draft_IsMuscles() =>
+        Assert.Equal("tab-muscles", CurrentTab(Open(await Routine(draft: true))));
+
+    [Fact]
+    public async Task TabQuery_SelectsTab() =>
+        Assert.Equal("tab-exercises", CurrentTab(Open(await Routine(), "?tab=exercises")));
+
+    [Fact]
+    public async Task TabLinks_KeepRoutineId()
+    {
+        var routine = await Routine();
+        var cut = Open(routine);
+
+        Assert.Equal($"routine/{routine.Id}?tab=history", cut.Find("[data-testid=tab-history]").GetAttribute("href"));
+        Assert.Equal($"routine/{routine.Id}?tab=muscles", cut.Find("[data-testid=tab-muscles]").GetAttribute("href"));
+    }
+
+    [Fact]
+    public async Task BareRoute_ShowsCurrentRoutine()
+    {
+        await Routine(start: D(12, 1), end: D(12, 10), name: "Old");
+        await Routine(start: D(12, 11), name: "Now");
+
+        var cut = Open();
+
+        Assert.Equal("Now", cut.Find("h1").TextContent.Trim());
+        Assert.Equal("tab-upcoming", CurrentTab(cut));
+    }
+
+    [Fact]
+    public void BareRoute_NoRoutine_ShowsNoRoutine()
+    {
+        var cut = Open();
+        Assert.Equal("settings", cut.Find("[data-testid=no-routine] a").GetAttribute("href"));
+    }
+
+    [Fact]
+    public async Task UnknownId_ShowsNotFound()
+    {
+        var routine = new Routine { Id = Guid.NewGuid(), Name = "Ghost" };
+
+        var cut = Open(routine);
+
+        Assert.StartsWith("Routine not found.", Text(cut, "routine-not-found"));
+        Assert.Equal("settings", cut.Find("[data-testid=routine-not-found] a").GetAttribute("href"));
+    }
+
+    [Fact]
+    public async Task DeletedRoutine_ShowsNotFound()
+    {
+        var routine = await Routine();
+        await Routines.DeleteAsync(routine.Id);
+
+        Assert.StartsWith("Routine not found.", Text(Open(routine), "routine-not-found"));
+    }
+
+    [Fact]
+    public async Task Upcoming_EndedRoutine_ShowsEndedMessage()
+    {
+        using var _ = new CultureScope("en-GB");
+        var routine = await Routine(start: D(12, 1), end: D(12, 16));
+
+        var cut = Open(routine, "?change=2026-12-18");
+
+        Assert.Equal("tab-upcoming", CurrentTab(cut));
+        Assert.Equal("This routine ended on 16 Dec 2026.", Text(cut, "upcoming-ended"));
+        Assert.Empty(cut.FindAll("[data-testid=day-menu]"));
+    }
+
+    [Fact]
+    public async Task Upcoming_Draft_ShowsScheduleHint()
+    {
+        var routine = await Routine(draft: true);
+
+        var cut = Open(routine, "?tab=upcoming");
+
+        Assert.Equal("Set a start date to schedule this routine.", Text(cut, "upcoming-draft"));
+    }
+
+    [Fact]
+    public async Task Upcoming_UsesRoutineFromRoute()
+    {
+        await Routine(start: D(12, 20), end: D(12, 31), name: "First");
+        var second = await Routine(start: D(1, 4, 2027), name: "Second");
+
+        var cut = Open(second);
+
+        var first = cut.FindAll("[data-testid=upcoming-day]")[0];
+        Assert.Equal("2027-01-04", first.GetAttribute("data-date"));
+        first.QuerySelector("[data-testid=day-menu]")!.Click();
+        cut.Find("[data-testid=change-skip]").Click();
+        Assert.Single((await Routines.GetAsync(second.Id))!.Changes);
+    }
+}

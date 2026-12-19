@@ -1,0 +1,148 @@
+@page "/routine"
+@page "/routine/{Id:guid}"
+@using System.Globalization
+@inject IRoutineRepository RoutineRepo
+@inject IPlanRepository PlanRepo
+@inject IWorkoutRepository WorkoutRepo
+@inject IExerciseRepository ExerciseRepo
+@inject TimeProvider Time
+
+<PageTitle>@(_routine?.Name ?? "Routine") · Repwise</PageTitle>
+
+<a href="" class="mb-2 inline-flex min-h-10 items-center text-sm text-stone-400">‹ Workout</a>
+
+@if (!_loaded)
+{
+    <p class="text-stone-500">Loading…</p>
+}
+else if (_routine is null && Id is not null)
+{
+    <h1 class="mb-4 text-2xl font-bold">Routine</h1>
+    <p data-testid="routine-not-found" class="text-stone-400">
+        Routine not found. See your routines in <a href="settings" class="font-semibold text-accent-300 underline">Settings</a>.
+    </p>
+}
+else if (_routine is null)
+{
+    <h1 class="mb-4 text-2xl font-bold">Routine</h1>
+    <p data-testid="no-routine" class="text-stone-400">
+        No routine is running. Create one in <a href="settings" class="font-semibold text-accent-300 underline">Settings</a>.
+    </p>
+}
+else
+{
+    <header class="mb-4">
+        <div class="flex items-start justify-between gap-3">
+            <h1 class="text-2xl font-bold">@_routine.Name</h1>
+            <a data-testid="routine-edit" href="settings/routines/@_routine.Id?from=overview"
+               class="flex min-h-11 items-center rounded-xl border border-stone-700 px-4 text-sm font-semibold">Edit</a>
+        </div>
+        <p data-testid="routine-status" class="text-sm @(_status == RoutineStatus.Active ? "font-semibold text-accent-300" : "text-stone-400")">@StatusText()</p>
+        @if (_report?.Range is not null)
+        {
+            <p data-testid="routine-summary" class="mt-1 text-sm text-stone-400">@SummaryText()</p>
+        }
+    </header>
+
+    <nav class="mb-4 grid grid-cols-4 gap-1 rounded-xl bg-stone-900 p-1 text-sm">
+        @TabLink(Tab.History, "History")
+        @TabLink(Tab.Upcoming, "Upcoming")
+        @TabLink(Tab.Exercises, "Exercises")
+        @TabLink(Tab.Muscles, "Muscles")
+    </nav>
+
+    @switch (_tab)
+    {
+        case Tab.Upcoming:
+            <RoutineUpcomingList Routine="_routine" Plans="_plans" Today="_today" OpenMenuFor="_changeDate" OnChanged="OnRoutineChanged" />
+            break;
+    }
+}
+
+@code {
+    private enum Tab { History, Upcoming, Exercises, Muscles }
+
+    [Parameter] public Guid? Id { get; set; }
+    [SupplyParameterFromQuery(Name = "tab")] public string? TabQuery { get; set; }
+    /// <summary>Set by "Change today" on the Start screen: opens that day's options on the Upcoming tab.</summary>
+    [SupplyParameterFromQuery(Name = "change")] public string? ChangeQuery { get; set; }
+
+    private bool _loaded;
+    private Guid? _loadedFor;
+    private DateOnly _today;
+    private Routine? _routine;
+    private RoutineStatus _status;
+    private RoutineOverviewReport? _report;
+    private Tab _tab;
+    private DateOnly? _changeDate;
+
+    /// <summary>Plans that are not deleted (archived included).</summary>
+    private Dictionary<Guid, WorkoutPlan> _plans = [];
+    private IReadOnlyList<Workout> _workouts = [];
+    private IReadOnlyList<WorkoutSet> _sets = [];
+    private Dictionary<Guid, Exercise> _exercises = [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!_loaded || _loadedFor != Id)
+        {
+            _today = DateOnly.FromDateTime(Time.GetLocalNow().DateTime);
+            _plans = (await PlanRepo.GetAllAsync(includeArchived: true)).ToDictionary(p => p.Id);
+            _workouts = await WorkoutRepo.GetAllAsync();
+            _sets = await WorkoutRepo.GetAllSetsAsync();
+            _exercises = (await ExerciseRepo.GetAllAsync(includeArchived: true)).ToDictionary(e => e.Id);
+            _routine = Id is { } id ? await RoutineRepo.GetAsync(id) : RoutineSchedule.Current(await RoutineRepo.GetAllAsync(), _today);
+            Compute();
+            _loadedFor = Id;
+            _loaded = true;
+        }
+
+        _changeDate = DateOnly.TryParseExact(ChangeQuery, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+        _tab = _changeDate is not null ? Tab.Upcoming
+            : Enum.TryParse<Tab>(TabQuery, ignoreCase: true, out var t) && Enum.IsDefined(t) ? t
+            : DefaultTab();
+    }
+
+    private void Compute()
+    {
+        if (_routine is null) return;
+        _status = RoutineSchedule.Status(_routine, _today);
+        _report = RoutineOverview.Build(_routine, _plans, _workouts, _sets, _exercises, _today, TimeZoneInfo.Local);
+    }
+
+    private void OnRoutineChanged(Routine saved)
+    {
+        _routine = saved;
+        Compute();
+    }
+
+    private Tab DefaultTab() => _status switch
+    {
+        RoutineStatus.Ended => Tab.History,
+        RoutineStatus.Draft => Tab.Muscles,
+        _ => Tab.Upcoming,
+    };
+
+    private string StatusText() => _status switch
+    {
+        RoutineStatus.Draft => "Not scheduled",
+        RoutineStatus.Upcoming => $"Starts {_routine!.StartDate:d MMM yyyy}",
+        RoutineStatus.Ended => $"Ended {_routine!.EndDate:d MMM yyyy}",
+        _ => RoutineSchedule.Resolve(_routine!, _today) is { } day ? $"Active · Day {day.DayNumber} of {_routine!.Days.Count}" : "Active",
+    };
+
+    private string SummaryText()
+    {
+        var workouts = _report!.Workouts.Count;
+        var sets = _report.Workouts.Sum(w => w.WorkingSets);
+        var exercises = _report.Exercises.Count;
+        return $"{Count(workouts, "workout")} · {Count(sets, "set")} · {Count(exercises, "exercise")}";
+    }
+
+    private static string Count(int n, string noun) => $"{n} {noun}{(n == 1 ? "" : "s")}";
+
+    private RenderFragment TabLink(Tab tab, string label) =>
+        @<a data-testid="tab-@tab.ToString().ToLowerInvariant()" href="routine/@_routine!.Id?tab=@tab.ToString().ToLowerInvariant()"
+            aria-current="@(_tab == tab ? "page" : null)"
+            class="flex min-h-10 items-center justify-center rounded-lg px-1 font-medium @(_tab == tab ? "bg-stone-700 text-white" : "text-stone-400")">@label</a>;
+}
