@@ -100,4 +100,12 @@ public class SettingsTests : AppTestContext
         cut.WaitForElement("[data-testid=import-done]");
         Assert.Empty(cut.FindAll("[data-testid=plan-row]"));
     }
+
+    [Fact]
+    public void Settings_ShowsBodyFigureCredit()
+    {
+        var cut = Render<Settings>();
+
+        Assert.Contains("Body figure: react-native-body-highlighter by ELABBASSI Hicham (MIT License)", cut.Find("[data-testid=credits]").TextContent);
+    }
 }
