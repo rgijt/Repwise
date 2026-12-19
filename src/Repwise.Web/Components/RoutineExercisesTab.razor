@@ -1,17 +1,33 @@
-@if (Exercises.Count == 0)
+<div class="mb-3 grid grid-cols-3 gap-1 rounded-xl bg-stone-900 p-1 text-sm">
+    @ViewButton(View.All, "filter-all", "All sets")
+    @ViewButton(View.Prs, "filter-prs", "PRs only")
+    @ViewButton(View.Plans, "filter-plans", "In plans")
+</div>
+
+@if (_view == View.Plans)
+{
+    @if (Planned.Count == 0)
+    {
+        <p data-testid="exercises-empty" class="text-stone-400">No exercises in this routine's plans yet.</p>
+    }
+    <ul class="divide-y divide-stone-800 overflow-hidden rounded-2xl bg-stone-900">
+        @foreach (var p in Planned)
+        {
+            <li data-testid="planned-exercise" class="px-4 py-3">
+                <a href="exercises/@p.Exercise.Id/log" class="font-semibold">@p.Exercise.Name</a>
+                <p data-testid="planned-in" class="text-sm text-stone-400">@string.Join(" · ", p.Plans.Select(plan => plan.Name))</p>
+            </li>
+        }
+    </ul>
+}
+else if (Exercises.Count == 0)
 {
     <p data-testid="exercises-empty" class="text-stone-400">No exercises yet in this routine.</p>
 }
 else
 {
-    <div class="mb-3 grid grid-cols-2 gap-1 rounded-xl bg-stone-900 p-1 text-sm">
-        <button type="button" data-testid="filter-all" @onclick="() => _prsOnly = false" aria-pressed="@(!_prsOnly ? "true" : "false")"
-                class="min-h-10 rounded-lg font-medium @(!_prsOnly ? "bg-stone-700 text-white" : "text-stone-400")">All sets</button>
-        <button type="button" data-testid="filter-prs" @onclick="() => _prsOnly = true" aria-pressed="@(_prsOnly ? "true" : "false")"
-                class="min-h-10 rounded-lg font-medium @(_prsOnly ? "bg-stone-700 text-white" : "text-stone-400")">PRs only</button>
-    </div>
-
-    var shown = _prsOnly ? Exercises.Where(e => e.Pr is not null).ToList() : Exercises;
+    var prsOnly = _view == View.Prs;
+    var shown = prsOnly ? Exercises.Where(e => e.Pr is not null).ToList() : Exercises;
     @if (shown.Count == 0)
     {
         <p data-testid="exercises-empty" class="text-stone-400">No PRs yet in this routine.</p>
@@ -25,7 +41,7 @@ else
                     <span class="text-sm tabular-nums text-stone-400">@entry.Sets.Count @(entry.Sets.Count == 1 ? "set" : "sets")</span>
                 </div>
                 <ul class="mt-2 space-y-1">
-                    @foreach (var set in _prsOnly ? [entry.Pr!] : entry.Sets)
+                    @foreach (var set in prsOnly ? [entry.Pr!] : entry.Sets)
                     {
                         <li data-testid="routine-set" class="flex min-h-8 items-center justify-between gap-2 text-sm">
                             <span data-testid="set-text" class="tabular-nums @(set.IsPr ? "text-stone-100" : "text-stone-300")">@set.Date.ToString("ddd d MMM") · @SetFormat.Entry(set.Set, entry.Exercise.ProgressionType)</span>
@@ -42,12 +58,16 @@ else
 }
 
 @code {
+    private enum View { All, Prs, Plans }
+
     [Parameter, EditorRequired] public IReadOnlyList<RoutineExercise> Exercises { get; set; } = [];
+    /// <summary>The exercises in the routine's plans, for "In plans".</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<PlannedExercise> Planned { get; set; } = [];
 
     /// <summary>Starts with "PRs only" selected (from the overview's PR count).</summary>
     [Parameter] public bool PrsOnly { get; set; }
 
-    private bool _prsOnly;
+    private View _view;
 
     private bool? _appliedPrsOnly;
 
@@ -55,7 +75,11 @@ else
     protected override void OnParametersSet()
     {
         if (_appliedPrsOnly == PrsOnly) return;
-        _prsOnly = PrsOnly;
+        _view = PrsOnly ? View.Prs : View.All;
         _appliedPrsOnly = PrsOnly;
     }
+
+    private RenderFragment ViewButton(View view, string testId, string label) =>
+        @<button type="button" data-testid="@testId" @onclick="() => _view = view" aria-pressed="@(_view == view ? "true" : "false")"
+                 class="min-h-10 rounded-lg font-medium @(_view == view ? "bg-stone-700 text-white" : "text-stone-400")">@label</button>;
 }

@@ -32,13 +32,17 @@ public sealed record ExerciseUse(Exercise Exercise, int Times);
 /// </summary>
 public sealed record MuscleExercises(Muscle Muscle, BodyPart BodyPart, int Count, IReadOnlyList<ExerciseUse> Primary, IReadOnlyList<ExerciseUse> Secondary);
 
+/// <summary>An exercise in a routine's plans, with the plans it is in (in cycle order, each once).</summary>
+public sealed record PlannedExercise(Exercise Exercise, IReadOnlyList<WorkoutPlan> Plans);
+
 /// <param name="Range">The elapsed range, or null before the start or for a draft.</param>
 public sealed record RoutineOverviewReport(
     Period? Range,
     IReadOnlyList<RoutineWorkout> Workouts,
     IReadOnlyList<RoutineExercise> Exercises,
     PlannedSpread Planned,
-    IReadOnlyList<MuscleExercises> MuscleExercises);
+    IReadOnlyList<MuscleExercises> MuscleExercises,
+    IReadOnlyList<PlannedExercise> PlannedExercises);
 
 /// <summary>Everything the routine overview shows, from data the repositories already return.</summary>
 public static class RoutineOverview
@@ -75,7 +79,8 @@ public static class RoutineOverview
 
         return new RoutineOverviewReport(range, rows, ExercisesOf(range, workouts, inRoutine, setsByWorkout, exercises, timeZone),
             PlannedOf(routine, plans, exercises),
-            MuscleExercisesOf(routine, plans, exercises));
+            MuscleExercisesOf(routine, plans, exercises),
+            PlannedExercisesOf(routine, plans, exercises));
     }
 
     /// <summary>
@@ -143,6 +148,23 @@ public static class RoutineOverview
             .Where(exercises.ContainsKey)
             .Select(id => exercises[id])
             .ToList();
+
+    /// <summary>Each exercise in the cycle's plans once, A–Z, with the plans that contain it.</summary>
+    private static List<PlannedExercise> PlannedExercisesOf(Routine routine, IReadOnlyDictionary<Guid, WorkoutPlan> plans,
+        IReadOnlyDictionary<Guid, Exercise> exercises)
+    {
+        var cyclePlans = routine.Days
+            .Where(id => id is { } pid && plans.ContainsKey(pid))
+            .Select(id => plans[id!.Value])
+            .DistinctBy(p => p.Id)
+            .ToList();
+        return cyclePlans
+            .SelectMany(p => p.ExerciseIds.Where(exercises.ContainsKey).Select(id => (Exercise: exercises[id], Plan: p)))
+            .GroupBy(x => x.Exercise.Id)
+            .Select(g => new PlannedExercise(g.First().Exercise, g.Select(x => x.Plan).DistinctBy(p => p.Id).ToList()))
+            .OrderBy(p => p.Exercise.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
 
     private static List<MuscleExercises> MuscleExercisesOf(Routine routine, IReadOnlyDictionary<Guid, WorkoutPlan> plans,
         IReadOnlyDictionary<Guid, Exercise> exercises)

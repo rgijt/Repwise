@@ -54,7 +54,7 @@ else
             <RoutineHistoryTab Workouts="_report!.Workouts" Plans="_plans" Routine="_routine" Today="_today" />
             break;
         case Tab.Exercises:
-            <RoutineExercisesTab Exercises="_report!.Exercises" PrsOnly="@(PrsQuery == "1")" />
+            <RoutineExercisesTab Exercises="_report!.Exercises" Planned="_report.PlannedExercises" PrsOnly="@(PrsQuery == "1")" />
             break;
         case Tab.Muscles:
             <RoutineMusclesTab Rows="_report!.MuscleExercises" />

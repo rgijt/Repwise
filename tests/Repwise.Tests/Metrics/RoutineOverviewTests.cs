@@ -538,4 +538,31 @@ public class RoutineOverviewTests
 
         Assert.Equal(1, Row(Rows(routine, [a]), Muscle.Chest).Count);
     }
+
+    // ---- Exercises in the routine's plans ----
+
+    [Fact]
+    public void PlannedExercises_DistinctAZ_WithTheirPlans()
+    {
+        var a = PlanOf("Chest A", Ex("Dip"), Ex("Bench Press"));
+        var b = PlanOf("Chest B", Ex("Bench Press"));
+
+        var planned = RoutineOverview.Build(WithDays(a.Id, null, b.Id, a.Id), new[] { a, b }.ToDictionary(p => p.Id),
+            _workouts, _sets, Exercises, Today, Amsterdam).PlannedExercises;
+
+        Assert.Equal(["Bench Press", "Dip"], planned.Select(p => p.Exercise.Name));
+        Assert.Equal(["Chest A", "Chest B"], planned[0].Plans.Select(p => p.Name));
+        Assert.Equal(["Chest A"], planned[1].Plans.Select(p => p.Name));
+    }
+
+    [Fact]
+    public void PlannedExercises_DeletedPlanAndMissingExercise_Ignored()
+    {
+        var a = PlanOf("Chest A", Ex("Bench Press")) with { ExerciseIds = [Ex("Bench Press").Id, Guid.NewGuid()] };
+
+        var planned = RoutineOverview.Build(WithDays(a.Id, Guid.NewGuid()), new[] { a }.ToDictionary(p => p.Id),
+            _workouts, _sets, Exercises, Today, Amsterdam).PlannedExercises;
+
+        Assert.Equal(["Bench Press"], planned.Select(p => p.Exercise.Name));
+    }
 }

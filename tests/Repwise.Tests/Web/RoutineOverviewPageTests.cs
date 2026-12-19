@@ -689,4 +689,34 @@ public class RoutineOverviewPageTests : AppTestContext
         Assert.NotNull(cut.Find("[data-testid=count-workouts] svg[data-icon=dumbbell]"));
         Assert.NotNull(cut.Find("[data-testid=count-prs] svg[data-icon=trophy]"));
     }
+
+    [Fact]
+    public async Task Exercises_InPlans_ListsPlanExercises_EvenWithoutWorkouts()
+    {
+        var routine = await SplitRoutine();
+
+        var cut = Open(routine, "?tab=exercises");
+        cut.Find("[data-testid=filter-plans]").Click();
+
+        var rows = cut.FindAll("[data-testid=planned-exercise]");
+        Assert.Equal(["Back Extension", "Bench Press", "Deadlift", "Dip", "Incline Bench Press", "Skull Crusher"],
+            rows.Select(r => r.QuerySelector("a")!.TextContent.Trim()));
+        Assert.Equal($"exercises/{ExerciseId("Dip")}/log", rows[3].QuerySelector("a")!.GetAttribute("href"));
+        Assert.Equal("Chest A", In(rows[3], "planned-in"));
+        Assert.Empty(cut.FindAll("[data-testid=routine-set]"));
+        Assert.Equal("true", cut.Find("[data-testid=filter-plans]").GetAttribute("aria-pressed"));
+        Assert.Equal(["All sets", "PRs only", "In plans"],
+            new[] { "filter-all", "filter-prs", "filter-plans" }.Select(id => cut.Find($"[data-testid={id}]").TextContent.Trim()));
+    }
+
+    [Fact]
+    public async Task Exercises_InPlans_NoPlanDays_ShowsHint()
+    {
+        var routine = await Routine(draft: true, noDays: true);
+
+        var cut = Open(routine, "?tab=exercises");
+        cut.Find("[data-testid=filter-plans]").Click();
+
+        Assert.Equal("No exercises in this routine's plans yet.", Text(cut, "exercises-empty"));
+    }
 }
