@@ -11,8 +11,13 @@ else
                 class="min-h-10 rounded-lg font-medium @(_prsOnly ? "bg-stone-700 text-white" : "text-stone-400")">PRs only</button>
     </div>
 
+    var shown = _prsOnly ? Exercises.Where(e => e.Pr is not null).ToList() : Exercises;
+    @if (shown.Count == 0)
+    {
+        <p data-testid="exercises-empty" class="text-stone-400">No PRs yet in this routine.</p>
+    }
     <ul class="space-y-2">
-        @foreach (var entry in Exercises)
+        @foreach (var entry in shown)
         {
             <li data-testid="routine-exercise" class="rounded-2xl bg-stone-900 p-4">
                 <div class="flex items-baseline justify-between gap-2">
@@ -20,7 +25,7 @@ else
                     <span class="text-sm tabular-nums text-stone-400">@entry.Sets.Count @(entry.Sets.Count == 1 ? "set" : "sets")</span>
                 </div>
                 <ul class="mt-2 space-y-1">
-                    @foreach (var set in _prsOnly ? [entry.Pr] : entry.Sets)
+                    @foreach (var set in _prsOnly ? [entry.Pr!] : entry.Sets)
                     {
                         <li data-testid="routine-set" class="flex min-h-8 items-center justify-between gap-2 text-sm">
                             <span data-testid="set-text" class="tabular-nums @(set.IsPr ? "text-stone-100" : "text-stone-300")">@set.Date.ToString("ddd d MMM") · @SetFormat.Entry(set.Set, entry.Exercise.ProgressionType)</span>
@@ -39,5 +44,10 @@ else
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<RoutineExercise> Exercises { get; set; } = [];
 
+    /// <summary>Starts with "PRs only" selected (from the overview's PR count).</summary>
+    [Parameter] public bool PrsOnly { get; set; }
+
     private bool _prsOnly;
+
+    protected override void OnInitialized() => _prsOnly = PrsOnly;
 }

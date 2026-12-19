@@ -281,6 +281,7 @@ public class RoutineOverviewPageTests : AppTestContext
     {
         using var _ = new CultureScope("en-GB");
         var routine = await Routine();
+        await Log(D(12, 10), _chest, ("Bench Press", 80, 8));
         await Log(D(12, 17), _chest, ("Bench Press", 80, 8), ("Bench Press", 85, 8));
         await Log(D(12, 18), _chest, ("Bench Press", 82.5m, 8));
 
@@ -298,6 +299,7 @@ public class RoutineOverviewPageTests : AppTestContext
     public async Task Exercises_PrsOnlyFilter()
     {
         var routine = await Routine();
+        await Log(D(12, 10), _chest, ("Bench Press", 80, 8));
         await Log(D(12, 17), _chest, ("Bench Press", 80, 8), ("Bench Press", 85, 8), ("Squat", 100, 5));
         await Log(D(12, 18), _legs, ("Squat", 110, 5), ("Squat", 100, 5));
 
@@ -305,9 +307,11 @@ public class RoutineOverviewPageTests : AppTestContext
         Assert.Equal(5, cut.FindAll("[data-testid=routine-set]").Count);
 
         cut.Find("[data-testid=filter-prs]").Click();
+        Assert.Single(cut.FindAll("[data-testid=routine-exercise]"));
         var sets = cut.FindAll("[data-testid=routine-set]");
-        Assert.Equal(2, sets.Count);
-        Assert.All(sets, e => Assert.NotNull(e.QuerySelector("[data-testid=pr-badge]")));
+        Assert.Single(sets);
+        Assert.Contains("85 kg × 8", sets[0].TextContent);
+        Assert.NotNull(sets[0].QuerySelector("[data-testid=pr-badge]"));
 
         cut.Find("[data-testid=filter-all]").Click();
         Assert.Equal(5, cut.FindAll("[data-testid=routine-set]").Count);
@@ -455,5 +459,38 @@ public class RoutineOverviewPageTests : AppTestContext
 
         Assert.Equal("", back.GetAttribute("href"));
         Assert.Equal("‹ Workout", back.TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task Exercises_NoEarlierBest_NoBadge()
+    {
+        var routine = await Routine();
+        await Log(D(12, 17), _chest, ("Bench Press", 80, 8), ("Bench Press", 85, 8));
+
+        Assert.Empty(Open(routine, "?tab=exercises").FindAll("[data-testid=pr-badge]"));
+    }
+
+    [Fact]
+    public async Task Exercises_PrsOnly_Empty()
+    {
+        var routine = await Routine();
+        await Log(D(12, 17), _chest, ("Bench Press", 80, 8));
+
+        var cut = Open(routine, "?tab=exercises");
+        cut.Find("[data-testid=filter-prs]").Click();
+
+        Assert.Equal("No PRs yet in this routine.", Text(cut, "exercises-empty"));
+        Assert.NotNull(cut.Find("[data-testid=filter-all]"));
+    }
+
+    [Fact]
+    public async Task Exercises_PrsQuery_PreselectsFilter()
+    {
+        var routine = await Routine();
+        await Log(D(12, 17), _chest, ("Bench Press", 80, 8));
+
+        var cut = Open(routine, "?tab=exercises&prs=1");
+
+        Assert.Equal("true", cut.Find("[data-testid=filter-prs]").GetAttribute("aria-pressed"));
     }
 }

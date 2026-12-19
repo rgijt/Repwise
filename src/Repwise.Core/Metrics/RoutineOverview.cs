@@ -7,13 +7,16 @@ namespace Repwise.Core.Metrics;
 /// <param name="IsOffPlan">True unless the day is a training day and the workout started from that day's plan.</param>
 public sealed record RoutineWorkout(Workout Workout, int WorkingSets, IReadOnlyList<string> ExerciseNames, RoutineDay? Day, bool IsOffPlan);
 
-/// <summary>A working set during a routine. <see cref="IsPr"/> marks the exercise's best set within the routine.</summary>
+/// <summary>
+/// A working set during a routine. <see cref="IsPr"/> marks the exercise's best set within the routine,
+/// when it beats the best set from before the routine started.
+/// </summary>
 public sealed record RoutineSet(WorkoutSet Set, DateOnly Date, bool IsPr);
 
-/// <summary>An exercise done during a routine: its working sets, newest first, exactly one of them the PR.</summary>
+/// <summary>An exercise done during a routine: its working sets, newest first, at most one of them the PR.</summary>
 public sealed record RoutineExercise(Exercise Exercise, IReadOnlyList<RoutineSet> Sets)
 {
-    public RoutineSet Pr => Sets.Single(s => s.IsPr);
+    public RoutineSet? Pr => Sets.SingleOrDefault(s => s.IsPr);
 }
 
 /// <summary>Exercises per cycle, weighted by target factor (primary 1.0, secondary 0.5).</summary>
@@ -61,15 +64,25 @@ public static class RoutineOverview
             return new RoutineWorkout(w, ws.Count(s => !s.IsWarmup), names, day, offPlan);
         }).ToList();
 
-        return new RoutineOverviewReport(range, rows, ExercisesOf(inRoutine, setsByWorkout, exercises, timeZone),
+        return new RoutineOverviewReport(range, rows, ExercisesOf(range, workouts, inRoutine, setsByWorkout, exercises, timeZone),
             range is null ? null : MuscleVolume.Compute(range, workouts, sets, exercises, timeZone),
             PlannedOf(routine, plans, exercises));
     }
 
-    /// <summary>Working sets per exercise, newest first; the best set within the routine is the PR (ties: earliest).</summary>
-    private static List<RoutineExercise> ExercisesOf(List<Workout> inRoutine, ILookup<Guid, WorkoutSet> setsByWorkout,
-        IReadOnlyDictionary<Guid, Exercise> exercises, TimeZoneInfo timeZone)
+    /// <summary>
+    /// Working sets per exercise, newest first. The routine's best set (ties: earliest) is the PR when it is strictly
+    /// better than the best working set from before the start date; no earlier set means no PR.
+    /// </summary>
+    private static List<RoutineExercise> ExercisesOf(Period? range, IReadOnlyList<Workout> allWorkouts, List<Workout> inRoutine,
+        ILookup<Guid, WorkoutSet> setsByWorkout, IReadOnlyDictionary<Guid, Exercise> exercises, TimeZoneInfo timeZone)
     {
+        if (range is null) return [];
+        var earlierByExercise = allWorkouts
+            .Where(w => w.DeletedAt is null && Periods.LocalDate(w.StartedAt, timeZone) < range.Start)
+            .OrderBy(w => w.StartedAt)
+            .SelectMany(w => setsByWorkout[w.Id].Where(s => !s.IsWarmup).OrderBy(s => s.Order))
+            .ToLookup(s => s.ExerciseId);
+
         var chronological = inRoutine
             .OrderBy(w => w.StartedAt)
             .SelectMany(w => setsByWorkout[w.Id]
@@ -83,7 +96,11 @@ public static class RoutineOverview
             .Select(g =>
             {
                 var exercise = exercises[g.Key];
-                var pr = BestSet.Pick(exercise.ProgressionType, g.Select(x => x.Set).ToList());
+                var routineBest = BestSet.Pick(exercise.ProgressionType, g.Select(x => x.Set).ToList());
+                var earlier = earlierByExercise[g.Key].ToList();
+                var isPr = earlier.Count > 0
+                    && ReferenceEquals(BestSet.Pick(exercise.ProgressionType, [BestSet.Pick(exercise.ProgressionType, earlier), routineBest]), routineBest);
+                var pr = isPr ? routineBest : null;
                 var newestFirst = g.Reverse().Select(x => new RoutineSet(x.Set, x.Date, ReferenceEquals(x.Set, pr))).ToList();
                 return (Exercise: new RoutineExercise(exercise, newestFirst), LastIndex: chronological.FindLastIndex(x => x.Set.ExerciseId == g.Key));
             })
