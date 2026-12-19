@@ -1,0 +1,87 @@
+<div class="mb-3 grid grid-cols-3 gap-1 rounded-xl bg-stone-900 p-1 text-sm">
+    @ViewButton(View.All, "filter-all", "All sets")
+    @ViewButton(View.Prs, "filter-prs", "PRs only")
+    @ViewButton(View.Plans, "filter-plans", "In plans")
+</div>
+
+@if (_view == View.Plans)
+{
+    @if (Planned.Count == 0)
+    {
+        <p data-testid="exercises-empty" class="text-stone-400">No exercises in this routine's plans yet.</p>
+    }
+    <ul class="divide-y divide-stone-800 overflow-hidden rounded-2xl bg-stone-900">
+        @foreach (var p in Planned)
+        {
+            <li data-testid="planned-exercise" class="px-4 py-3">
+                <a href="exercises/@p.Exercise.Id/log" class="font-semibold">@p.Exercise.Name</a>
+                <p data-testid="planned-in" class="text-sm text-stone-400">@string.Join(" · ", p.Plans.Select(plan => plan.Name))</p>
+            </li>
+        }
+    </ul>
+}
+else if (Exercises.Count == 0)
+{
+    <p data-testid="exercises-empty" class="text-stone-400">No exercises yet in this routine.</p>
+}
+else
+{
+    var prsOnly = _view == View.Prs;
+    var shown = prsOnly ? Exercises.Where(e => e.Pr is not null).ToList() : Exercises;
+    @if (shown.Count == 0)
+    {
+        <p data-testid="exercises-empty" class="text-stone-400">No PRs yet in this routine.</p>
+    }
+    <ul class="space-y-2">
+        @foreach (var entry in shown)
+        {
+            <li data-testid="routine-exercise" class="rounded-2xl bg-stone-900 p-4">
+                <div class="flex items-baseline justify-between gap-2">
+                    <a href="exercises/@entry.Exercise.Id/log" class="font-semibold">@entry.Exercise.Name</a>
+                    <span class="text-sm tabular-nums text-stone-400">@entry.Sets.Count @(entry.Sets.Count == 1 ? "set" : "sets")</span>
+                </div>
+                <ul class="mt-2 space-y-1">
+                    @foreach (var set in prsOnly ? [entry.Pr!] : entry.Sets)
+                    {
+                        <li data-testid="routine-set" class="flex min-h-8 items-center justify-between gap-2 text-sm">
+                            <span data-testid="set-text" class="tabular-nums @(set.IsPr ? "text-stone-100" : "text-stone-300")">@set.Date.ToString("ddd d MMM") · @SetFormat.Entry(set.Set, entry.Exercise.ProgressionType)</span>
+                            @if (set.IsPr)
+                            {
+                                <span data-testid="pr-badge" class="rounded-full bg-accent-400/15 px-2 text-xs font-semibold text-accent-300">PR</span>
+                            }
+                        </li>
+                    }
+                </ul>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    private enum View { All, Prs, Plans }
+
+    [Parameter, EditorRequired] public IReadOnlyList<RoutineExercise> Exercises { get; set; } = [];
+    /// <summary>The exercises in the routine's plans, for "In plans".</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<PlannedExercise> Planned { get; set; } = [];
+
+    /// <summary>The view the link asked for: "prs" (the overview's PR count), "plans" (its Exercises link), else All sets.</summary>
+    [Parameter] public string? StartView { get; set; }
+
+    private View _view;
+
+    private string? _appliedStartView;
+    private bool _applied;
+
+    /// <summary>Follows the link's choice whenever it changes; the buttons decide in between.</summary>
+    protected override void OnParametersSet()
+    {
+        if (_applied && _appliedStartView == StartView) return;
+        _view = StartView switch { "prs" => View.Prs, "plans" => View.Plans, _ => View.All };
+        _appliedStartView = StartView;
+        _applied = true;
+    }
+
+    private RenderFragment ViewButton(View view, string testId, string label) =>
+        @<button type="button" data-testid="@testId" @onclick="() => _view = view" aria-pressed="@(_view == view ? "true" : "false")"
+                 class="min-h-10 rounded-lg font-medium @(_view == view ? "bg-stone-700 text-white" : "text-stone-400")">@label</button>;
+}

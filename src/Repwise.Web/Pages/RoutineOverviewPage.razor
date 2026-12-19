@@ -1,0 +1,155 @@
+@page "/routine"
+@page "/routine/{Id:guid}"
+@using System.Globalization
+@inject IRoutineRepository RoutineRepo
+@inject IPlanRepository PlanRepo
+@inject IWorkoutRepository WorkoutRepo
+@inject IExerciseRepository ExerciseRepo
+@inject TimeProvider Time
+
+<PageTitle>@(_routine?.Name ?? "Routine") · Repwise</PageTitle>
+
+<a data-testid="overview-back" href="@BackHref()" class="mb-2 inline-flex min-h-10 items-center text-sm text-stone-400">‹ @BackLabel()</a>
+
+@if (!_loaded)
+{
+    <p class="text-stone-500">Loading…</p>
+}
+else if (_routine is null && Id is not null)
+{
+    <h1 class="mb-4 text-2xl font-bold">Routine</h1>
+    <p data-testid="routine-not-found" class="text-stone-400">
+        Routine not found. See your routines in <a href="settings" class="font-semibold text-accent-300 underline">Settings</a>.
+    </p>
+}
+else if (_routine is null)
+{
+    <h1 class="mb-4 text-2xl font-bold">Routine</h1>
+    <p data-testid="no-routine" class="text-stone-400">
+        No routine is running. Create one in <a href="settings" class="font-semibold text-accent-300 underline">Settings</a>.
+    </p>
+}
+else
+{
+    <header class="mb-4">
+        <div class="flex items-start justify-between gap-3">
+            <h1 class="text-2xl font-bold">@_routine.Name</h1>
+            <a data-testid="routine-edit" href="settings/routines/@_routine.Id?from=overview"
+               class="flex min-h-11 items-center rounded-xl border border-stone-700 px-4 text-sm font-semibold">Edit</a>
+        </div>
+        <p data-testid="routine-status" class="text-sm @(_status == RoutineStatus.Active ? "font-semibold text-accent-300" : "text-stone-400")">@StatusText()</p>
+    </header>
+
+    @if (_tab != Tab.Overview)
+    {
+        <h2 data-testid="view-title" data-view="@_tab.ToString().ToLowerInvariant()" class="mb-3 text-lg font-semibold">@_tab</h2>
+    }
+
+    @switch (_tab)
+    {
+        case Tab.Overview:
+            <RoutineOverviewHome Routine="_routine" Plans="_plans" Today="_today" Report="_report!" TabHref="TabName" />
+            break;
+        case Tab.History:
+            <RoutineHistoryTab Workouts="_report!.Workouts" Plans="_plans" Routine="_routine" Today="_today" />
+            break;
+        case Tab.Exercises:
+            <RoutineExercisesTab Exercises="_report!.Exercises" Planned="_report.PlannedExercises" StartView="@ViewQuery" />
+            break;
+        case Tab.Muscles:
+            <RoutineMusclesTab Rows="_report!.MuscleExercises" />
+            break;
+        case Tab.Upcoming:
+            <RoutineUpcomingList Routine="_routine" Plans="_plans" Today="_today" OpenMenuFor="_changeDate" OnChanged="OnRoutineChanged" />
+            break;
+    }
+}
+
+@code {
+    private enum Tab { Overview, History, Upcoming, Exercises, Muscles }
+
+    [Parameter] public Guid? Id { get; set; }
+    [SupplyParameterFromQuery(Name = "tab")] public string? TabQuery { get; set; }
+    /// <summary>Set by "Change today" on the Start screen: opens that day's options on the Upcoming tab.</summary>
+    [SupplyParameterFromQuery(Name = "change")] public string? ChangeQuery { get; set; }
+    /// <summary>"settings" when opened from the routine list in Settings: the back link returns there.</summary>
+    [SupplyParameterFromQuery(Name = "from")] public string? From { get; set; }
+    /// <summary>"1" opens the Exercises tab with "PRs only" selected.</summary>
+    [SupplyParameterFromQuery(Name = "view")] public string? ViewQuery { get; set; }
+
+    private bool FromSettings => From == "settings";
+
+    private bool _loaded;
+    private Guid? _loadedFor;
+    private DateOnly _today;
+    private Routine? _routine;
+    private RoutineStatus _status;
+    private RoutineOverviewReport? _report;
+    private Tab _tab;
+    private DateOnly? _changeDate;
+
+    /// <summary>Plans that are not deleted (archived included).</summary>
+    private Dictionary<Guid, WorkoutPlan> _plans = [];
+    private IReadOnlyList<Workout> _workouts = [];
+    private IReadOnlyList<WorkoutSet> _sets = [];
+    private Dictionary<Guid, Exercise> _exercises = [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!_loaded || _loadedFor != Id)
+        {
+            _today = DateOnly.FromDateTime(Time.GetLocalNow().DateTime);
+            _plans = (await PlanRepo.GetAllAsync(includeArchived: true)).ToDictionary(p => p.Id);
+            _workouts = await WorkoutRepo.GetAllAsync();
+            _sets = await WorkoutRepo.GetAllSetsAsync();
+            _exercises = (await ExerciseRepo.GetAllAsync(includeArchived: true)).ToDictionary(e => e.Id);
+            _routine = Id is { } id ? await RoutineRepo.GetAsync(id) : RoutineSchedule.Current(await RoutineRepo.GetAllAsync(), _today);
+            Compute();
+            _loadedFor = Id;
+            _loaded = true;
+        }
+
+        _changeDate = DateOnly.TryParseExact(ChangeQuery, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+        _tab = _changeDate is not null ? Tab.Upcoming
+            : Enum.TryParse<Tab>(TabQuery, ignoreCase: true, out var t) && Enum.IsDefined(t) ? t
+            : Tab.Overview;
+    }
+
+    private void Compute()
+    {
+        if (_routine is null) return;
+        _status = RoutineSchedule.Status(_routine, _today);
+        _report = RoutineOverview.Build(_routine, _plans, _workouts, _sets, _exercises, _today, TimeZoneInfo.Local);
+    }
+
+    private void OnRoutineChanged(Routine saved)
+    {
+        _routine = saved;
+        Compute();
+    }
+
+    private string StatusText() => _status switch
+    {
+        RoutineStatus.Draft => "Not scheduled",
+        RoutineStatus.Upcoming => $"Starts {_routine!.StartDate:d MMM yyyy}",
+        RoutineStatus.Ended => $"Ended {_routine!.EndDate:d MMM yyyy}",
+        _ => RoutineSchedule.Resolve(_routine!, _today) is { } day ? $"Active · Day {day.DayNumber} of {_routine!.Days.Count}" : "Active",
+    };
+
+    private string TabHref(Tab tab) => tab == Tab.Overview
+        ? $"routine/{_routine!.Id}{(FromSettings ? "?from=settings" : "")}"
+        : $"routine/{_routine!.Id}?tab={tab.ToString().ToLowerInvariant()}{(FromSettings ? "&from=settings" : "")}";
+
+    private string TabName(string tab) => TabHref(Enum.Parse<Tab>(tab, ignoreCase: true));
+
+    /// <summary>
+    /// Detail views go back to the overview; the overview, and "Change today" from the Start screen,
+    /// go back to where they were opened from.
+    /// </summary>
+    private bool BackToOverview => _routine is not null && _tab != Tab.Overview && _changeDate is null;
+
+    private string BackHref() => BackToOverview ? TabHref(Tab.Overview) : FromSettings ? "settings" : "";
+
+    private string BackLabel() => BackToOverview ? "Overview" : FromSettings ? "Settings" : "Workout";
+
+}

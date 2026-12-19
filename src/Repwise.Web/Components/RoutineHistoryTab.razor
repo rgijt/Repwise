@@ -1,0 +1,58 @@
+@if (Workouts.Count == 0)
+{
+    <p data-testid="history-empty" class="text-stone-400">
+        @(Routine.StartDate is { } start && start > Today ? $"Starts {start:d MMM yyyy}." : "No workouts yet in this routine.")
+    </p>
+}
+else
+{
+    <ul class="space-y-2">
+        @foreach (var row in Workouts)
+        {
+            <li>
+                <a data-testid="routine-workout" href="history/@row.Workout.Id"
+                   class="block rounded-2xl bg-stone-900 p-4 active:bg-stone-800">
+                    <div class="flex items-baseline justify-between gap-2">
+                        <span class="font-semibold">@LocalTime.ToLocal(row.Workout.StartedAt).ToString("dddd d MMMM yyyy")</span>
+                        @if (row.Workout.IsActive)
+                        {
+                            <span class="rounded-full bg-accent-400/15 px-2 text-xs font-semibold text-accent-300">in progress</span>
+                        }
+                    </div>
+                    @if (row.Workout.PlanName is { } planName)
+                    {
+                        <p class="text-sm font-medium text-accent-300">@planName</p>
+                    }
+                    <p class="text-sm text-stone-400">@row.WorkingSets @(row.WorkingSets == 1 ? "set" : "sets") · @(row.ExerciseNames.Count == 0 ? "no exercises" : string.Join(", ", row.ExerciseNames))</p>
+                    @if (row.Day is { } day)
+                    {
+                        <p class="mt-1 flex items-center gap-2 text-xs text-stone-500">
+                            <span data-testid="routine-day">Day @day.DayNumber · @What(day)</span>
+                            @if (row.IsOffPlan)
+                            {
+                                <span data-testid="off-plan" class="rounded bg-stone-800 px-1.5 text-stone-300">off plan</span>
+                            }
+                        </p>
+                    }
+                </a>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<RoutineWorkout> Workouts { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyDictionary<Guid, WorkoutPlan> Plans { get; set; } = null!;
+    [Parameter, EditorRequired] public Routine Routine { get; set; } = null!;
+    [Parameter, EditorRequired] public DateOnly Today { get; set; }
+
+    private string PlanName(Guid? id) => id is null ? "Rest" : Plans.TryGetValue(id.Value, out var p) ? p.Name : "Plan removed";
+
+    /// <summary>Same names as the Upcoming list.</summary>
+    private string What(RoutineDay day) => day.Kind switch
+    {
+        RoutineDayKind.Skipped => $"Skipped · {PlanName(day.PlanId)}",
+        RoutineDayKind.Rest => "Rest",
+        _ => PlanName(day.PlanId),
+    };
+}

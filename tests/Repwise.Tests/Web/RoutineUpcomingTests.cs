@@ -21,6 +21,14 @@ public class RoutineUpcomingTests : AppTestContext
 
     private WorkoutPlan _chest = null!, _legs = null!;
 
+    /// <summary>Opens the routine on its Upcoming view (unless a "?change=" link is already being followed).</summary>
+    private IRenderedComponent<RoutineOverviewPage> RenderUpcoming()
+    {
+        var nav = Services.GetRequiredService<NavigationManager>();
+        if (!nav.Uri.Contains("change=")) nav.NavigateTo("/routine?tab=upcoming");
+        return Render<RoutineOverviewPage>();
+    }
+
     /// <summary>Chest A, Legs A, rest, rest, from <paramref name="start"/> (default today).</summary>
     private async Task<Routine> Routine(DateOnly? start = null, DateOnly? end = null)
     {
@@ -32,17 +40,17 @@ public class RoutineUpcomingTests : AppTestContext
         });
     }
 
-    private static IElement Row(IRenderedComponent<RoutineUpcoming> cut, string date) =>
+    private static IElement Row(IRenderedComponent<RoutineOverviewPage> cut, string date) =>
         cut.FindAll("[data-testid=upcoming-day]").Single(r => r.GetAttribute("data-date") == date);
 
-    private static string What(IRenderedComponent<RoutineUpcoming> cut, string date) =>
+    private static string What(IRenderedComponent<RoutineOverviewPage> cut, string date) =>
         Row(cut, date).QuerySelector("[data-testid=day-what]")!.TextContent.Trim();
 
     /// <summary>Opens the day's ⋯ menu.</summary>
-    private static void Open(IRenderedComponent<RoutineUpcoming> cut, string date) =>
+    private static void Open(IRenderedComponent<RoutineOverviewPage> cut, string date) =>
         Row(cut, date).QuerySelector("[data-testid=day-menu]")!.Click();
 
-    private static void Pick(IRenderedComponent<RoutineUpcoming> cut, string list, string label) =>
+    private static void Pick(IRenderedComponent<RoutineOverviewPage> cut, string list, string label) =>
         cut.FindAll($"[data-testid={list}]").First(e => e.TextContent.Trim() == label).Click();
 
     [Fact]
@@ -51,7 +59,7 @@ public class RoutineUpcomingTests : AppTestContext
         using var _ = new CultureScope("en-GB");
         await Routine(start: D(12, 17));
 
-        var cut = Render<RoutineUpcoming>();
+        var cut = RenderUpcoming();
 
         var rows = cut.FindAll("[data-testid=upcoming-day]");
         Assert.Equal(14, rows.Count);
@@ -66,7 +74,7 @@ public class RoutineUpcomingTests : AppTestContext
     {
         await Routine(end: D(12, 22));
 
-        var cut = Render<RoutineUpcoming>();
+        var cut = RenderUpcoming();
 
         Assert.Equal(5, cut.FindAll("[data-testid=upcoming-day]").Count);
     }
@@ -76,7 +84,7 @@ public class RoutineUpcomingTests : AppTestContext
     {
         await Routine(start: D(1, 4, 2027));
 
-        var cut = Render<RoutineUpcoming>();
+        var cut = RenderUpcoming();
 
         var rows = cut.FindAll("[data-testid=upcoming-day]");
         Assert.Equal(14, rows.Count);
@@ -86,7 +94,7 @@ public class RoutineUpcomingTests : AppTestContext
     [Fact]
     public void NoRoutine_ShowsEmptyState()
     {
-        var cut = Render<RoutineUpcoming>();
+        var cut = RenderUpcoming();
 
         Assert.Equal("settings", cut.Find("[data-testid=no-routine] a").GetAttribute("href"));
         Assert.Empty(cut.FindAll("[data-testid=upcoming-day]"));
@@ -96,7 +104,7 @@ public class RoutineUpcomingTests : AppTestContext
     public async Task Skip_UpdatesRow_AndShowsUndo()
     {
         var routine = await Routine();
-        var cut = Render<RoutineUpcoming>();
+        var cut = RenderUpcoming();
 
         Open(cut, "2026-12-19");
         cut.Find("[data-testid=change-skip]").Click();
@@ -111,7 +119,7 @@ public class RoutineUpcomingTests : AppTestContext
     public async Task ReplaceWithRest()
     {
         await Routine();
-        var cut = Render<RoutineUpcoming>();
+        var cut = RenderUpcoming();
 
         Open(cut, "2026-12-18");
         cut.Find("[data-testid=change-replace]").Click();
@@ -125,7 +133,7 @@ public class RoutineUpcomingTests : AppTestContext
     {
         await Routine();
         await Plan("Old", archived: true);
-        var cut = Render<RoutineUpcoming>();
+        var cut = RenderUpcoming();
 
         Open(cut, "2026-12-20");
         cut.Find("[data-testid=change-replace]").Click();
@@ -139,7 +147,7 @@ public class RoutineUpcomingTests : AppTestContext
     public async Task DoubleTapSkip_AppliesOnce_WithoutError()
     {
         var routine = await Routine();
-        var cut = Render<RoutineUpcoming>();
+        var cut = RenderUpcoming();
         Open(cut, "2026-12-19");
         Store.Hold();
 
@@ -157,7 +165,7 @@ public class RoutineUpcomingTests : AppTestContext
     public async Task Menu_OffersSkipAndReplaceOnly()
     {
         await Routine();
-        var cut = Render<RoutineUpcoming>();
+        var cut = RenderUpcoming();
 
         Assert.Equal("⋯", Row(cut, "2026-12-19").QuerySelector("[data-testid=day-menu]")!.TextContent.Trim());
         Assert.Empty(cut.FindAll("[data-testid=day-change]"));
@@ -175,7 +183,7 @@ public class RoutineUpcomingTests : AppTestContext
     public async Task Menu_ClosesOnTapOutside_AndOnSecondTap()
     {
         await Routine();
-        var cut = Render<RoutineUpcoming>();
+        var cut = RenderUpcoming();
 
         Open(cut, "2026-12-19");
         cut.Find("[data-testid=menu-backdrop]").Click();
@@ -190,7 +198,7 @@ public class RoutineUpcomingTests : AppTestContext
     public async Task Replace_ClosesMenu_AndShowsChoicesUnderTheDay()
     {
         await Routine();
-        var cut = Render<RoutineUpcoming>();
+        var cut = RenderUpcoming();
 
         Open(cut, "2026-12-19");
         cut.Find("[data-testid=change-replace]").Click();
@@ -208,7 +216,7 @@ public class RoutineUpcomingTests : AppTestContext
         await Routine();
         Services.GetRequiredService<NavigationManager>().NavigateTo("/routine?change=2026-12-18");
 
-        var cut = Render<RoutineUpcoming>();
+        var cut = RenderUpcoming();
 
         Assert.NotNull(Row(cut, "2026-12-18").QuerySelector("[data-testid=change-skip]"));
         cut.Find("[data-testid=change-skip]").Click();
@@ -221,7 +229,7 @@ public class RoutineUpcomingTests : AppTestContext
         var routine = await Routine();
         await Routines.SkipAsync(routine.Id, D(12, 18));
 
-        var cut = Render<RoutineUpcoming>();
+        var cut = RenderUpcoming();
 
         Assert.Null(Row(cut, "2026-12-18").QuerySelector("[data-testid=day-menu]"));
         Assert.NotNull(Row(cut, "2026-12-19").QuerySelector("[data-testid=day-menu]"));
@@ -233,7 +241,7 @@ public class RoutineUpcomingTests : AppTestContext
         await Routine();
         await Plans.DeleteAsync(_legs.Id);
 
-        var cut = Render<RoutineUpcoming>();
+        var cut = RenderUpcoming();
 
         Assert.Equal("Plan removed", What(cut, "2026-12-19"));
     }

@@ -1,0 +1,41 @@
+@{
+    var max = BodyMap.Max(Planned);
+    var names = BodyMap.PlannedNames(Planned);
+}
+<div role="img" aria-label="@(names.Count == 0 ? "Planned per cycle: nothing yet" : "Planned per cycle: " + string.Join(", ", names))">
+    <div class="flex justify-center gap-3.5" aria-hidden="true">
+        @Side("front", BodyFigureArtwork.FrontViewBox, BodyFigureArtwork.Front, BodyFigureArtwork.FrontOutline, max)
+        @Side("back", BodyFigureArtwork.BackViewBox, BodyFigureArtwork.Back, BodyFigureArtwork.BackOutline, max)
+    </div>
+</div>
+@if (max == 0)
+{
+    <p data-testid="figure-empty" class="mt-2 text-center text-sm text-stone-400">Add plan days to see which muscles this routine trains.</p>
+}
+<p class="mt-2 flex items-center justify-center gap-1.5 text-xs text-stone-400" aria-hidden="true">
+    <span>none</span>
+    @foreach (var color in LegendColors)
+    {
+        <i class="inline-block h-2 w-4 rounded" style="background:@color"></i>
+    }
+    <span>most</span>
+</p>
+
+@code {
+    [Parameter, EditorRequired] public PlannedSpread Planned { get; set; } = null!;
+
+    private static readonly string[] LegendColors = ["#3a3533", "#ffd4b3", "#ffb07a", "#ff8a3d", "#f2711f"];
+
+    private RenderFragment Side(string side, string viewBox, IReadOnlyList<BodyFigureArtwork.Region> regions, string outline, decimal max) =>
+        @<svg data-side="@side" viewBox="@viewBox" xmlns="http://www.w3.org/2000/svg" style="width:120px;height:auto">
+            @foreach (var region in regions)
+            {
+                var fill = BodyMap.Fill(BodyMap.Value(side, region.Slug, Planned), max);
+                @foreach (var d in region.Paths)
+                {
+                    <path data-slug="@region.Slug" d="@d" fill="@fill" />
+                }
+            }
+            <path d="@outline" fill="none" stroke="#57534e" stroke-width="2" vector-effect="non-scaling-stroke" />
+        </svg>;
+}

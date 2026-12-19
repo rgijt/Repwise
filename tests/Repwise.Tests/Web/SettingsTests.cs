@@ -49,6 +49,16 @@ public class SettingsTests : AppTestContext
     }
 
     [Fact]
+    public async Task RoutineRow_LinksToOverview()
+    {
+        var routine = await Routines.SaveAsync(new Routine { Id = Guid.NewGuid(), Name = "PPL", Days = [null] });
+
+        var cut = Render<Settings>();
+
+        Assert.Equal($"routine/{routine.Id}?from=settings", cut.Find("[data-testid=routine-row]").GetAttribute("href"));
+    }
+
+    [Fact]
     public async Task ImportInvalidFile_ShowsError_AndKeepsData()
     {
         var w = await Workouts.CreatePastAsync(Time.GetUtcNow().AddDays(-1));
@@ -89,5 +99,23 @@ public class SettingsTests : AppTestContext
 
         cut.WaitForElement("[data-testid=import-done]");
         Assert.Empty(cut.FindAll("[data-testid=plan-row]"));
+    }
+
+    [Fact]
+    public void Settings_ShowsBodyFigureCredit()
+    {
+        var cut = Render<Settings>();
+
+        Assert.Contains("Body figure: react-native-body-highlighter by ELABBASSI Hicham (MIT License)", cut.Find("[data-testid=credits]").TextContent);
+    }
+
+    [Fact]
+    public void Settings_Credits_IncludeMitNotice()
+    {
+        var text = Render<Settings>().Find("[data-testid=credits]").TextContent;
+
+        Assert.Contains("Copyright (c) 2022 ELABBASSI Hicham", text);
+        Assert.Contains("Permission is hereby granted, free of charge", text);
+        Assert.Contains("THE SOFTWARE IS PROVIDED \"AS IS\"", text);
     }
 }

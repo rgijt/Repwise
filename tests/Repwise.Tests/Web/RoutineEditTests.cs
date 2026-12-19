@@ -194,4 +194,48 @@ public class RoutineEditTests : AppTestContext
         Assert.Equal("Renamed", loaded.Name);
         Assert.Single(loaded.Changes);
     }
+
+    private IRenderedComponent<RoutineEdit> OpenFromOverview(Routine routine)
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"/settings/routines/{routine.Id}?from=overview");
+        return Render<RoutineEdit>(p => p.Add(x => x.Id, routine.Id));
+    }
+
+    [Fact]
+    public async Task FromOverview_BackLinkAndSaveReturnToOverview()
+    {
+        var routine = await Saved("PPL", D(12, 18), [null]);
+        var cut = OpenFromOverview(routine);
+
+        var back = cut.Find("[data-testid=routine-back]");
+        Assert.Equal($"routine/{routine.Id}", back.GetAttribute("href"));
+        Assert.Equal("‹ PPL", back.TextContent.Trim());
+
+        cut.Find("[data-testid=save-routine]").Click();
+
+        Assert.EndsWith($"/routine/{routine.Id}", Uri);
+    }
+
+    [Fact]
+    public async Task FromOverview_DeleteGoesToSettings()
+    {
+        var routine = await Saved("PPL", D(12, 18), [null]);
+        var cut = OpenFromOverview(routine);
+
+        cut.Find("[data-testid=delete-routine]").Click();
+        cut.Find("[data-testid=delete-routine]").Click();
+
+        Assert.EndsWith("/settings", Uri);
+    }
+
+    [Fact]
+    public async Task FromSettings_BackLinkGoesToSettings()
+    {
+        var routine = await Saved("PPL", D(12, 18), [null]);
+        var cut = Render<RoutineEdit>(p => p.Add(x => x.Id, routine.Id));
+
+        Assert.Equal("settings", cut.Find("[data-testid=routine-back]").GetAttribute("href"));
+        cut.Find("[data-testid=save-routine]").Click();
+        Assert.EndsWith("/settings", Uri);
+    }
 }
