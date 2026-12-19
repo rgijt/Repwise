@@ -457,4 +457,106 @@ public class RoutineOverviewTests
         Assert.Null(Build(Ppl(draft: true)).Performed);
         Assert.Null(Build(Ppl(start: D(12, 19))).Performed);
     }
+
+    // ---- Exercises per muscle ----
+
+    private static WorkoutPlan PlanOf(string name, params Exercise[] exercises) =>
+        new() { Id = Guid.NewGuid(), Name = name, ExerciseIds = exercises.Select(e => e.Id).ToList() };
+
+    private static Exercise Custom(string name, params (Muscle muscle, decimal factor)[] targets) => new()
+    {
+        Id = Guid.NewGuid(), Name = name, IsCustom = true, Targets = targets.Select(t => new MuscleTarget(t.muscle, t.factor)).ToList(),
+    };
+
+    private IReadOnlyList<MuscleExercises> Rows(Routine routine, IEnumerable<WorkoutPlan> plans, Dictionary<Guid, Exercise>? exercises = null) =>
+        RoutineOverview.Build(routine, plans.ToDictionary(p => p.Id), _workouts, _sets, exercises ?? Exercises, Today, Amsterdam).MuscleExercises;
+
+    private static MuscleExercises Row(IReadOnlyList<MuscleExercises> rows, Muscle muscle) => rows.Single(r => r.Muscle == muscle);
+    private static List<string> Names(IReadOnlyList<ExerciseUse> uses) => uses.Select(u => u.Exercise.Name).ToList();
+
+    [Fact]
+    public void MuscleExercises_OneRowPerMuscle_WithBodyPart()
+    {
+        var rows = Rows(WithDays(), []);
+
+        Assert.Equal(Enum.GetValues<Muscle>(), rows.Select(r => r.Muscle));
+        Assert.Equal(BodyPart.Arms, Row(rows, Muscle.Triceps).BodyPart);
+        Assert.All(rows, r => Assert.Equal(0, r.Count));
+    }
+
+    [Fact]
+    public void MuscleExercises_PrimaryCounted_SecondaryListed()
+    {
+        var chest = PlanOf("Chest A", Ex("Bench Press"), Ex("Dip"));
+
+        var rows = Rows(WithDays(chest.Id), [chest]);
+
+        Assert.Equal(2, Row(rows, Muscle.Chest).Count);
+        Assert.Equal(["Bench Press", "Dip"], Names(Row(rows, Muscle.Chest).Primary));
+        Assert.Equal(0, Row(rows, Muscle.Triceps).Count);
+        Assert.Empty(Row(rows, Muscle.Triceps).Primary);
+        Assert.Equal(["Bench Press", "Dip"], Names(Row(rows, Muscle.Triceps).Secondary));
+    }
+
+    [Fact]
+    public void MuscleExercises_SameExerciseInTwoPlans_CountsTwice_ListedOnce()
+    {
+        var a = PlanOf("Chest A", Ex("Bench Press"));
+        var b = PlanOf("Chest B", Ex("Bench Press"));
+
+        var chest = Row(Rows(WithDays(a.Id, b.Id), [a, b]), Muscle.Chest);
+
+        Assert.Equal(2, chest.Count);
+        Assert.Equal([("Bench Press", 2)], chest.Primary.Select(u => (u.Exercise.Name, u.Times)));
+    }
+
+    [Fact]
+    public void MuscleExercises_PlanOnTwoDays_CountsTwice()
+    {
+        var a = PlanOf("Chest A", Ex("Bench Press"));
+        Assert.Equal(2, Row(Rows(WithDays(a.Id, null, a.Id), [a]), Muscle.Chest).Count);
+    }
+
+    [Fact]
+    public void MuscleExercises_TwoPrimaryMuscles_CountForBoth()
+    {
+        var both = Custom("Close Grip Press", (Muscle.Chest, 1.0m), (Muscle.Triceps, 1.0m));
+        var plan = PlanOf("P", both);
+        var exercises = new Dictionary<Guid, Exercise>(Exercises) { [both.Id] = both };
+
+        var rows = Rows(WithDays(plan.Id), [plan], exercises);
+
+        Assert.Equal(1, Row(rows, Muscle.Chest).Count);
+        Assert.Equal(1, Row(rows, Muscle.Triceps).Count);
+    }
+
+    [Fact]
+    public void MuscleExercises_DeletedPlanAndMissingExercise_Ignored()
+    {
+        var plan = PlanOf("Chest A", Ex("Bench Press")) with { ExerciseIds = [Ex("Bench Press").Id, Guid.NewGuid()] };
+
+        var rows = Rows(WithDays(plan.Id, Guid.NewGuid()), [plan]);
+
+        Assert.Equal(1, Row(rows, Muscle.Chest).Count);
+        Assert.Equal(1, rows.Sum(r => r.Count));
+    }
+
+    [Fact]
+    public void MuscleExercises_NamesSortedCaseInsensitive()
+    {
+        var fly = Custom("cable fly", (Muscle.Chest, 1.0m));
+        var plan = PlanOf("P", fly, Ex("Bench Press"));
+        var exercises = new Dictionary<Guid, Exercise>(Exercises) { [fly.Id] = fly };
+
+        Assert.Equal(["Bench Press", "cable fly"], Names(Row(Rows(WithDays(plan.Id), [plan], exercises), Muscle.Chest).Primary));
+    }
+
+    [Fact]
+    public void MuscleExercises_IgnoresDayChanges_AndDraftStillComputed()
+    {
+        var a = PlanOf("Chest A", Ex("Bench Press"));
+        var routine = WithDays(a.Id) with { StartDate = null, Changes = [new RoutineDayChange(D(12, 14), DayChangeKind.Skip)] };
+
+        Assert.Equal(1, Row(Rows(routine, [a]), Muscle.Chest).Count);
+    }
 }

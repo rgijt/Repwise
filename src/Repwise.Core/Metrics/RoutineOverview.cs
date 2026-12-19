@@ -22,6 +22,16 @@ public sealed record RoutineExercise(Exercise Exercise, IReadOnlyList<RoutineSet
 /// <summary>Exercises per cycle, weighted by target factor (primary 1.0, secondary 0.5).</summary>
 public sealed record PlannedSpread(IReadOnlyDictionary<Muscle, decimal> PerMuscle, IReadOnlyDictionary<BodyPart, decimal> PerBodyPart);
 
+/// <summary>An exercise and how many times it appears in one cycle of a routine.</summary>
+public sealed record ExerciseUse(Exercise Exercise, int Times);
+
+/// <summary>
+/// One muscle's exercises in a routine's cycle. <see cref="Count"/> counts every occurrence of an exercise with this
+/// muscle as a primary target; <see cref="Secondary"/> lists those that train it as a secondary target (not counted).
+/// Both lists are A–Z with each exercise once.
+/// </summary>
+public sealed record MuscleExercises(Muscle Muscle, BodyPart BodyPart, int Count, IReadOnlyList<ExerciseUse> Primary, IReadOnlyList<ExerciseUse> Secondary);
+
 /// <param name="Range">The elapsed range, or null before the start or for a draft.</param>
 /// <param name="Performed">Sets per muscle in <paramref name="Range"/>; null when there is no range.</param>
 public sealed record RoutineOverviewReport(
@@ -29,7 +39,8 @@ public sealed record RoutineOverviewReport(
     IReadOnlyList<RoutineWorkout> Workouts,
     IReadOnlyList<RoutineExercise> Exercises,
     MuscleReport? Performed,
-    PlannedSpread Planned);
+    PlannedSpread Planned,
+    IReadOnlyList<MuscleExercises> MuscleExercises);
 
 /// <summary>Everything the routine overview shows, from data the repositories already return.</summary>
 public static class RoutineOverview
@@ -66,7 +77,8 @@ public static class RoutineOverview
 
         return new RoutineOverviewReport(range, rows, ExercisesOf(range, workouts, inRoutine, setsByWorkout, exercises, timeZone),
             range is null ? null : MuscleVolume.Compute(range, workouts, sets, exercises, timeZone),
-            PlannedOf(routine, plans, exercises));
+            PlannedOf(routine, plans, exercises),
+            MuscleExercisesOf(routine, plans, exercises));
     }
 
     /// <summary>
@@ -123,18 +135,46 @@ public static class RoutineOverview
     }
 
     /// <summary>
+    /// Every exercise occurrence in one cycle of the current pattern: training days whose plan exists, each of its
+    /// exercises that exists (archived included). Day changes are ignored.
+    /// </summary>
+    private static List<Exercise> CycleExercises(Routine routine, IReadOnlyDictionary<Guid, WorkoutPlan> plans,
+        IReadOnlyDictionary<Guid, Exercise> exercises) =>
+        routine.Days
+            .Where(id => id is { } pid && plans.ContainsKey(pid))
+            .SelectMany(id => plans[id!.Value].ExerciseIds)
+            .Where(exercises.ContainsKey)
+            .Select(id => exercises[id])
+            .ToList();
+
+    private static List<MuscleExercises> MuscleExercisesOf(Routine routine, IReadOnlyDictionary<Guid, WorkoutPlan> plans,
+        IReadOnlyDictionary<Guid, Exercise> exercises)
+    {
+        var cycle = CycleExercises(routine, plans, exercises);
+
+        List<ExerciseUse> Uses(Muscle muscle, Func<decimal, bool> factor) => cycle
+            .Where(e => e.Targets.Any(t => t.Muscle == muscle && factor(t.Factor)))
+            .GroupBy(e => e.Id)
+            .Select(g => new ExerciseUse(g.First(), g.Count()))
+            .OrderBy(u => u.Exercise.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+        return Enum.GetValues<Muscle>().Select(muscle =>
+        {
+            var primary = Uses(muscle, f => f >= 1.0m);
+            var secondary = Uses(muscle, f => f < 1.0m);
+            return new MuscleExercises(muscle, MuscleGroups.BodyPartOf(muscle), primary.Sum(u => u.Times), primary, secondary);
+        }).ToList();
+    }
+
+    /// <summary>
     /// One cycle of the current pattern: each plan exercise adds its target factors. Day changes are ignored.
     /// Per body part an exercise counts once, with its largest factor there (as MuscleVolume counts a set).
     /// </summary>
     private static PlannedSpread PlannedOf(Routine routine, IReadOnlyDictionary<Guid, WorkoutPlan> plans,
         IReadOnlyDictionary<Guid, Exercise> exercises)
     {
-        var planned = routine.Days
-            .Where(id => id is { } pid && plans.ContainsKey(pid))
-            .SelectMany(id => plans[id!.Value].ExerciseIds)
-            .Where(exercises.ContainsKey)
-            .Select(id => exercises[id])
-            .ToList();
+        var planned = CycleExercises(routine, plans, exercises);
 
         var perMuscle = Enum.GetValues<Muscle>().ToDictionary(m => m, _ => 0m);
         foreach (var target in planned.SelectMany(e => e.Targets))
