@@ -42,12 +42,7 @@ else
 
     @if (_tab != Tab.Overview)
     {
-        <nav class="mb-4 grid grid-cols-4 gap-1 rounded-xl bg-stone-900 p-1 text-sm">
-            @TabLink(Tab.History, "History")
-            @TabLink(Tab.Upcoming, "Upcoming")
-            @TabLink(Tab.Exercises, "Exercises")
-            @TabLink(Tab.Muscles, "Muscles")
-        </nav>
+        <h2 data-testid="view-title" data-view="@_tab.ToString().ToLowerInvariant()" class="mb-3 text-lg font-semibold">@_tab</h2>
     }
 
     @switch (_tab)
@@ -157,8 +152,4 @@ else
 
     private string BackLabel() => BackToOverview ? "Overview" : FromSettings ? "Settings" : "Workout";
 
-    private RenderFragment TabLink(Tab tab, string label) =>
-        @<a data-testid="tab-@tab.ToString().ToLowerInvariant()" href="@TabHref(tab)"
-            aria-current="@(_tab == tab ? "page" : null)"
-            class="flex min-h-10 items-center justify-center rounded-lg px-1 font-medium @(_tab == tab ? "bg-stone-700 text-white" : "text-stone-400")">@label</a>;
 }

@@ -52,7 +52,7 @@ public class RoutineOverviewPageTests : AppTestContext
     }
 
     private static string CurrentTab(IRenderedComponent<RoutineOverviewPage> cut) =>
-        cut.Find("[aria-current=page]").GetAttribute("data-testid")!;
+        "tab-" + cut.Find("[data-testid=view-title]").GetAttribute("data-view");
 
     private static string Text(IRenderedComponent<RoutineOverviewPage> cut, string testId) =>
         cut.Find($"[data-testid={testId}]").TextContent.Trim();
@@ -87,13 +87,16 @@ public class RoutineOverviewPageTests : AppTestContext
         Assert.Equal("tab-exercises", CurrentTab(Open(await Routine(), "?tab=exercises")));
 
     [Fact]
-    public async Task TabLinks_KeepRoutineId()
+    public async Task DetailViews_HaveNoTabRow_AndShowTheirName()
     {
         var routine = await Routine();
-        var cut = Open(routine, "?tab=upcoming");
 
-        Assert.Equal($"routine/{routine.Id}?tab=history", cut.Find("[data-testid=tab-history]").GetAttribute("href"));
-        Assert.Equal($"routine/{routine.Id}?tab=muscles", cut.Find("[data-testid=tab-muscles]").GetAttribute("href"));
+        foreach (var (tab, name) in new[] { ("history", "History"), ("upcoming", "Upcoming"), ("exercises", "Exercises"), ("muscles", "Muscles") })
+        {
+            var cut = Open(routine, $"?tab={tab}");
+            Assert.Empty(cut.FindAll("[data-testid^=tab-]"));
+            Assert.Equal(name, Text(cut, "view-title"));
+        }
     }
 
     [Fact]
@@ -477,24 +480,22 @@ public class RoutineOverviewPageTests : AppTestContext
         {
             var cut = Open(routine);
             Assert.NotNull(cut.Find("[data-testid=routine-home]"));
-            Assert.Empty(cut.FindAll("[data-testid=tab-history]"));
+            Assert.Empty(cut.FindAll("[data-testid=view-title]"));
         }
     }
 
     [Fact]
-    public async Task DetailView_HasTabRowAndOverviewBackLink()
+    public async Task DetailView_HasOverviewBackLink()
     {
         var routine = await Routine();
 
         var cut = Open(routine, "?tab=history");
-        Assert.NotNull(cut.Find("[data-testid=tab-history]"));
         var back = cut.Find("[data-testid=overview-back]");
         Assert.Equal("‹ Overview", back.TextContent.Trim());
         Assert.Equal($"routine/{routine.Id}", back.GetAttribute("href"));
 
         var fromSettings = Open(routine, "?tab=history&from=settings");
         Assert.Equal($"routine/{routine.Id}?from=settings", fromSettings.Find("[data-testid=overview-back]").GetAttribute("href"));
-        Assert.Equal($"routine/{routine.Id}?tab=muscles&from=settings", fromSettings.Find("[data-testid=tab-muscles]").GetAttribute("href"));
     }
 
     [Fact]
@@ -649,5 +650,24 @@ public class RoutineOverviewPageTests : AppTestContext
 
         Assert.Equal("‹ Workout", back.TextContent.Trim());
         Assert.Equal("", back.GetAttribute("href"));
+    }
+
+    [Fact]
+    public async Task NextDays_CardLinksToUpcoming()
+    {
+        var routine = await Routine();
+
+        Assert.Equal($"routine/{routine.Id}?tab=upcoming", Open(routine).Find("[data-testid=next-days]").GetAttribute("href"));
+        Assert.Equal($"routine/{routine.Id}?tab=upcoming&from=settings",
+            Open(routine, "?from=settings").Find("[data-testid=next-days]").GetAttribute("href"));
+    }
+
+    [Fact]
+    public async Task Counts_HaveIcons()
+    {
+        var cut = Open(await Routine());
+
+        Assert.NotNull(cut.Find("[data-testid=count-workouts] svg[data-icon=dumbbell]"));
+        Assert.NotNull(cut.Find("[data-testid=count-prs] svg[data-icon=trophy]"));
     }
 }
