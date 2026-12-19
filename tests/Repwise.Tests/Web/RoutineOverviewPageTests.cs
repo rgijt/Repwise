@@ -693,6 +693,24 @@ public class RoutineOverviewPageTests : AppTestContext
     }
 
     [Fact]
+    public async Task Counts_SetsDone_BetweenWorkoutsAndPrs()
+    {
+        var routine = await Routine();
+        await Log(D(12, 10), _chest, ("Bench Press", 80, 8));
+        await Log(D(12, 17), _chest, ("Bench Press", 85, 8), ("Bench Press", 80, 8));
+        await Log(D(12, 18), _legs, ("Squat", 100, 5));
+
+        var cut = Open(routine);
+
+        var sets = cut.Find("[data-testid=count-sets]");
+        Assert.Equal("3", In(sets, "count"));
+        Assert.Equal($"routine/{routine.Id}?tab=exercises&view=all", sets.GetAttribute("href"));
+        Assert.NotNull(sets.QuerySelector("svg[data-icon=layers]"));
+        Assert.Equal(["count-workouts", "count-sets", "count-prs"],
+            cut.FindAll("[data-testid^=count-]").Select(e => e.GetAttribute("data-testid")));
+    }
+
+    [Fact]
     public async Task Counts_HaveIcons()
     {
         var cut = Open(await Routine());
