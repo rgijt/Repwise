@@ -174,4 +174,41 @@ public class PlanEditTests : AppTestContext
         cut.WaitForState(() => Uri.EndsWith("/settings"));
         Assert.Single(await Plans.GetAllAsync());
     }
+
+    [Fact]
+    public void Picker_SearchHammerCurl_ShowsFamilyHeaderAndSixItems()
+    {
+        var cut = Render<PlanEdit>();
+        cut.Find("[data-testid=add-plan-exercise]").Click();
+        cut.Find("[data-testid=picker-search]").Input("Hammer Curl");
+
+        Assert.Equal("Hammer Curl", Assert.Single(cut.FindAll("[data-testid=picker-family-header]")).TextContent.Trim());
+        Assert.Equal(6, cut.FindAll("[data-testid=picker-item]").Count);
+    }
+
+    [Fact]
+    public void Picker_Browse_TapFamily_ExpandsVariations_ThenPicks()
+    {
+        var cut = Render<PlanEdit>();
+        cut.Find("[data-testid=add-plan-exercise]").Click();
+
+        var family = cut.FindAll("[data-testid=picker-family]").First(e => e.TextContent.Contains("Hammer Curl"));
+        Assert.DoesNotContain(cut.FindAll("[data-testid=picker-item]"), e => e.TextContent.Trim() == "Rope Cable Hammer Curl");
+        family.Click();
+        cut.FindAll("[data-testid=picker-item]").First(e => e.TextContent.Trim() == "Rope Cable Hammer Curl").Click();
+        cut.Find("[data-testid=save-plan]");
+
+        Assert.Equal(["Rope Cable Hammer Curl"], Rows(cut));
+    }
+
+    [Fact]
+    public void Picker_SingleVariationFamily_PicksDirectly()
+    {
+        var cut = Render<PlanEdit>();
+        cut.Find("[data-testid=add-plan-exercise]").Click();
+
+        cut.FindAll("[data-testid=picker-item]").First(e => e.TextContent.Trim() == "Push-Up").Click();
+
+        Assert.Equal(["Push-Up"], Rows(cut));
+    }
 }
