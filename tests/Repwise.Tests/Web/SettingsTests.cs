@@ -32,6 +32,42 @@ public class SettingsTests : AppTestContext
         Assert.Equal("settings/families/new", cut.Find("a[href='settings/families/new']").GetAttribute("href"));
     }
 
+    private async Task<IRenderedComponent<Settings>> RenderWithEverything()
+    {
+        await Routines.SaveAsync(new Routine { Id = Guid.NewGuid(), Name = "PPL", Days = [null] });
+        var exId = ExerciseId("Barbell Bench Press");
+        await Plans.SaveAsync(new WorkoutPlan { Id = Guid.NewGuid(), Name = "Live", ExerciseIds = [exId] });
+        await Plans.SaveAsync(new WorkoutPlan { Id = Guid.NewGuid(), Name = "Old", ExerciseIds = [exId], IsArchived = true });
+        return Render<Settings>();
+    }
+
+    [Fact]
+    public async Task Settings_Lists_HaveNoHandleNoRemove()
+    {
+        var cut = await RenderWithEverything();
+
+        foreach (var id in new[] { "plan-row", "routine-row", "family-row" })
+            Assert.NotEmpty(cut.FindAll($"[data-testid={id}]"));
+        Assert.Single(cut.FindAll("[data-testid=archived-plans] [data-testid=plan-row]"));
+        Assert.Empty(cut.FindAll("[data-testid=drag-handle]"));
+        Assert.Empty(cut.FindAll("[data-testid=remove-item]"));
+        Assert.Empty(cut.FindAll("button[aria-label=Remove]"));
+    }
+
+    [Fact]
+    public async Task Settings_Lists_UseSharedLook()
+    {
+        var cut = await RenderWithEverything();
+
+        foreach (var id in new[] { "plan-row", "routine-row", "family-row" })
+            foreach (var link in cut.FindAll($"[data-testid={id}]"))
+            {
+                Assert.Contains("h-14", link.ParentElement!.ClassName);
+                Assert.Contains("rounded-2xl bg-stone-900", link.ParentElement.ParentElement!.ClassName);
+            }
+        Assert.Contains(cut.FindAll("[data-testid=archived-plans] ol"), o => o.ClassName!.Contains("rounded-2xl bg-stone-900"));
+    }
+
     [Fact]
     public async Task Settings_ListsRoutinesWithStatus()
     {

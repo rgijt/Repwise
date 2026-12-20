@@ -58,23 +58,19 @@
     }
     else
     {
-        <ul class="divide-y divide-stone-800 rounded-2xl bg-stone-900">
-            @foreach (var plan in _plans.Where(p => !p.IsArchived))
-            {
-                <li>@PlanRow(plan)</li>
-            }
-        </ul>
+        <ItemList TItem="WorkoutPlan" Items="_plans.Where(p => !p.IsArchived).ToList()" Label="p => p.Name">
+            @PlanRow(context.Item)
+        </ItemList>
     }
     @if (_plans.Any(p => p.IsArchived))
     {
         <details data-testid="archived-plans" class="rounded-2xl bg-stone-900">
             <summary class="flex min-h-12 cursor-pointer items-center px-4 text-sm text-stone-400">Archived (@_plans.Count(p => p.IsArchived))</summary>
-            <ul class="divide-y divide-stone-800 border-t border-stone-800">
-                @foreach (var plan in _plans.Where(p => p.IsArchived))
-                {
-                    <li>@PlanRow(plan)</li>
-                }
-            </ul>
+            <div class="border-t border-stone-800">
+                <ItemList TItem="WorkoutPlan" Items="_plans.Where(p => p.IsArchived).ToList()" Label="p => p.Name">
+                    @PlanRow(context.Item)
+                </ItemList>
+            </div>
         </details>
     }
 </section>
@@ -90,17 +86,13 @@
     }
     else
     {
-        <ul class="divide-y divide-stone-800 rounded-2xl bg-stone-900">
-            @foreach (var routine in _routines)
-            {
-                <li>
-                    <a data-testid="routine-row" href="routine/@routine.Id?from=settings" class="flex min-h-12 items-center justify-between gap-2 px-4 py-2">
-                        <span>@routine.Name</span>
-                        <span class="text-xs @(RoutineSchedule.Status(routine, _today) == RoutineStatus.Active ? "font-semibold text-accent-300" : "text-stone-400")">@StatusText(routine)</span>
-                    </a>
-                </li>
-            }
-        </ul>
+        <ItemList TItem="Routine" Items="_routines.ToList()" Label="r => r.Name">
+            @{ var routine = context.Item; }
+            <a data-testid="routine-row" href="routine/@routine.Id?from=settings" class="flex h-full min-w-0 flex-1 items-center justify-between gap-2 px-3">
+                <span class="min-w-0 truncate">@routine.Name</span>
+                <span class="shrink-0 text-xs @(RoutineSchedule.Status(routine, _today) == RoutineStatus.Active ? "font-semibold text-accent-300" : "text-stone-400")">@StatusText(routine)</span>
+            </a>
+        </ItemList>
     }
 </section>
 
@@ -109,20 +101,16 @@
         <h2 class="text-lg font-semibold">Exercises</h2>
         <a href="settings/families/new" class="flex min-h-12 items-center rounded-xl border border-stone-700 px-4 text-sm font-semibold">+ New exercise</a>
     </div>
-    <ul class="divide-y divide-stone-800 rounded-2xl bg-stone-900">
-        @foreach (var f in _families)
-        {
-            <li>
-                <a data-testid="family-row" href="settings/families/@f.Id" class="flex min-h-12 items-center justify-between gap-2 px-4 py-2">
-                    <span>@f.Name</span>
-                    <span class="flex gap-1 text-xs">
-                        @if (f.IsCustom) { <span class="rounded bg-sky-400/15 px-1.5 text-sky-300">custom</span> }
-                        <span class="text-stone-400">@DisplayNames.Count(ActiveVariations(f), "variation")</span>
-                    </span>
-                </a>
-            </li>
-        }
-    </ul>
+    <ItemList TItem="ExerciseFamily" Items="_families.ToList()" Label="f => f.Name">
+        @{ var f = context.Item; }
+        <a data-testid="family-row" href="settings/families/@f.Id" class="flex h-full min-w-0 flex-1 items-center justify-between gap-2 px-3">
+            <span class="min-w-0 truncate">@f.Name</span>
+            <span class="flex shrink-0 gap-1 text-xs">
+                @if (f.IsCustom) { <span class="rounded bg-sky-400/15 px-1.5 text-sky-300">custom</span> }
+                <span class="text-stone-400">@DisplayNames.Count(ActiveVariations(f), "variation")</span>
+            </span>
+        </a>
+    </ItemList>
 </section>
 
 <section data-testid="credits" class="space-y-1 text-sm text-stone-500">
@@ -154,9 +142,9 @@
     };
 
     private RenderFragment PlanRow(WorkoutPlan plan) =>
-        @<a data-testid="plan-row" href="settings/plans/@plan.Id" class="flex min-h-12 items-center justify-between gap-2 px-4 py-2">
-            <span class="@(plan.IsArchived ? "text-stone-500" : "")">@plan.Name</span>
-            <span class="text-xs text-stone-400">@plan.ExerciseIds.Count @(plan.ExerciseIds.Count == 1 ? "exercise" : "exercises")</span>
+        @<a data-testid="plan-row" href="settings/plans/@plan.Id" class="flex h-full min-w-0 flex-1 items-center justify-between gap-2 px-3">
+            <span class="min-w-0 truncate @(plan.IsArchived ? "text-stone-500" : "")">@plan.Name</span>
+            <span class="shrink-0 text-xs text-stone-400">@plan.ExerciseIds.Count @(plan.ExerciseIds.Count == 1 ? "exercise" : "exercises")</span>
         </a>;
     private string? _pendingJson;
     private string? _importError;

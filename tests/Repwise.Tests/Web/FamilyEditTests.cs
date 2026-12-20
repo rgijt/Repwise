@@ -102,6 +102,23 @@ public class FamilyEditTests : AppTestContext
     }
 
     [Fact]
+    public async Task FamilyEdit_VariationRows_HaveRemoveButNoHandle()
+    {
+        var fam = await Hammer();
+        var cut = Render<FamilyEdit>(p => p.Add(x => x.Id, fam.Id));
+
+        var rows = cut.FindAll("[data-testid=variation-row]");
+        Assert.NotEmpty(rows);
+        Assert.All(rows, r =>
+        {
+            Assert.NotNull(r.QuerySelector("[data-testid=remove-variation]"));
+            Assert.Null(r.QuerySelector("[data-testid=drag-handle]"));
+            Assert.Contains("h-14", r.ClassName);
+        });
+        Assert.Contains("rounded-2xl bg-stone-900", cut.Find("[data-testid=variation-row]").ParentElement!.ClassName);
+    }
+
+    [Fact]
     public async Task Edit_RemovingEveryVariation_StillRefuses()
     {
         var fam = await Hammer();
@@ -122,7 +139,7 @@ public class FamilyEditTests : AppTestContext
 
         var order = cut.FindAll("[data-testid=var-single], [data-testid=var-attachment], [data-testid=var-equipment], [data-testid=add-variation]")
             .Select(e => e.GetAttribute("data-testid")).ToArray();
-        Assert.Equal(["var-attachment", "var-equipment", "var-single", "add-variation"], order);
+        Assert.Equal(new string?[] { "var-attachment", "var-equipment", "var-single", "add-variation" }, order);
         Assert.Equal("Handle / none", cut.Find("[data-testid=var-attachment] option").TextContent);
     }
 

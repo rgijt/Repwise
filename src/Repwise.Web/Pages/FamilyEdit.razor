@@ -92,16 +92,10 @@ else
             {
                 <p data-testid="no-variations-hint" class="px-1 text-sm text-stone-400">No variations: saves as just “@_name.Trim()” (bodyweight).</p>
             }
-            <ul class="divide-y divide-stone-800 rounded-2xl bg-stone-900">
-                @foreach (var v in _variations.Where(v => !v.Removed))
-                {
-                    <li data-testid="variation-row" class="flex min-h-12 items-center justify-between gap-2 px-4 py-2">
-                        <span data-testid="variation-name">@NameOf(v)</span>
-                        <button type="button" data-testid="remove-variation" aria-label="Remove" @onclick="() => Remove(v)"
-                                class="h-10 w-10 shrink-0 rounded-xl border border-stone-700 text-stone-400">✕</button>
-                    </li>
-                }
-            </ul>
+            <ItemList TItem="VariationRow" Items="Visible()" Removable ListTestId="variation-list" RowTestId="variation-row"
+                      RemoveTestId="remove-variation" Label="NameOf" OnRemove="i => Remove(Visible()[i])">
+                <span data-testid="variation-name" class="min-w-0 flex-1 truncate px-3">@NameOf(context.Item)</span>
+            </ItemList>
         </div>
 
         @if (_error is not null)
@@ -167,6 +161,8 @@ else
     }
 
     private IReadOnlyList<MuscleTarget> Targets() => _targets.Select(t => new MuscleTarget(t.Muscle, t.Factor)).ToList();
+
+    private List<VariationRow> Visible() => _variations.Where(v => !v.Removed).ToList();
 
     private string NameOf(VariationRow v) => VariationName.For(_name, Targets(), v.Equipment, v.Attachment, v.SingleArm);
 
