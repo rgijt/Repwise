@@ -146,6 +146,7 @@ public class SettingsTests : AppTestContext
             {
                 Assert.Contains("divide-y divide-stone-800", link.ParentElement!.ParentElement!.ClassName);
                 Assert.DoesNotContain("rounded", link.ParentElement.ClassName);
+                Assert.Contains("px-4", link.ParentElement.ParentElement.ClassName);
             }
         }
         Assert.All(cut.FindAll("[data-testid=archived-plans] ol"), o => Assert.Contains("divide-y divide-stone-800", o.ClassName));

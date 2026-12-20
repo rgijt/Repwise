@@ -1,6 +1,6 @@
 @typeparam TItem
 
-<ol data-testid="@ListTestId" class="select-none rounded-2xl bg-stone-900 px-1 @(Divided ? "divide-y divide-stone-800" : "")"
+<ol data-testid="@ListTestId" class="select-none rounded-2xl bg-stone-900 @(Divided ? "divide-y divide-stone-800 px-4" : "px-1")"
     @onpointermove="e => _drag.Move(e.ClientY, ReorderableCount)" @onpointerup="Release" @onpointercancel="_drag.Cancel">
     @{ var rows = _drag.Rows(Items); }
     @for (var i = 0; i < rows.Count; i++)
