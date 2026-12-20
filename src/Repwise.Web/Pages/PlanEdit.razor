@@ -29,26 +29,11 @@ else if (_loaded)
             {
                 <p class="mb-2 text-sm text-stone-500">No exercises yet.</p>
             }
-            <ol data-testid="plan-exercises" class="select-none rounded-2xl bg-stone-900 px-1"
-                @onpointermove="e => _drag.Move(e.ClientY, _exerciseIds.Count)" @onpointerup="() => _drag.End(_exerciseIds)" @onpointercancel="_drag.Cancel">
-                @{ var rows = _drag.Rows(_exerciseIds); }
-                @for (var i = 0; i < rows.Count; i++)
-                {
-                    var (index, id) = rows[i];
-                    var isDragged = _drag.IsDragged(index);
-                    <li data-testid="plan-exercise" @key="id"
-                        class="relative flex h-14 items-center gap-1 rounded-xl @(isDragged ? "z-10 bg-stone-700 shadow-lg ring-1 ring-accent-400/60" : "")"
-                        style="@_drag.OffsetStyle(index)">
-                        <span data-testid="drag-handle" aria-label="Drag @NameOf(id) to reorder" role="button"
-                              @onpointerdown="e => _drag.Start(index, e.ClientY)"
-                              class="flex size-11 shrink-0 cursor-grab touch-none items-center justify-center text-xl leading-none text-stone-500">⠿</span>
-                        <span class="w-5 text-sm text-stone-500">@(i + 1)</span>
-                        <span data-testid="plan-exercise-name" class="min-w-0 flex-1 truncate">@NameOf(id)</span>
-                        <button type="button" data-testid="remove-plan-exercise" aria-label="Remove" @onclick="() => _exerciseIds.RemoveAt(index)"
-                                class="size-11 shrink-0 rounded-xl text-lg text-stone-500 active:bg-stone-800">✕</button>
-                    </li>
-                }
-            </ol>
+            <ItemList TItem="Guid" Items="_exerciseIds" Removable Reorderable ListTestId="plan-exercises" RowTestId="plan-exercise"
+                      RemoveTestId="remove-plan-exercise" Label="NameOf" Key="id => id">
+                <span class="w-5 text-sm text-stone-500">@context.Position</span>
+                <span data-testid="plan-exercise-name" class="min-w-0 flex-1 truncate">@NameOf(context.Item)</span>
+            </ItemList>
             <button type="button" data-testid="add-plan-exercise" @onclick="() => _picking = true"
                     class="mt-2 flex min-h-12 w-full items-center justify-center rounded-xl border-2 border-dashed border-stone-700 font-semibold text-stone-200 active:bg-stone-900">
                 + Add exercise
@@ -92,7 +77,6 @@ else if (_loaded)
     // Edits stay local until Save.
     private List<Guid> _exerciseIds = [];
     private Dictionary<Guid, string> _names = [];
-    private readonly DragReorder _drag = new();
     private bool _picking;
     private bool _confirmDelete;
     private string? _error;

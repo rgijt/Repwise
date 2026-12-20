@@ -37,15 +37,22 @@ public sealed class DragReorder(double rowHeightPx = DragReorder.RowHeightPx)
         Target = WorkoutFocus.DragTarget(_start, count, _dy, rowHeightPx);
     }
 
+    /// <summary>Ends the drag without touching any list. The move it made, or null when nothing moved.</summary>
+    public (int From, int To)? Finish()
+    {
+        if (!IsDragging) return null;
+        IsDragging = false;
+        return Target == _start ? null : (_start, Target);
+    }
+
     /// <summary>Ends the drag and applies it to <paramref name="items"/>. True when the order changed.</summary>
     public bool End<T>(IList<T> items)
     {
-        if (!IsDragging) return false;
-        IsDragging = false;
-        if (Target == _start) return false;
-        var dragged = items[_start];
-        items.RemoveAt(_start);
-        items.Insert(Target, dragged);
+        if (Finish() is not { } move) return false;
+        var (from, to) = move;
+        var dragged = items[from];
+        items.RemoveAt(from);
+        items.Insert(to, dragged);
         return true;
     }
 
@@ -55,7 +62,7 @@ public sealed class DragReorder(double rowHeightPx = DragReorder.RowHeightPx)
     /// The rows to show, each with its index in <paramref name="items"/>; while dragging,
     /// the dragged row sits at the place it would land.
     /// </summary>
-    public IReadOnlyList<(int Index, T Item)> Rows<T>(IReadOnlyList<T> items)
+    public IReadOnlyList<(int Index, T Item)> Rows<T>(IEnumerable<T> items)
     {
         var rows = items.Select((item, i) => (i, item)).ToList();
         if (!IsDragging) return rows;

@@ -44,31 +44,16 @@ else if (_loaded)
             {
                 <p class="mb-2 text-sm text-stone-500">No days yet.</p>
             }
-            <ol data-testid="routine-days" class="select-none rounded-2xl bg-stone-900 px-1"
-                @onpointermove="e => _drag.Move(e.ClientY, _days.Count)" @onpointerup="() => _drag.End(_days)" @onpointercancel="_drag.Cancel">
-                @{ var rows = _drag.Rows(_days); }
-                @for (var i = 0; i < rows.Count; i++)
+            <ItemList TItem="Guid?" Items="_days" Removable Reorderable ListTestId="routine-days" RowTestId="routine-day"
+                      RemoveTestId="day-remove" Label="NameOf">
+                @{ var day = context.Item; var missing = day is { } pid && !_plans.ContainsKey(pid); }
+                <span class="w-12 text-sm text-stone-500">Day @context.Position</span>
+                <span data-testid="routine-day-name" class="min-w-0 flex-1 truncate @(day is null ? "text-stone-400" : "") @(missing ? "text-red-400" : "")">@NameOf(day)</span>
+                @if (missing)
                 {
-                    var (index, day) = rows[i];
-                    var missing = day is { } pid && !_plans.ContainsKey(pid);
-                    var isDragged = _drag.IsDragged(index);
-                    <li data-testid="routine-day"
-                        class="relative flex h-14 items-center gap-1 rounded-xl @(isDragged ? "z-10 bg-stone-700 shadow-lg ring-1 ring-accent-400/60" : "")"
-                        style="@_drag.OffsetStyle(index)">
-                        <span data-testid="drag-handle" aria-label="Drag day @(index + 1) to reorder" role="button"
-                              @onpointerdown="e => _drag.Start(index, e.ClientY)"
-                              class="flex size-11 shrink-0 cursor-grab touch-none items-center justify-center text-xl leading-none text-stone-500">⠿</span>
-                        <span class="w-12 text-sm text-stone-500">Day @(i + 1)</span>
-                        <span data-testid="routine-day-name" class="min-w-0 flex-1 truncate @(day is null ? "text-stone-400" : "") @(missing ? "text-red-400" : "")">@NameOf(day)</span>
-                        @if (missing)
-                        {
-                            <span data-testid="routine-day-missing" class="rounded bg-red-500/15 px-1.5 text-xs text-red-300">fix</span>
-                        }
-                        <button type="button" data-testid="day-remove" aria-label="Remove" @onclick="() => _days.RemoveAt(index)"
-                                class="size-11 shrink-0 rounded-xl text-lg text-stone-500 active:bg-stone-800">✕</button>
-                    </li>
+                    <span data-testid="routine-day-missing" class="rounded bg-red-500/15 px-1.5 text-xs text-red-300">fix</span>
                 }
-            </ol>
+            </ItemList>
             @if (_adding)
             {
                 <div class="mt-2 overflow-hidden rounded-2xl border border-stone-700">
@@ -128,7 +113,6 @@ else if (_loaded)
     private List<Guid?> _days = [];
     /// <summary>Plans that are not deleted (archived included), in creation order.</summary>
     private Dictionary<Guid, WorkoutPlan> _plans = [];
-    private readonly DragReorder _drag = new();
     private bool _adding;
     private bool _confirmDelete;
     private string? _error;
