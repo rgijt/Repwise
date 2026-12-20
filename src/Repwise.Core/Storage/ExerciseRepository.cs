@@ -24,16 +24,4 @@ public sealed class ExerciseRepository(IRecordStore store, TimeProvider time) : 
         await store.PutAsync(StoreNames.Exercises, saved);
         return saved;
     }
-
-    public async Task EnsureSeededAsync()
-    {
-        var existing = (await store.GetAllAsync<Exercise>(StoreNames.Exercises)).Select(e => e.Id).ToHashSet();
-        var now = time.GetUtcNow();
-        var missing = SeedCatalog.Exercises
-            .Where(s => !existing.Contains(s.Id))
-            .Select(s => s with { CreatedAt = now, UpdatedAt = now })
-            .ToList();
-        if (missing.Count > 0)
-            await store.PutManyAsync(StoreNames.Exercises, missing);
-    }
 }

@@ -17,7 +17,7 @@ public class BackupServiceTests
     {
         var exercises = new ExerciseRepository(_store, _time);
         var workouts = new WorkoutRepository(_store, _time);
-        await exercises.EnsureSeededAsync();
+        await new ExerciseCatalog(_store, _time).EnsureAsync();
         await exercises.SaveAsync(new Exercise
         {
             Id = Guid.NewGuid(), Name = "My Machine", Equipment = Equipment.Machine, IsCustom = true, LowerIsBetter = true,

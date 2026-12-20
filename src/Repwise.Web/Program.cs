@@ -17,12 +17,13 @@ builder.Services.AddSingleton<IWorkoutRepository, WorkoutRepository>();
 builder.Services.AddSingleton<IPlanRepository, PlanRepository>();
 builder.Services.AddSingleton<IRoutineRepository, RoutineRepository>();
 builder.Services.AddSingleton<IExerciseFamilyRepository, ExerciseFamilyRepository>();
+builder.Services.AddSingleton<ExerciseCatalog>();
 builder.Services.AddSingleton<BackupService>();
 builder.Services.AddSingleton<FileDownloader>();
 
 var host = builder.Build();
 
 await host.Services.GetRequiredService<IndexedDbRecordStore>().RequestPersistAsync();
-await host.Services.GetRequiredService<IExerciseRepository>().EnsureSeededAsync();
+await host.Services.GetRequiredService<ExerciseCatalog>().EnsureAsync();
 
 await host.RunAsync();

@@ -36,7 +36,7 @@ public abstract class AppTestContext : BunitContext
         Services.AddSingleton(new BackupService(Store, Time));
         Services.AddSingleton<FileDownloader>();
         JSInterop.Mode = JSRuntimeMode.Loose;
-        Exercises.EnsureSeededAsync().GetAwaiter().GetResult();
+        new ExerciseCatalog(Store, Time).EnsureAsync().GetAwaiter().GetResult();
     }
 
     protected Guid ExerciseId(string name) =>
