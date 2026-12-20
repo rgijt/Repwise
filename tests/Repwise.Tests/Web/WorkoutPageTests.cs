@@ -32,20 +32,20 @@ public class WorkoutPageTests : AppTestContext
     [Fact]
     public async Task StartWorkout_ThenLogSet_PersistsSetImmediately()
     {
-        var cut = StartAndAdd("Bench Press");
+        var cut = StartAndAdd("Barbell Bench Press");
 
         LogSet(cut, "80", "8");
 
         var active = await Workouts.GetActiveAsync();
         var set = Assert.Single(await Workouts.GetSetsAsync(active!.Id));
         Assert.Equal((80m, 8, false), (set.WeightKg, set.Reps, set.IsWarmup));
-        Assert.Equal(ExerciseId("Bench Press"), set.ExerciseId);
+        Assert.Equal(ExerciseId("Barbell Bench Press"), set.ExerciseId);
     }
 
     [Fact]
     public async Task WeightInput_IsTypedOnly()
     {
-        var cut = StartAndAdd("Bench Press");
+        var cut = StartAndAdd("Barbell Bench Press");
 
         Assert.Empty(cut.FindAll("[data-testid=weight-minus], [data-testid=weight-plus]"));
         Assert.Equal("decimal", cut.Find("[data-testid=weight-input]").GetAttribute("inputmode"));
@@ -59,7 +59,7 @@ public class WorkoutPageTests : AppTestContext
     public async Task ReopeningPage_ResumesActiveWorkout()
     {
         var w = await Workouts.StartAsync();
-        await Workouts.AddSetAsync(w.Id, ExerciseId("Bench Press"), 80, 8, false);
+        await Workouts.AddSetAsync(w.Id, ExerciseId("Barbell Bench Press"), 80, 8, false);
 
         var cut = Render<WorkoutPage>();
 
@@ -72,9 +72,9 @@ public class WorkoutPageTests : AppTestContext
     public async Task NewExercise_PrefillsFromLastSession()
     {
         var past = await Workouts.CreatePastAsync(Time.GetUtcNow().AddDays(-3));
-        await Workouts.AddSetAsync(past.Id, ExerciseId("Bench Press"), 82.5m, 6, false);
+        await Workouts.AddSetAsync(past.Id, ExerciseId("Barbell Bench Press"), 82.5m, 6, false);
 
-        var cut = StartAndAdd("Bench Press");
+        var cut = StartAndAdd("Barbell Bench Press");
 
         Assert.Equal("82.5", cut.Find("[data-testid=weight-input]").GetAttribute("value")!.Replace(',', '.'));
         Assert.Equal("6", cut.Find("[data-testid=reps-input]").GetAttribute("value"));
@@ -84,7 +84,7 @@ public class WorkoutPageTests : AppTestContext
     [Fact]
     public void FinishWorkout_ShowsSummaryWithBodyPartSets()
     {
-        var cut = StartAndAdd("Bench Press");
+        var cut = StartAndAdd("Barbell Bench Press");
         LogSet(cut, "80", "8");
         LogSet(cut, "80", "8");
         LogSet(cut, "80", "7");
@@ -113,7 +113,7 @@ public class WorkoutPageTests : AppTestContext
     [Fact]
     public async Task DoubleTapLogSet_SavesOneSet()
     {
-        var cut = StartAndAdd("Bench Press");
+        var cut = StartAndAdd("Barbell Bench Press");
         cut.Find("[data-testid=weight-input]").Input("80");
         cut.Find("[data-testid=reps-input]").Input("8");
         Store.Hold();
@@ -130,7 +130,7 @@ public class WorkoutPageTests : AppTestContext
     [Fact]
     public void FirstSessionOfExercise_ShowsNoPrBadges()
     {
-        var cut = StartAndAdd("Bench Press");
+        var cut = StartAndAdd("Barbell Bench Press");
         LogSet(cut, "60", "8");
         LogSet(cut, "65", "8");
 
@@ -141,14 +141,14 @@ public class WorkoutPageTests : AppTestContext
     public async Task BeatingAnEarlierWorkout_ShowsPrBadge_AndSummaryAgrees()
     {
         var past = await Workouts.CreatePastAsync(Time.GetUtcNow().AddDays(-3));
-        await Workouts.AddSetAsync(past.Id, ExerciseId("Bench Press"), 80, 8, false);
-        var cut = StartAndAdd("Bench Press");
+        await Workouts.AddSetAsync(past.Id, ExerciseId("Barbell Bench Press"), 80, 8, false);
+        var cut = StartAndAdd("Barbell Bench Press");
 
         LogSet(cut, "85", "8");
 
         Assert.Single(cut.FindAll("[data-testid=pr-badge]"));
         cut.Find("[data-testid=finish-workout]").Click();
-        Assert.Contains("Bench Press", cut.Find("[data-testid=summary]").TextContent);
+        Assert.Contains("Barbell Bench Press", cut.Find("[data-testid=summary]").TextContent);
     }
 
     [Fact]
@@ -156,7 +156,7 @@ public class WorkoutPageTests : AppTestContext
     {
         // One read to assign the set's Order, one to refresh the cards. Every extra full read
         // makes "Log set" slower as history grows.
-        var cut = StartAndAdd("Bench Press");
+        var cut = StartAndAdd("Barbell Bench Press");
         cut.Find("[data-testid=weight-input]").Input("80");
         cut.Find("[data-testid=reps-input]").Input("8");
         Store.Reads.Clear();
@@ -169,7 +169,7 @@ public class WorkoutPageTests : AppTestContext
     [Fact]
     public async Task WarmupToggle_LogsWarmupSet()
     {
-        var cut = StartAndAdd("Bench Press");
+        var cut = StartAndAdd("Barbell Bench Press");
         cut.Find("[data-testid=warmup-toggle]").Click();
         LogSet(cut, "40", "10");
 
@@ -180,7 +180,7 @@ public class WorkoutPageTests : AppTestContext
     [Fact]
     public async Task InvalidWeight_DoesNotLogAndShowsError()
     {
-        var cut = StartAndAdd("Bench Press");
+        var cut = StartAndAdd("Barbell Bench Press");
         LogSet(cut, "abc", "8");
 
         var active = await Workouts.GetActiveAsync();

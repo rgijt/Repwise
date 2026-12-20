@@ -25,17 +25,17 @@ public class BackupServiceTests
         });
         var w = await workouts.CreatePastAsync(_time.GetUtcNow().AddDays(-1));
         await workouts.SaveAsync(w with { Notes = "Heavy day" });
-        await workouts.AddSetAsync(w.Id, SeedExercises.All[0].Id, 82.5m, 6, false);
-        var deleted = await workouts.AddSetAsync(w.Id, SeedExercises.All[0].Id, 40, 10, true);
+        await workouts.AddSetAsync(w.Id, SeedCatalog.Exercises[0].Id, 82.5m, 6, false);
+        var deleted = await workouts.AddSetAsync(w.Id, SeedCatalog.Exercises[0].Id, 40, 10, true);
         await workouts.DeleteSetAsync(deleted.Id);
         var plans = new PlanRepository(_store, _time);
-        await plans.SaveAsync(new WorkoutPlan { Id = Guid.NewGuid(), Name = "Chest day", ExerciseIds = [SeedExercises.All[0].Id] });
+        await plans.SaveAsync(new WorkoutPlan { Id = Guid.NewGuid(), Name = "Chest day", ExerciseIds = [SeedCatalog.Exercises[0].Id] });
         var old = await plans.SaveAsync(new WorkoutPlan { Id = Guid.NewGuid(), Name = "Old plan" });
         await plans.DeleteAsync(old.Id);
         var routines = new RoutineRepository(_store, _time);
         var routine = await routines.SaveAsync(new Routine
         {
-            Id = Guid.NewGuid(), Name = "PPL", StartDate = new DateOnly(2026, 12, 1), Days = [SeedExercises.All[0].Id, null],
+            Id = Guid.NewGuid(), Name = "PPL", StartDate = new DateOnly(2026, 12, 1), Days = [SeedCatalog.Exercises[0].Id, null],
         });
         await routines.SkipAsync(routine.Id, new DateOnly(2026, 12, 19));
         await routines.ReplaceAsync(routine.Id, new DateOnly(2026, 12, 20), null);

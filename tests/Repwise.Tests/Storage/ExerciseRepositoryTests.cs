@@ -11,13 +11,13 @@ public class ExerciseRepositoryTests
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 10, 0, 0, TimeSpan.Zero));
     private ExerciseRepository Repo => new(_store, _time);
 
-    private static readonly Guid BenchId = SeedExercises.All.Single(e => e.Name == "Bench Press").Id;
+    private static readonly Guid BenchId = SeedCatalog.Exercises.Single(e => e.Name == "Barbell Bench Press").Id;
 
     [Fact]
     public async Task EnsureSeeded_OnEmptyStore_AddsAllSeeds()
     {
         await Repo.EnsureSeededAsync();
-        Assert.Equal(SeedExercises.All.Count, (await Repo.GetAllAsync(includeArchived: true)).Count);
+        Assert.Equal(SeedCatalog.Exercises.Count, (await Repo.GetAllAsync(includeArchived: true)).Count);
     }
 
     [Fact]
@@ -35,9 +35,9 @@ public class ExerciseRepositoryTests
     [Fact]
     public async Task EnsureSeeded_AddsOnlyMissingSeed()
     {
-        await _store.PutManyAsync(StoreNames.Exercises, SeedExercises.All.Skip(1).ToList());
+        await _store.PutManyAsync(StoreNames.Exercises, SeedCatalog.Exercises.Skip(1).ToList());
         await Repo.EnsureSeededAsync();
-        Assert.Equal(SeedExercises.All.Count, (await _store.GetAllAsync<Exercise>(StoreNames.Exercises)).Count);
+        Assert.Equal(SeedCatalog.Exercises.Count, (await _store.GetAllAsync<Exercise>(StoreNames.Exercises)).Count);
     }
 
     [Fact]

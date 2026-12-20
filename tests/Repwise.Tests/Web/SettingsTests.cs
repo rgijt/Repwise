@@ -16,14 +16,14 @@ public class SettingsTests : AppTestContext
     [Fact]
     public async Task Settings_ListsExercises_ArchivedOnesMarked()
     {
-        var bench = (await Exercises.GetAsync(ExerciseId("Bench Press")))!;
+        var bench = (await Exercises.GetAsync(ExerciseId("Barbell Bench Press")))!;
         await Exercises.SaveAsync(bench with { IsArchived = true });
 
         var cut = Render<Settings>();
 
         var rows = cut.FindAll("[data-testid=exercise-row]");
-        Assert.Equal(SeedExercises.All.Count, rows.Count);
-        Assert.Contains("archived", rows.Single(r => r.QuerySelector("span")!.TextContent == "Bench Press").TextContent);
+        Assert.Equal(SeedCatalog.Exercises.Count, rows.Count);
+        Assert.Contains("archived", rows.Single(r => r.QuerySelector("span")!.TextContent == "Barbell Bench Press").TextContent);
     }
 
     [Fact]

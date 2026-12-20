@@ -29,7 +29,7 @@ public sealed class ExerciseRepository(IRecordStore store, TimeProvider time) : 
     {
         var existing = (await store.GetAllAsync<Exercise>(StoreNames.Exercises)).Select(e => e.Id).ToHashSet();
         var now = time.GetUtcNow();
-        var missing = SeedExercises.All
+        var missing = SeedCatalog.Exercises
             .Where(s => !existing.Contains(s.Id))
             .Select(s => s with { CreatedAt = now, UpdatedAt = now })
             .ToList();

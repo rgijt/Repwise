@@ -18,15 +18,15 @@ public class MusclesPageTests : AppTestContext
     [Fact]
     public async Task ThisWeek_ShowsBodyPartSetsExercisesAndUntrainedBanner()
     {
-        await Log(1, "Bench Press", 3);
-        await Log(1, "Incline Bench Press", 3);
+        await Log(1, "Barbell Bench Press", 3);
+        await Log(1, "Barbell Incline Bench Press", 3);
         await Log(0, "Dumbbell Fly", 3);
 
         var cut = Render<Muscles>();
 
         var chest = Card(cut, "Chest").TextContent;
         Assert.Contains("9 sets", chest);
-        Assert.Contains("Bench Press, Incline Bench Press, Dumbbell Fly", chest);
+        Assert.Contains("Barbell Bench Press, Barbell Incline Bench Press, Dumbbell Fly", chest);
         var banner = cut.Find("[data-testid=untrained]").TextContent;
         Assert.Contains("Back", banner);
         Assert.Contains("Legs", banner);
@@ -38,8 +38,8 @@ public class MusclesPageTests : AppTestContext
     [Fact]
     public async Task LastWeek_ExcludesThisWeek()
     {
-        await Log(1, "Bench Press", 3);
-        await Log(8, "Squat", 4);
+        await Log(1, "Barbell Bench Press", 3);
+        await Log(8, "Barbell Squat", 4);
 
         var cut = Render<Muscles>();
         cut.Find("[data-testid=period-last]").Click();
@@ -51,8 +51,8 @@ public class MusclesPageTests : AppTestContext
     [Fact]
     public async Task ExpandedCard_ShowsPerMuscleSets_WithWeeklyAverageOver4Weeks()
     {
-        await Log(1, "Bench Press", 4);
-        await Log(15, "Bench Press", 4);
+        await Log(1, "Barbell Bench Press", 4);
+        await Log(15, "Barbell Bench Press", 4);
 
         var cut = Render<Muscles>();
         cut.Find("[data-testid=period-4w]").Click();
@@ -66,7 +66,7 @@ public class MusclesPageTests : AppTestContext
     [Fact]
     public async Task CustomRange_UsesPickedDates()
     {
-        await Log(30, "Deadlift", 2);
+        await Log(30, "Barbell Deadlift", 2);
 
         var cut = Render<Muscles>();
         cut.Find("[data-testid=period-custom]").Click();

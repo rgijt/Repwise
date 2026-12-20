@@ -40,21 +40,21 @@ public class PlanEditTests : AppTestContext
         var cut = Render<PlanEdit>();
 
         cut.Find("[data-testid=plan-name]").Change("Chest day");
-        Add(cut, "Incline Chest Press");
+        Add(cut, "Machine Incline Chest Press");
         Add(cut, "Dumbbell Fly");
         Add(cut, "Dumbbell Fly");
         cut.Find("[data-testid=save-plan]").Click();
 
         var plan = Assert.Single(await Plans.GetAllAsync());
         Assert.Equal("Chest day", plan.Name);
-        Assert.Equal([ExerciseId("Incline Chest Press"), ExerciseId("Dumbbell Fly")], plan.ExerciseIds);
+        Assert.Equal([ExerciseId("Machine Incline Chest Press"), ExerciseId("Dumbbell Fly")], plan.ExerciseIds);
         Assert.EndsWith("/settings", Uri);
     }
 
     [Fact]
     public async Task DragHandles_Reorder()
     {
-        var plan = await Saved("Back", "Barbell Row", "Lat Pulldown", "Face Pull");
+        var plan = await Saved("Back", "Barbell Row", "Cable Lat Pulldown", "Rope Cable Face Pull");
         var cut = Render<PlanEdit>(p => p.Add(x => x.Id, plan.Id));
 
         Assert.Equal(3, cut.FindAll("[data-testid=drag-handle]").Count);
@@ -62,21 +62,21 @@ public class PlanEditTests : AppTestContext
         Assert.Empty(cut.FindAll("[data-testid=move-down]"));
 
         DragRow(cut, 2, -60);
-        Assert.Equal(["Barbell Row", "Face Pull", "Lat Pulldown"], Rows(cut));
+        Assert.Equal(["Barbell Row", "Rope Cable Face Pull", "Cable Lat Pulldown"], Rows(cut));
         DragRow(cut, 0, 60);
-        Assert.Equal(["Face Pull", "Barbell Row", "Lat Pulldown"], Rows(cut));
+        Assert.Equal(["Rope Cable Face Pull", "Barbell Row", "Cable Lat Pulldown"], Rows(cut));
         cut.FindAll("[data-testid=plan-exercise]")[1].QuerySelector("[data-testid=remove-plan-exercise]")!.Click();
-        Assert.Equal(["Face Pull", "Lat Pulldown"], Rows(cut));
+        Assert.Equal(["Rope Cable Face Pull", "Cable Lat Pulldown"], Rows(cut));
 
         cut.Find("[data-testid=save-plan]").Click();
-        Assert.Equal([ExerciseId("Face Pull"), ExerciseId("Lat Pulldown")], (await Plans.GetAsync(plan.Id))!.ExerciseIds);
+        Assert.Equal([ExerciseId("Rope Cable Face Pull"), ExerciseId("Cable Lat Pulldown")], (await Plans.GetAsync(plan.Id))!.ExerciseIds);
     }
 
     [Fact]
     public async Task EmptyName_ShowsError_SavesNothing()
     {
         var cut = Render<PlanEdit>();
-        Add(cut, "Squat");
+        Add(cut, "Barbell Squat");
 
         cut.Find("[data-testid=save-plan]").Click();
 
@@ -87,7 +87,7 @@ public class PlanEditTests : AppTestContext
     [Fact]
     public async Task Archive_ThenRestore()
     {
-        var plan = await Saved("Old split", "Squat");
+        var plan = await Saved("Old split", "Barbell Squat");
         var cut = Render<PlanEdit>(p => p.Add(x => x.Id, plan.Id));
 
         cut.Find("[data-testid=archive-plan]").Click();
@@ -101,7 +101,7 @@ public class PlanEditTests : AppTestContext
     [Fact]
     public async Task Delete_NeedsTwoTaps()
     {
-        var plan = await Saved("Legs", "Squat");
+        var plan = await Saved("Legs", "Barbell Squat");
         var cut = Render<PlanEdit>(p => p.Add(x => x.Id, plan.Id));
 
         cut.Find("[data-testid=delete-plan]").Click();
@@ -116,21 +116,21 @@ public class PlanEditTests : AppTestContext
     [Fact]
     public async Task Drag_ShowsNewOrderWhileDragging_AndCancelKeepsOrder()
     {
-        var plan = await Saved("Back", "Barbell Row", "Lat Pulldown", "Face Pull");
+        var plan = await Saved("Back", "Barbell Row", "Cable Lat Pulldown", "Rope Cable Face Pull");
         var cut = Render<PlanEdit>(p => p.Add(x => x.Id, plan.Id));
 
         DragRow(cut, 0, 120, release: false);
-        Assert.Equal(["Lat Pulldown", "Face Pull", "Barbell Row"], Rows(cut));
+        Assert.Equal(["Cable Lat Pulldown", "Rope Cable Face Pull", "Barbell Row"], Rows(cut));
         Assert.Contains("translateY", cut.FindAll("[data-testid=plan-exercise]")[2].GetAttribute("style"));
 
         cut.Find("[data-testid=plan-exercises]").PointerCancel(new PointerEventArgs { PointerId = 1 });
-        Assert.Equal(["Barbell Row", "Lat Pulldown", "Face Pull"], Rows(cut));
+        Assert.Equal(["Barbell Row", "Cable Lat Pulldown", "Rope Cable Face Pull"], Rows(cut));
     }
 
     [Fact]
     public async Task UnsavedEdits_DoNotChangePlan()
     {
-        var plan = await Saved("Back", "Barbell Row", "Lat Pulldown");
+        var plan = await Saved("Back", "Barbell Row", "Cable Lat Pulldown");
         var cut = Render<PlanEdit>(p => p.Add(x => x.Id, plan.Id));
 
         DragRow(cut, 1, -60);
@@ -145,7 +145,7 @@ public class PlanEditTests : AppTestContext
     public async Task Settings_ListsPlansAndArchivedGroup()
     {
         var active = await Saved("Chest day", "Dumbbell Fly", "Cable Chest Press");
-        var old = await Plans.SaveAsync((await Saved("Old split", "Squat")) with { IsArchived = true });
+        var old = await Plans.SaveAsync((await Saved("Old split", "Barbell Squat")) with { IsArchived = true });
 
         var cut = Render<Settings>();
 

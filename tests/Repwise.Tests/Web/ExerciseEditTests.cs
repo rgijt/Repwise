@@ -50,19 +50,19 @@ public class ExerciseEditTests : AppTestContext
     public async Task Save_DuplicateName_ShowsError()
     {
         var cut = Render<ExerciseEdit>();
-        cut.Find("[data-testid=ex-name]").Change("bench press");
+        cut.Find("[data-testid=ex-name]").Change("barbell bench press");
         cut.Find("[data-testid=add-target]").Click();
 
         cut.Find("[data-testid=save-exercise]").Click();
 
         Assert.NotEmpty(cut.FindAll("[data-testid=ex-error]"));
-        Assert.Single(await Exercises.GetAllAsync(), e => e.Name.Equals("Bench Press", StringComparison.OrdinalIgnoreCase));
+        Assert.Single(await Exercises.GetAllAsync(), e => e.Name.Equals("Barbell Bench Press", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
     public async Task Edit_ExistingSeed_ChangesMapping()
     {
-        var id = ExerciseId("Bench Press");
+        var id = ExerciseId("Barbell Bench Press");
         var cut = Render<ExerciseEdit>(p => p.Add(x => x.Id, id));
 
         Assert.Equal(3, cut.FindAll("[data-testid=target-muscle]").Count);
@@ -76,7 +76,7 @@ public class ExerciseEditTests : AppTestContext
     [Fact]
     public async Task Archive_TogglesArchived()
     {
-        var id = ExerciseId("Squat");
+        var id = ExerciseId("Barbell Squat");
         var cut = Render<ExerciseEdit>(p => p.Add(x => x.Id, id));
 
         cut.Find("[data-testid=archive-exercise]").Click();

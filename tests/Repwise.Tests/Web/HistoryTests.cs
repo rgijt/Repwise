@@ -12,15 +12,15 @@ public class HistoryTests : AppTestContext
     {
         var older = await Workouts.CreatePastAsync(Time.GetUtcNow().AddDays(-7));
         var newer = await Workouts.CreatePastAsync(Time.GetUtcNow().AddDays(-1));
-        await Workouts.AddSetAsync(newer.Id, ExerciseId("Squat"), 100, 5, false);
-        await Workouts.AddSetAsync(newer.Id, ExerciseId("Squat"), 100, 5, false);
+        await Workouts.AddSetAsync(newer.Id, ExerciseId("Barbell Squat"), 100, 5, false);
+        await Workouts.AddSetAsync(newer.Id, ExerciseId("Barbell Squat"), 100, 5, false);
 
         var cut = Render<History>();
 
         var rows = cut.FindAll("[data-testid=history-row]");
         Assert.Equal(2, rows.Count);
         Assert.Equal($"history/{newer.Id}", rows[0].GetAttribute("href"));
-        Assert.Contains("Squat", rows[0].TextContent);
+        Assert.Contains("Barbell Squat", rows[0].TextContent);
         Assert.Contains("2 sets", rows[0].TextContent);
         Assert.Equal($"history/{older.Id}", rows[1].GetAttribute("href"));
     }
@@ -75,7 +75,7 @@ public class HistoryTests : AppTestContext
     public async Task WorkoutDetail_ShowsEditorForPastWorkoutSets()
     {
         var w = await Workouts.CreatePastAsync(Time.GetUtcNow().AddDays(-2));
-        await Workouts.AddSetAsync(w.Id, ExerciseId("Bench Press"), 80, 8, false);
+        await Workouts.AddSetAsync(w.Id, ExerciseId("Barbell Bench Press"), 80, 8, false);
 
         var cut = Render<WorkoutDetail>(p => p.Add(x => x.Id, w.Id));
 

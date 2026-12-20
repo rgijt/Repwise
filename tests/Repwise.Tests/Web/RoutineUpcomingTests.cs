@@ -16,7 +16,7 @@ public class RoutineUpcomingTests : AppTestContext
 
     private Task<WorkoutPlan> Plan(string name, bool archived = false) => Plans.SaveAsync(new WorkoutPlan
     {
-        Id = Guid.NewGuid(), Name = name, IsArchived = archived, ExerciseIds = [ExerciseId("Squat")],
+        Id = Guid.NewGuid(), Name = name, IsArchived = archived, ExerciseIds = [ExerciseId("Barbell Squat")],
     });
 
     private WorkoutPlan _chest = null!, _legs = null!;
