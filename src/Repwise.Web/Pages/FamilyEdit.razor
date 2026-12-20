@@ -93,8 +93,8 @@ else
                 {
                     <li data-testid="variation-row" class="flex min-h-12 items-center justify-between gap-2 px-4 py-2">
                         <span data-testid="variation-name">@NameOf(v)</span>
-                        <button type="button" data-testid="remove-variation" @onclick="() => Remove(v)"
-                                class="min-h-10 rounded-xl border border-stone-700 px-3 text-sm text-stone-300">Remove</button>
+                        <button type="button" data-testid="remove-variation" aria-label="Remove" @onclick="() => Remove(v)"
+                                class="h-10 w-10 shrink-0 rounded-xl border border-stone-700 text-stone-400">✕</button>
                     </li>
                 }
             </ul>

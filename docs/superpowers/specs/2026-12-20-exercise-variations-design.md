@@ -149,7 +149,7 @@ Variations
 
 - The adder row: pick the equipment. The attachment picker appears only for Cable. The single-arm checkbox appears only where it's allowed. "+ Add" adds the generated name to the list, and duplicates are refused with a message. Names in the list update live while the family name is typed.
 - At least one variation and at least one primary muscle are required. Save writes the family and every variation together (`PutMany`).
-- Every variation has one **Remove** button; there is no Archive button (owner's decision, 2026-12-20). On Save, a removed variation with logged sets or plan references (or one that was already archived) is archived, so its history stays visible; one with no history is deleted (soft delete); an unsaved new row is just dropped. Archived variations are not listed on the edit screen. Adding a variation whose parts match a removed one brings that one back (same id, history linked) instead of creating a new one.
+- Every variation has one ✕ (Remove) button; there is no Archive button (owner's decision, 2026-12-20). On Save, a removed variation with logged sets or plan references (or one that was already archived) is archived, so its history stays visible; one with no history is deleted (soft delete); an unsaved new row is just dropped. Archived variations are not listed on the edit screen. Adding a variation whose parts match a removed one brings that one back (same id, history linked) instead of creating a new one.
 - An existing variation's parts can't be changed after creation (it would silently rewrite what past sets meant). The owner adds a new variation instead.
 - Settings → Exercises lists families (with a variation count). "+ New exercise" opens the new-family screen.
 
