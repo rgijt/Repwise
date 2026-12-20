@@ -1,7 +1,7 @@
 <div data-testid="routine-home" class="space-y-3">
     <a data-testid="next-days" href="@TabHref("upcoming")" class="block rounded-2xl bg-stone-900 p-3 active:bg-stone-800">
         <h2 class="flex items-baseline justify-between text-xs font-semibold uppercase tracking-wider text-stone-400">
-            Next 5 days <span class="normal-case tracking-normal text-accent-400">Upcoming ›</span>
+            Next @DaysShown days <span class="normal-case tracking-normal text-accent-400">Upcoming ›</span>
         </h2>
         @if (Routine.StartDate is null)
         {
@@ -13,19 +13,7 @@
         }
         else
         {
-            <ol class="mt-2 grid grid-cols-5 gap-1.5">
-                @foreach (var day in _days)
-                {
-                    <li data-testid="next-day" class="relative min-w-0 rounded-xl bg-stone-800 px-1.5 py-2 text-xs @(day.Date == Today ? "ring-2 ring-accent-400" : "")">
-                        <span data-testid="next-day-label" class="block text-stone-400">@(day.Date == Today ? "Today" : day.Date.ToString("ddd"))</span>
-                        <span data-testid="next-day-what" class="block truncate font-semibold @(day.Kind == RoutineDayKind.Train && PlanExists(day.PlanId) ? "" : "text-stone-400")">@What(day)</span>
-                        @if (day.IsChanged)
-                        {
-                            <span data-testid="next-day-changed" aria-label="changed" class="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-accent-400"></span>
-                        }
-                    </li>
-                }
-            </ol>
+            <div class="mt-2"><RoutineDayStrip Routine="Routine" Plans="Plans" Today="Today" Days="DaysShown" /></div>
         }
     </a>
 
@@ -85,26 +73,4 @@
     [Parameter, EditorRequired] public RoutineOverviewReport Report { get; set; } = null!;
     /// <summary>Tab name → link to that detail view (keeps where the page was opened from).</summary>
     [Parameter, EditorRequired] public Func<string, string> TabHref { get; set; } = null!;
-
-    private List<RoutineDay> _days = [];
-
-    protected override void OnParametersSet()
-    {
-        _days = [];
-        if (Routine.StartDate is not { } start) return;
-        var from = start > Today ? start : Today;
-        for (var i = 0; i < DaysShown; i++)
-        {
-            if (RoutineSchedule.Resolve(Routine, from.AddDays(i)) is { } day) _days.Add(day);
-        }
-    }
-
-    private bool PlanExists(Guid? id) => id is { } pid && Plans.ContainsKey(pid);
-
-    private string What(RoutineDay day) => day.Kind switch
-    {
-        RoutineDayKind.Skipped => "Skipped",
-        RoutineDayKind.Rest => "Rest",
-        _ => day.PlanId is { } id && Plans.TryGetValue(id, out var p) ? p.Name : "Plan removed",
-    };
 }

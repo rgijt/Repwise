@@ -54,7 +54,7 @@ public class RoutineStartTests : AppTestContext
         await Routine(1, legs.Id);
 
         var cut = Render<WorkoutPage>();
-        cut.Find("[data-testid=other-workout]").Click();
+        cut.Find("[data-testid=plans-toggle]").Click();
 
         var listed = cut.FindAll("[data-testid=start-plan]").Select(b => b.TextContent).ToList();
         Assert.Single(listed);
@@ -70,8 +70,8 @@ public class RoutineStartTests : AppTestContext
 
         var cut = Render<WorkoutPage>();
 
-        Assert.Contains("· empty", cut.Find("[data-testid=other-workout]").TextContent);
-        cut.Find("[data-testid=other-workout]").Click();
+        Assert.Contains("Empty workout", cut.Find("[data-testid=plans-toggle]").TextContent);
+        cut.Find("[data-testid=plans-toggle]").Click();
 
         Assert.Empty(cut.FindAll("[data-testid=start-plan]"));
         Assert.Equal("Empty workout", cut.Find("[data-testid=start-workout]").TextContent.Trim());
@@ -79,7 +79,7 @@ public class RoutineStartTests : AppTestContext
     }
 
     [Fact]
-    public async Task RestDay_ShowsRest_AndAllPlans()
+    public async Task RestDay_ShowsRest_AndFoldedPlans()
     {
         var legs = await Plan("Legs A");
         await Plan("Chest A");
@@ -87,8 +87,10 @@ public class RoutineStartTests : AppTestContext
 
         var cut = Render<WorkoutPage>();
 
-        Assert.Contains("Rest day · Day 2 of PPL", cut.Find("[data-testid=today-rest]").TextContent);
+        Assert.Equal("Rest day", cut.Find("[data-testid=today-rest]").TextContent.Trim());
         Assert.Empty(cut.FindAll("[data-testid=start-today]"));
+        Assert.Empty(cut.FindAll("[data-testid=start-plan]"));
+        cut.Find("[data-testid=plans-toggle]").Click();
         Assert.Equal(2, cut.FindAll("[data-testid=start-plan]").Count);
     }
 
@@ -175,7 +177,7 @@ public class RoutineStartTests : AppTestContext
 
         var cut = Render<WorkoutPage>();
 
-        Assert.Contains("Plan removed · Day 3 of PPL", cut.Find("[data-testid=today-rest]").TextContent);
+        Assert.Equal("Plan removed", cut.Find("[data-testid=today-rest]").TextContent.Trim());
         Assert.Empty(cut.FindAll("[data-testid=start-today]"));
     }
 
@@ -191,12 +193,16 @@ public class RoutineStartTests : AppTestContext
 
         Assert.Empty(cut.FindAll("[data-testid=start-plan]"));
         Assert.Empty(cut.FindAll("[data-testid=start-workout]"));
-        Assert.Contains("2 plans or empty", cut.Find("[data-testid=other-workout]").TextContent);
+        Assert.Contains("2 plans or empty workout", cut.Find("[data-testid=plans-toggle]").TextContent);
 
-        cut.Find("[data-testid=other-workout]").Click();
+        cut.Find("[data-testid=plans-toggle]").Click();
 
         Assert.Equal(2, cut.FindAll("[data-testid=start-plan]").Count);
-        Assert.Empty(cut.FindAll("[data-testid=other-workout]"));
+        Assert.Equal("true", cut.Find("[data-testid=plans-toggle]").GetAttribute("aria-expanded"));
+
+        cut.Find("[data-testid=plans-toggle]").Click();
+
+        Assert.Empty(cut.FindAll("[data-testid=start-plan]"));
     }
 
     [Fact]
@@ -209,7 +215,7 @@ public class RoutineStartTests : AppTestContext
 
         var cut = Render<WorkoutPage>();
 
-        var days = cut.FindAll("[data-testid=upcoming-day]")
+        var days = cut.FindAll("[data-testid=next-day]")
             .Select(d => System.Text.RegularExpressions.Regex.Replace(d.TextContent, @"\s+", " ").Trim()).ToList();
         Assert.Equal(["Sat Rest", "Sun Push A", "Mon Legs A", "Tue Rest"], days);
     }
@@ -228,7 +234,7 @@ public class RoutineStartTests : AppTestContext
         Assert.Contains("Done for today", cut.Find("[data-testid=today-done]").TextContent);
         Assert.Contains("Legs A", CardText(cut));
         Assert.DoesNotContain("Last workout", cut.Markup);
-        cut.Find("[data-testid=other-workout]").Click();
+        cut.Find("[data-testid=plans-toggle]").Click();
         Assert.Single(cut.FindAll("[data-testid=start-plan]"));
     }
 
@@ -256,6 +262,7 @@ public class RoutineStartTests : AppTestContext
 
         Assert.Empty(cut.FindAll("[data-testid=today-card]"));
         Assert.Single(cut.FindAll("[data-testid=start-plan]"));
+        Assert.Equal("true", cut.Find("[data-testid=plans-toggle]").GetAttribute("aria-expanded"));
     }
 
     [Fact]
