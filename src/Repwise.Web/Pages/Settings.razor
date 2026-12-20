@@ -58,7 +58,7 @@
     }
     else
     {
-        <ItemList TItem="WorkoutPlan" Items="_plans.Where(p => !p.IsArchived).ToList()" Label="p => p.Name">
+        <ItemList Divided TItem="WorkoutPlan" Items="_plans.Where(p => !p.IsArchived).ToList()" Label="p => p.Name">
             @PlanRow(context.Item)
         </ItemList>
     }
@@ -67,7 +67,7 @@
         <details data-testid="archived-plans" class="rounded-2xl bg-stone-900">
             <summary class="flex min-h-12 cursor-pointer items-center px-4 text-sm text-stone-400">Archived (@_plans.Count(p => p.IsArchived))</summary>
             <div class="border-t border-stone-800">
-                <ItemList TItem="WorkoutPlan" Items="_plans.Where(p => p.IsArchived).ToList()" Label="p => p.Name">
+                <ItemList Divided TItem="WorkoutPlan" Items="_plans.Where(p => p.IsArchived).ToList()" Label="p => p.Name">
                     @PlanRow(context.Item)
                 </ItemList>
             </div>
@@ -86,7 +86,7 @@
     }
     else
     {
-        <ItemList TItem="Routine" Items="_routines.ToList()" Label="r => r.Name">
+        <ItemList Divided TItem="Routine" Items="_routines.ToList()" Label="r => r.Name">
             @{ var routine = context.Item; }
             <a data-testid="routine-row" href="routine/@routine.Id?from=settings" class="flex h-full min-w-0 flex-1 items-center justify-between gap-2 px-3">
                 <span class="min-w-0 truncate">@routine.Name</span>
@@ -101,7 +101,7 @@
         <h2 class="text-lg font-semibold">Exercises</h2>
         <a href="settings/families/new" class="flex min-h-12 items-center rounded-xl border border-stone-700 px-4 text-sm font-semibold">+ New exercise</a>
     </div>
-    <ItemList TItem="ExerciseFamily" Items="_families.Where(f => !IsRemoved(f)).ToList()" Label="f => f.Name">
+    <ItemList Divided TItem="ExerciseFamily" Items="_families.Where(f => !IsRemoved(f)).ToList()" Label="f => f.Name">
         @FamilyRow(context.Item, DisplayNames.Count(ActiveVariations(context.Item), "variation"))
     </ItemList>
     @if (_families.Any(IsRemoved))
@@ -109,7 +109,7 @@
         <details data-testid="removed-families" class="rounded-2xl bg-stone-900">
             <summary class="flex min-h-12 cursor-pointer items-center px-4 text-sm text-stone-400">Removed exercises (@_families.Count(IsRemoved))</summary>
             <div class="border-t border-stone-800">
-                <ItemList TItem="ExerciseFamily" Items="_families.Where(f => IsRemoved(f)).ToList()" Label="f => f.Name">
+                <ItemList Divided TItem="ExerciseFamily" Items="_families.Where(f => IsRemoved(f)).ToList()" Label="f => f.Name">
                     @FamilyRow(context.Item, $"{ArchivedVariations(context.Item)} archived")
                 </ItemList>
             </div>

@@ -134,6 +134,21 @@ public class SettingsTests : AppTestContext
     }
 
     [Fact]
+    public async Task Settings_Lists_HaveDividerLines()
+    {
+        var cut = await RenderWithEverything();
+
+        foreach (var id in new[] { "plan-row", "routine-row", "family-row" })
+        {
+            var rows = cut.FindAll($"[data-testid={id}]");
+            Assert.NotEmpty(rows);
+            foreach (var link in rows)
+                Assert.Contains("divide-y divide-stone-800", link.ParentElement!.ParentElement!.ClassName);
+        }
+        Assert.All(cut.FindAll("[data-testid=archived-plans] ol"), o => Assert.Contains("divide-y divide-stone-800", o.ClassName));
+    }
+
+    [Fact]
     public async Task Settings_ListsRoutinesWithStatus()
     {
         using var _ = new Repwise.Tests.Support.CultureScope("en-GB");
