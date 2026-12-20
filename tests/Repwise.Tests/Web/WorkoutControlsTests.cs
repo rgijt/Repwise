@@ -9,8 +9,8 @@ public class WorkoutControlsTests : AppTestContext
     private async Task<IRenderedComponent<WorkoutPage>> WorkoutWithBench(int sets)
     {
         var w = await Workouts.StartAsync();
-        await Workouts.AddExerciseAsync(w.Id, ExerciseId("Bench Press"));
-        for (var i = 0; i < sets; i++) await Workouts.AddSetAsync(w.Id, ExerciseId("Bench Press"), 80, 8, false);
+        await Workouts.AddExerciseAsync(w.Id, ExerciseId("Barbell Bench Press"));
+        for (var i = 0; i < sets; i++) await Workouts.AddSetAsync(w.Id, ExerciseId("Barbell Bench Press"), 80, 8, false);
         return Render<WorkoutPage>();
     }
 

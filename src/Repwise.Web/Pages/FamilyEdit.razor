@@ -1,0 +1,254 @@
+@page "/settings/families/new"
+@page "/settings/families/{Id:guid}"
+@using System.Globalization
+@inject IExerciseFamilyRepository FamilyRepo
+@inject IWorkoutRepository WorkoutRepo
+@inject IPlanRepository PlanRepo
+@inject NavigationManager Nav
+@inject TimeProvider Time
+
+<PageTitle>Exercise · Repwise</PageTitle>
+
+<a href="settings" class="mb-2 inline-flex min-h-10 items-center text-sm text-stone-400">‹ Settings</a>
+<h1 class="mb-4 text-2xl font-bold">@(_family is null ? "New exercise" : _family.Name)</h1>
+
+@if (Id is not null && _family is null)
+{
+    <p class="text-stone-500">@(_loaded ? "Exercise not found." : "Loading…")</p>
+}
+else
+{
+    <div class="space-y-4">
+        <label class="block">
+            <span class="text-xs font-medium uppercase tracking-wide text-stone-400">Name</span>
+            <input data-testid="fam-name" type="text" value="@_name" @oninput="e => _name = e.Value?.ToString() ?? string.Empty"
+                   class="mt-1 h-12 w-full rounded-xl border border-stone-700 bg-stone-800 px-3 text-base" />
+        </label>
+
+        <div>
+            <span class="text-xs font-medium uppercase tracking-wide text-stone-400">Muscles trained</span>
+            <ul class="mt-1 space-y-2">
+                @for (var i = 0; i < _targets.Count; i++)
+                {
+                    var row = _targets[i];
+                    <li class="flex gap-2">
+                        <select data-testid="target-muscle" value="@row.Muscle" @onchange="e => row.Muscle = Enum.Parse<Muscle>(e.Value!.ToString()!)"
+                                class="h-12 min-w-0 flex-1 rounded-xl border border-stone-700 bg-stone-800 px-2 text-base">
+                            @foreach (var m in Enum.GetValues<Muscle>())
+                            {
+                                <option value="@m">@DisplayNames.Of(m)</option>
+                            }
+                        </select>
+                        <select data-testid="target-kind" value="@row.Factor.ToString("0.0", CultureInfo.InvariantCulture)"
+                                @onchange="e => row.Factor = decimal.Parse(e.Value!.ToString()!, CultureInfo.InvariantCulture)"
+                                class="h-12 w-32 rounded-xl border border-stone-700 bg-stone-800 px-2 text-base">
+                            <option value="1.0">Primary</option>
+                            <option value="0.5">Secondary</option>
+                        </select>
+                        <button type="button" data-testid="remove-target" aria-label="Remove" @onclick="() => _targets.Remove(row)"
+                                class="h-12 w-12 rounded-xl border border-stone-700 text-stone-400">✕</button>
+                    </li>
+                }
+            </ul>
+            <button type="button" data-testid="add-target" @onclick="AddTarget"
+                    class="mt-2 min-h-12 w-full rounded-xl border border-dashed border-stone-700 text-stone-300">+ Add muscle</button>
+            <p class="mt-1 text-xs text-stone-500">Primary counts as 1 set, secondary as ½ set.</p>
+        </div>
+
+        <div class="space-y-2">
+            <span class="text-xs font-medium uppercase tracking-wide text-stone-400">Variations</span>
+            <div class="space-y-3 rounded-2xl bg-stone-900 p-3">
+                <label class="flex items-center gap-3">
+                    <span class="w-24 shrink-0 text-sm text-stone-400">Attachment</span>
+                    <select data-testid="var-attachment" value="@(_addAttachment?.ToString() ?? "")" @onchange="AttachmentChanged"
+                            class="h-12 min-w-0 flex-1 rounded-xl border border-stone-700 bg-stone-800 px-2 text-base">
+                        <option value="">@EquipmentInfo.Label((Attachment?)null)</option>
+                        @foreach (var a in Enum.GetValues<Attachment>())
+                        {
+                            <option value="@a">@EquipmentInfo.Label(a)</option>
+                        }
+                    </select>
+                </label>
+                <label class="flex items-center gap-3">
+                    <span class="w-24 shrink-0 text-sm text-stone-400">Equipment</span>
+                    <select data-testid="var-equipment" value="@_addEquipment" @onchange="EquipmentChanged"
+                            class="h-12 min-w-0 flex-1 rounded-xl border border-stone-700 bg-stone-800 px-2 text-base">
+                        @foreach (var eq in EquipmentInfo.UiOrder)
+                        {
+                            <option value="@eq">@EquipmentInfo.Label(eq)</option>
+                        }
+                    </select>
+                </label>
+                <label class="flex min-h-12 items-center gap-3">
+                    <span class="w-24 shrink-0 text-sm text-stone-400">@VariationName.UnilateralLabel(Targets())</span>
+                    <input data-testid="var-single" type="checkbox" checked="@_addSingle" @onchange="SingleChanged"
+                           class="h-6 w-6 accent-accent-400" />
+                </label>
+                <button type="button" data-testid="add-variation" @onclick="AddVariation"
+                        class="min-h-12 w-full rounded-xl border border-stone-700 px-4 text-left text-sm font-semibold">+ Add @NameOf(new VariationRow(null, _addEquipment, _addAttachment, _addSingle))</button>
+            </div>
+
+            <ul class="divide-y divide-stone-800 rounded-2xl bg-stone-900">
+                @foreach (var v in _variations.Where(v => !v.Removed))
+                {
+                    <li data-testid="variation-row" class="flex min-h-12 items-center justify-between gap-2 px-4 py-2">
+                        <span data-testid="variation-name">@NameOf(v)</span>
+                        <button type="button" data-testid="remove-variation" aria-label="Remove" @onclick="() => Remove(v)"
+                                class="h-10 w-10 shrink-0 rounded-xl border border-stone-700 text-stone-400">✕</button>
+                    </li>
+                }
+            </ul>
+        </div>
+
+        @if (_error is not null)
+        {
+            <p data-testid="fam-error" class="text-sm text-red-400">@_error</p>
+        }
+
+        <button type="button" data-testid="save-family" @onclick="Save"
+                class="min-h-14 w-full rounded-xl bg-accent-400 text-lg font-bold text-stone-950">Save</button>
+    </div>
+}
+
+@code {
+    [Parameter] public Guid? Id { get; set; }
+
+    private sealed class TargetRow(Muscle muscle, decimal factor)
+    {
+        public Muscle Muscle { get; set; } = muscle;
+        public decimal Factor { get; set; } = factor;
+    }
+
+    private sealed class VariationRow(Exercise? existing, Equipment equipment, Attachment? attachment, bool singleArm)
+    {
+        public Exercise? Existing { get; } = existing;
+        public Equipment Equipment { get; } = equipment;
+        public Attachment? Attachment { get; } = attachment;
+        public bool SingleArm { get; } = singleArm;
+        /// <summary>Gone from the list. On save: archived when it has history (or already was), otherwise deleted.</summary>
+        public bool Removed { get; set; } = existing?.IsArchived ?? false;
+        public bool Used { get; set; }
+    }
+
+    private bool _loaded;
+    private ExerciseFamily? _family;
+    private string _name = "";
+    private List<TargetRow> _targets = [];
+    private List<VariationRow> _variations = [];
+    private Equipment _addEquipment = EquipmentInfo.UiOrder[0];
+    private Attachment? _addAttachment;
+    private bool _addSingle;
+    private string? _error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Id is { } id)
+        {
+            _family = await FamilyRepo.GetAsync(id);
+            if (_family is not null)
+            {
+                _name = _family.Name;
+                _targets = _family.Targets.Select(t => new TargetRow(t.Muscle, t.Factor)).ToList();
+                var existing = await FamilyRepo.GetVariationsAsync(id);
+                var sets = await WorkoutRepo.GetAllSetsAsync();
+                var workouts = await WorkoutRepo.GetAllAsync();
+                var plans = await PlanRepo.GetAllAsync(includeArchived: true);
+                _variations = existing.Select(e => new VariationRow(e, e.Equipment, e.Attachment, e.SingleArm)
+                {
+                    Used = ExerciseUsage.IsUsed(e.Id, sets, workouts, plans),
+                }).ToList();
+            }
+        }
+        _loaded = true;
+    }
+
+    private IReadOnlyList<MuscleTarget> Targets() => _targets.Select(t => new MuscleTarget(t.Muscle, t.Factor)).ToList();
+
+    private string NameOf(VariationRow v) => VariationName.For(_name, Targets(), v.Equipment, v.Attachment, v.SingleArm);
+
+    private void AddTarget()
+    {
+        var unused = Enum.GetValues<Muscle>().FirstOrDefault(m => _targets.All(t => t.Muscle != m));
+        _targets.Add(new TargetRow(unused, _targets.Any(t => t.Factor >= 1.0m) ? 0.5m : 1.0m));
+    }
+
+    private void EquipmentChanged(ChangeEventArgs e)
+    {
+        _addEquipment = Enum.Parse<Equipment>(e.Value!.ToString()!);
+        if (_addEquipment != Equipment.Cable) _addAttachment = null;
+        if (!EquipmentInfo.AllowsSingleArm(_addEquipment)) _addSingle = false;
+    }
+
+    private void SingleChanged(ChangeEventArgs e)
+    {
+        _addSingle = (bool)e.Value!;
+        if (_addSingle && !EquipmentInfo.AllowsSingleArm(_addEquipment)) _addEquipment = Equipment.Dumbbell;
+    }
+
+    private void AttachmentChanged(ChangeEventArgs e)
+    {
+        var value = e.Value?.ToString();
+        _addAttachment = string.IsNullOrEmpty(value) ? null : Enum.Parse<Attachment>(value);
+        if (_addAttachment is not null) _addEquipment = Equipment.Cable;
+    }
+
+    private void AddVariation()
+    {
+        var removed = _variations.FirstOrDefault(v => v.Removed
+            && v.Equipment == _addEquipment && v.Attachment == _addAttachment && v.SingleArm == _addSingle);
+        if (removed is not null)
+        {
+            removed.Removed = false;
+            _error = null;
+            return;
+        }
+        var row = new VariationRow(null, _addEquipment, _addAttachment, _addSingle);
+        var name = NameOf(row);
+        if (_variations.Any(v => !v.Removed && (v.Equipment == row.Equipment && v.Attachment == row.Attachment && v.SingleArm == row.SingleArm
+                                                || string.Equals(NameOf(v), name, StringComparison.OrdinalIgnoreCase))))
+        {
+            _error = $"“{name}” is listed twice.";
+            return;
+        }
+        _error = null;
+        _variations.Add(row);
+    }
+
+    private void Remove(VariationRow v)
+    {
+        if (v.Existing is null) _variations.Remove(v);
+        else v.Removed = true;
+    }
+
+    private async Task Save()
+    {
+        var targets = Targets();
+        var now = Time.GetUtcNow();
+        var family = _family is not null
+            ? _family with { Name = _name, Targets = targets }
+            : new ExerciseFamily { Id = Guid.NewGuid(), Name = _name, Targets = targets, IsCustom = true };
+        var variations = _variations.Select(v => v.Existing is { } e
+            ? !v.Removed ? e with { IsArchived = false }
+              : v.Used || e.IsArchived ? e with { IsArchived = true }
+              : e with { DeletedAt = now }
+            : new Exercise
+            {
+                Id = Guid.NewGuid(),
+                Name = NameOf(v),
+                Equipment = v.Equipment,
+                Attachment = v.Attachment,
+                SingleArm = v.SingleArm,
+                IsCustom = true,
+            }).ToList();
+        try
+        {
+            await FamilyRepo.SaveAsync(family, variations);
+        }
+        catch (FamilyValidationException ex)
+        {
+            _error = ex.Message;
+            return;
+        }
+        Nav.NavigateTo("settings");
+    }
+}

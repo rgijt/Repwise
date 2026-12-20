@@ -14,16 +14,22 @@ public class SettingsTests : AppTestContext
         cut.FindComponent<InputFile>().UploadFiles(InputFileContent.CreateFromText(text, "backup.json"));
 
     [Fact]
-    public async Task Settings_ListsExercises_ArchivedOnesMarked()
+    public async Task Settings_ListsFamilies_WithVariationCount()
     {
-        var bench = (await Exercises.GetAsync(ExerciseId("Bench Press")))!;
+        var bench = (await Exercises.GetAsync(ExerciseId("Barbell Bench Press")))!;
         await Exercises.SaveAsync(bench with { IsArchived = true });
+
+        var hammerId = ExerciseId("Dumbbell Hammer Curl");
+        await Exercises.SaveAsync((await Exercises.GetAsync(hammerId))! with { IsArchived = true });
 
         var cut = Render<Settings>();
 
-        var rows = cut.FindAll("[data-testid=exercise-row]");
-        Assert.Equal(SeedExercises.All.Count, rows.Count);
-        Assert.Contains("archived", rows.Single(r => r.QuerySelector("span")!.TextContent == "Bench Press").TextContent);
+        var rows = cut.FindAll("[data-testid=family-row]");
+        Assert.Equal((await Families.GetAllAsync()).Count, rows.Count);
+        var hammer = rows.Single(r => r.QuerySelector("span")!.TextContent == "Hammer Curl");
+        Assert.Contains("5 variations", hammer.TextContent);
+        Assert.EndsWith($"settings/families/{(await Families.GetAllAsync()).Single(f => f.Name == "Hammer Curl").Id}", hammer.GetAttribute("href"));
+        Assert.Equal("settings/families/new", cut.Find("a[href='settings/families/new']").GetAttribute("href"));
     }
 
     [Fact]

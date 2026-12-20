@@ -1,4 +1,5 @@
 @inject IExerciseRepository ExerciseRepo
+@inject IExerciseFamilyRepository FamilyRepo
 @inject IWorkoutRepository WorkoutRepo
 
 <div class="fixed inset-0 z-50 flex flex-col bg-stone-950" role="dialog" aria-label="Pick an exercise">
@@ -12,14 +13,18 @@
     <div class="flex-1 overflow-y-auto p-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
         @if (!string.IsNullOrWhiteSpace(_query))
         {
-            var matches = _all.Where(e => e.Name.Contains(_query.Trim(), StringComparison.CurrentCultureIgnoreCase)).ToList();
-            @if (matches.Count == 0)
+            var groups = PickerGroups.Build(_families, _all, _query);
+            @if (groups.Count == 0)
             {
                 <p class="p-3 text-stone-400">No exercise called “@_query”.</p>
             }
-            @foreach (var e in matches)
+            @foreach (var group in groups)
             {
-                @Item(e)
+                <h2 data-testid="picker-family-header" class="px-2 pb-1 pt-4 text-xs font-semibold uppercase tracking-wide text-stone-500">@group.Family.Name</h2>
+                @foreach (var e in group.Variations)
+                {
+                    @Item(e)
+                }
             }
         }
         else
@@ -32,16 +37,35 @@
                     @Item(e)
                 }
             }
-            @foreach (var group in _all.GroupBy(PrimaryBodyPart).OrderBy(g => g.Key))
+            @foreach (var part in PickerGroups.Build(_families, _all, "").GroupBy(g => PrimaryBodyPart(g.Family)).OrderBy(g => g.Key))
             {
-                <h2 class="px-2 pb-1 pt-4 text-xs font-semibold uppercase tracking-wide text-stone-500">@group.Key</h2>
-                @foreach (var e in group)
+                <h2 class="px-2 pb-1 pt-4 text-xs font-semibold uppercase tracking-wide text-stone-500">@part.Key</h2>
+                @foreach (var group in part)
                 {
-                    @Item(e)
+                    @if (group.Variations.Count == 1)
+                    {
+                        @Item(group.Variations[0])
+                    }
+                    else
+                    {
+                        var open = _expanded.Contains(group.Family.Id);
+                        <button type="button" data-testid="picker-family" aria-expanded="@(open ? "true" : "false")" @onclick="() => Toggle(group.Family.Id)"
+                                class="flex min-h-12 w-full items-center justify-between rounded-xl px-3 text-left text-base active:bg-stone-800">
+                            <span>@group.Family.Name</span>
+                            <span class="text-sm text-stone-500">@group.Variations.Count</span>
+                        </button>
+                        @if (open)
+                        {
+                            @foreach (var e in group.Variations)
+                            {
+                                <div class="pl-4">@Item(e)</div>
+                            }
+                        }
+                    }
                 }
             }
         }
-        <a href="settings/exercises/new" class="mt-4 flex min-h-12 items-center justify-center rounded-xl border border-dashed border-stone-700 text-stone-300">
+        <a href="settings/families/new" class="mt-4 flex min-h-12 items-center justify-center rounded-xl border border-dashed border-stone-700 text-stone-300">
             + Add custom exercise
         </a>
     </div>
@@ -54,11 +78,14 @@
     private const int RecentCount = 5;
     private string _query = "";
     private List<Exercise> _all = [];
+    private List<ExerciseFamily> _families = [];
+    private readonly HashSet<Guid> _expanded = [];
     private List<Exercise> _recent = [];
 
     protected override async Task OnInitializedAsync()
     {
         _all = (await ExerciseRepo.GetAllAsync()).ToList();
+        _families = (await FamilyRepo.GetAllAsync()).ToList();
         var byId = _all.ToDictionary(e => e.Id);
         var workoutsNewestFirst = (await WorkoutRepo.GetAllAsync()).Select((w, i) => (w.Id, i)).ToDictionary(x => x.Id, x => x.i);
         _recent = (await WorkoutRepo.GetAllSetsAsync())
@@ -72,8 +99,13 @@
             .ToList();
     }
 
-    private static BodyPart PrimaryBodyPart(Exercise e) =>
-        MuscleGroups.BodyPartOf((e.Targets.FirstOrDefault(t => t.Factor >= 1.0m) ?? e.Targets.FirstOrDefault())?.Muscle ?? Muscle.Abs);
+    private void Toggle(Guid familyId)
+    {
+        if (!_expanded.Add(familyId)) _expanded.Remove(familyId);
+    }
+
+    private static BodyPart PrimaryBodyPart(ExerciseFamily f) =>
+        MuscleGroups.BodyPartOf((f.Targets.FirstOrDefault(t => t.Factor >= 1.0m) ?? f.Targets.FirstOrDefault())?.Muscle ?? Muscle.Abs);
 
     private RenderFragment Item(Exercise e) =>
         @<button type="button" data-testid="picker-item" @onclick="() => OnPicked.InvokeAsync(e)"

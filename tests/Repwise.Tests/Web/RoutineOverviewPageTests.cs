@@ -17,8 +17,8 @@ public class RoutineOverviewPageTests : AppTestContext
 
     private async Task MakePlans()
     {
-        _chest ??= await Plans.SaveAsync(new WorkoutPlan { Id = Guid.NewGuid(), Name = "Chest A", ExerciseIds = [ExerciseId("Bench Press")] });
-        _legs ??= await Plans.SaveAsync(new WorkoutPlan { Id = Guid.NewGuid(), Name = "Legs A", ExerciseIds = [ExerciseId("Squat")] });
+        _chest ??= await Plans.SaveAsync(new WorkoutPlan { Id = Guid.NewGuid(), Name = "Chest A", ExerciseIds = [ExerciseId("Barbell Bench Press")] });
+        _legs ??= await Plans.SaveAsync(new WorkoutPlan { Id = Guid.NewGuid(), Name = "Legs A", ExerciseIds = [ExerciseId("Barbell Squat")] });
     }
 
     /// <summary>Chest A, Legs A, rest; from <paramref name="start"/> (default Thu 17 Dec). Null start = draft.</summary>
@@ -183,8 +183,8 @@ public class RoutineOverviewPageTests : AppTestContext
     {
         using var _ = new CultureScope("en-GB");
         var routine = await Routine();
-        var first = await Log(D(12, 17), _chest, ("Bench Press", 80, 8), ("Bench Press", 80, 8), ("Bench Press", 80, 7));
-        var second = await Log(D(12, 18), _legs, ("Squat", 100, 5));
+        var first = await Log(D(12, 17), _chest, ("Barbell Bench Press", 80, 8), ("Barbell Bench Press", 80, 8), ("Barbell Bench Press", 80, 7));
+        var second = await Log(D(12, 18), _legs, ("Barbell Squat", 100, 5));
 
         var rows = Open(routine, "?tab=history").FindAll("[data-testid=routine-workout]");
 
@@ -192,15 +192,15 @@ public class RoutineOverviewPageTests : AppTestContext
         Assert.Contains("Thursday 17 December 2026", rows[1].TextContent);
         Assert.Contains("Chest A", rows[1].TextContent);
         Assert.Contains("3 sets", rows[1].TextContent);
-        Assert.Contains("Bench Press", rows[1].TextContent);
+        Assert.Contains("Barbell Bench Press", rows[1].TextContent);
     }
 
     [Fact]
     public async Task History_ShowsRoutineDayAndOffPlan()
     {
         var routine = await Routine();
-        await Log(D(12, 17), _chest, ("Bench Press", 80, 8));
-        await Log(D(12, 18), _chest, ("Bench Press", 80, 8));
+        await Log(D(12, 17), _chest, ("Barbell Bench Press", 80, 8));
+        await Log(D(12, 18), _chest, ("Barbell Bench Press", 80, 8));
 
         var rows = Open(routine, "?tab=history").FindAll("[data-testid=routine-workout]");
 
@@ -216,7 +216,7 @@ public class RoutineOverviewPageTests : AppTestContext
     public async Task History_RestDayWorkout_ShowsRest()
     {
         var routine = await Routine(start: D(12, 16));
-        await Log(D(12, 18), _chest, ("Bench Press", 80, 8));
+        await Log(D(12, 18), _chest, ("Barbell Bench Press", 80, 8));
 
         var row = Open(routine, "?tab=history").Find("[data-testid=routine-workout]");
 
@@ -253,13 +253,13 @@ public class RoutineOverviewPageTests : AppTestContext
     {
         using var _ = new CultureScope("en-GB");
         var routine = await Routine();
-        await Log(D(12, 10), _chest, ("Bench Press", 80, 8));
-        await Log(D(12, 17), _chest, ("Bench Press", 80, 8), ("Bench Press", 85, 8));
-        await Log(D(12, 18), _chest, ("Bench Press", 82.5m, 8));
+        await Log(D(12, 10), _chest, ("Barbell Bench Press", 80, 8));
+        await Log(D(12, 17), _chest, ("Barbell Bench Press", 80, 8), ("Barbell Bench Press", 85, 8));
+        await Log(D(12, 18), _chest, ("Barbell Bench Press", 82.5m, 8));
 
         var card = Open(routine, "?tab=exercises").Find("[data-testid=routine-exercise]");
 
-        Assert.Contains("Bench Press", card.TextContent);
+        Assert.Contains("Barbell Bench Press", card.TextContent);
         Assert.Contains("3 sets", card.TextContent);
         var sets = card.QuerySelectorAll("[data-testid=routine-set]");
         Assert.Equal(["Fri 18 Dec · 82.5 kg × 8", "Thu 17 Dec · 85 kg × 8", "Thu 17 Dec · 80 kg × 8"],
@@ -271,9 +271,9 @@ public class RoutineOverviewPageTests : AppTestContext
     public async Task Exercises_PrsOnlyFilter()
     {
         var routine = await Routine();
-        await Log(D(12, 10), _chest, ("Bench Press", 80, 8));
-        await Log(D(12, 17), _chest, ("Bench Press", 80, 8), ("Bench Press", 85, 8), ("Squat", 100, 5));
-        await Log(D(12, 18), _legs, ("Squat", 110, 5), ("Squat", 100, 5));
+        await Log(D(12, 10), _chest, ("Barbell Bench Press", 80, 8));
+        await Log(D(12, 17), _chest, ("Barbell Bench Press", 80, 8), ("Barbell Bench Press", 85, 8), ("Barbell Squat", 100, 5));
+        await Log(D(12, 18), _legs, ("Barbell Squat", 110, 5), ("Barbell Squat", 100, 5));
 
         var cut = Open(routine, "?tab=exercises");
         Assert.Equal(5, cut.FindAll("[data-testid=routine-set]").Count);
@@ -293,11 +293,11 @@ public class RoutineOverviewPageTests : AppTestContext
     public async Task Exercises_NameLinksToLog()
     {
         var routine = await Routine();
-        await Log(D(12, 17), _chest, ("Bench Press", 80, 8));
+        await Log(D(12, 17), _chest, ("Barbell Bench Press", 80, 8));
 
         var link = Open(routine, "?tab=exercises").Find("[data-testid=routine-exercise] a");
 
-        Assert.Equal($"exercises/{ExerciseId("Bench Press")}/log", link.GetAttribute("href"));
+        Assert.Equal($"exercises/{ExerciseId("Barbell Bench Press")}/log", link.GetAttribute("href"));
     }
 
     [Fact]
@@ -314,9 +314,9 @@ public class RoutineOverviewPageTests : AppTestContext
     /// <summary>Chest A (Bench, Incline Bench, Dip), Back A (Deadlift, Back Extension), Arms A (Skull Crusher), rest.</summary>
     private async Task<Routine> SplitRoutine(bool chestTwice = false)
     {
-        var chest = await PlanOf("Chest A", "Bench Press", "Incline Bench Press", "Dip");
-        var back = await PlanOf("Back A", "Deadlift", "Back Extension");
-        var arms = await PlanOf("Arms A", "Skull Crusher");
+        var chest = await PlanOf("Chest A", "Barbell Bench Press", "Barbell Incline Bench Press", "Dip");
+        var back = await PlanOf("Back A", "Barbell Deadlift", "Back Extension");
+        var arms = await PlanOf("Arms A", "Barbell Skull Crusher");
         Guid?[] days = chestTwice ? [chest.Id, back.Id, arms.Id, chest.Id, null] : [chest.Id, back.Id, arms.Id, null];
         return await Routines.SaveAsync(new Routine { Id = Guid.NewGuid(), Name = "Split", StartDate = D(12, 17), Days = days });
     }
@@ -348,12 +348,12 @@ public class RoutineOverviewPageTests : AppTestContext
 
         var triceps = MuscleRow(cut, Muscle.Triceps);
         var link = triceps.QuerySelector("[data-testid=primary-exercise]")!;
-        Assert.Equal("Skull Crusher", link.TextContent.Trim());
-        Assert.Equal($"exercises/{ExerciseId("Skull Crusher")}/log", link.GetAttribute("href"));
-        Assert.Equal("Also: Bench Press, Dip, Incline Bench Press", In(triceps, "also"));
+        Assert.Equal("Barbell Skull Crusher", link.TextContent.Trim());
+        Assert.Equal($"exercises/{ExerciseId("Barbell Skull Crusher")}/log", link.GetAttribute("href"));
+        Assert.Equal("Also: Barbell Bench Press, Barbell Incline Bench Press, Dip", In(triceps, "also"));
         var also = triceps.QuerySelectorAll("[data-testid=also-exercise]");
-        Assert.Equal(["Bench Press", "Dip", "Incline Bench Press"], also.Select(e => e.TextContent.Trim()));
-        Assert.Equal($"exercises/{ExerciseId("Dip")}/log", also[1].GetAttribute("href"));
+        Assert.Equal(["Barbell Bench Press", "Barbell Incline Bench Press", "Dip"], also.Select(e => e.TextContent.Trim()));
+        Assert.Equal($"exercises/{ExerciseId("Dip")}/log", also[2].GetAttribute("href"));
     }
 
     [Fact]
@@ -456,7 +456,7 @@ public class RoutineOverviewPageTests : AppTestContext
     public async Task Exercises_NoEarlierBest_NoBadge()
     {
         var routine = await Routine();
-        await Log(D(12, 17), _chest, ("Bench Press", 80, 8), ("Bench Press", 85, 8));
+        await Log(D(12, 17), _chest, ("Barbell Bench Press", 80, 8), ("Barbell Bench Press", 85, 8));
 
         Assert.Empty(Open(routine, "?tab=exercises").FindAll("[data-testid=pr-badge]"));
     }
@@ -465,7 +465,7 @@ public class RoutineOverviewPageTests : AppTestContext
     public async Task Exercises_PrsOnly_Empty()
     {
         var routine = await Routine();
-        await Log(D(12, 17), _chest, ("Bench Press", 80, 8));
+        await Log(D(12, 17), _chest, ("Barbell Bench Press", 80, 8));
 
         var cut = Open(routine, "?tab=exercises");
         cut.Find("[data-testid=filter-prs]").Click();
@@ -478,7 +478,7 @@ public class RoutineOverviewPageTests : AppTestContext
     public async Task Exercises_PrsQuery_PreselectsFilter()
     {
         var routine = await Routine();
-        await Log(D(12, 17), _chest, ("Bench Press", 80, 8));
+        await Log(D(12, 17), _chest, ("Barbell Bench Press", 80, 8));
 
         var cut = Open(routine, "?tab=exercises&view=prs");
 
@@ -532,7 +532,7 @@ public class RoutineOverviewPageTests : AppTestContext
     public async Task Overview_NoSummaryLine()
     {
         var routine = await Routine();
-        await Log(D(12, 17), _chest, ("Bench Press", 80, 8));
+        await Log(D(12, 17), _chest, ("Barbell Bench Press", 80, 8));
 
         Assert.Empty(Open(routine).FindAll("[data-testid=routine-summary]"));
     }
@@ -597,9 +597,9 @@ public class RoutineOverviewPageTests : AppTestContext
     public async Task Counts_WorkoutsAndPrs()
     {
         var routine = await Routine();
-        await Log(D(12, 10), _chest, ("Bench Press", 80, 8));
-        await Log(D(12, 17), _chest, ("Bench Press", 85, 8));
-        await Log(D(12, 18), _legs, ("Squat", 100, 5));
+        await Log(D(12, 10), _chest, ("Barbell Bench Press", 80, 8));
+        await Log(D(12, 17), _chest, ("Barbell Bench Press", 85, 8));
+        await Log(D(12, 18), _legs, ("Barbell Squat", 100, 5));
 
         var cut = Open(routine);
 
@@ -659,8 +659,8 @@ public class RoutineOverviewPageTests : AppTestContext
     public async Task Exercises_TabLinkAfterPrsQuery_ShowsAllSets()
     {
         var routine = await Routine();
-        await Log(D(12, 10), _chest, ("Bench Press", 80, 8));
-        await Log(D(12, 17), _chest, ("Bench Press", 85, 8), ("Bench Press", 80, 8));
+        await Log(D(12, 10), _chest, ("Barbell Bench Press", 80, 8));
+        await Log(D(12, 17), _chest, ("Barbell Bench Press", 85, 8), ("Barbell Bench Press", 80, 8));
         var nav = Services.GetRequiredService<NavigationManager>();
 
         var cut = Open(routine, "?tab=exercises&view=prs");
@@ -696,9 +696,9 @@ public class RoutineOverviewPageTests : AppTestContext
     public async Task Counts_SetsDone_BetweenWorkoutsAndPrs()
     {
         var routine = await Routine();
-        await Log(D(12, 10), _chest, ("Bench Press", 80, 8));
-        await Log(D(12, 17), _chest, ("Bench Press", 85, 8), ("Bench Press", 80, 8));
-        await Log(D(12, 18), _legs, ("Squat", 100, 5));
+        await Log(D(12, 10), _chest, ("Barbell Bench Press", 80, 8));
+        await Log(D(12, 17), _chest, ("Barbell Bench Press", 85, 8), ("Barbell Bench Press", 80, 8));
+        await Log(D(12, 18), _legs, ("Barbell Squat", 100, 5));
 
         var cut = Open(routine);
 
@@ -728,10 +728,10 @@ public class RoutineOverviewPageTests : AppTestContext
         cut.Find("[data-testid=filter-plans]").Click();
 
         var rows = cut.FindAll("[data-testid=planned-exercise]");
-        Assert.Equal(["Back Extension", "Bench Press", "Deadlift", "Dip", "Incline Bench Press", "Skull Crusher"],
+        Assert.Equal(["Back Extension", "Barbell Bench Press", "Barbell Deadlift", "Barbell Incline Bench Press", "Barbell Skull Crusher", "Dip"],
             rows.Select(r => r.QuerySelector("a")!.TextContent.Trim()));
-        Assert.Equal($"exercises/{ExerciseId("Dip")}/log", rows[3].QuerySelector("a")!.GetAttribute("href"));
-        Assert.Equal("Chest A", In(rows[3], "planned-in"));
+        Assert.Equal($"exercises/{ExerciseId("Dip")}/log", rows[5].QuerySelector("a")!.GetAttribute("href"));
+        Assert.Equal("Chest A", In(rows[5], "planned-in"));
         Assert.Empty(cut.FindAll("[data-testid=routine-set]"));
         Assert.Equal("true", cut.Find("[data-testid=filter-plans]").GetAttribute("aria-pressed"));
         Assert.Equal(["All sets", "PRs only", "In plans"],

@@ -8,8 +8,8 @@ namespace Repwise.Core.Backup;
 /// <summary>Exports all data (soft-deleted records included) to one JSON file and restores it.</summary>
 public sealed class BackupService(IRecordStore store, TimeProvider time)
 {
-    /// <summary>2 adds plans, 3 adds routines. Older files are still restored (without what they lack).</summary>
-    public const int SchemaVersion = 3;
+    /// <summary>2 adds plans, 3 adds routines, 4 adds exercise families. Older files are still restored (without what they lack).</summary>
+    public const int SchemaVersion = 4;
 
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
     {
@@ -24,7 +24,8 @@ public sealed class BackupService(IRecordStore store, TimeProvider time)
         IReadOnlyList<Workout>? Workouts,
         IReadOnlyList<WorkoutSet>? Sets,
         IReadOnlyList<WorkoutPlan>? Plans = null,
-        IReadOnlyList<Routine>? Routines = null);
+        IReadOnlyList<Routine>? Routines = null,
+        IReadOnlyList<ExerciseFamily>? Families = null);
 
     public async Task<string> ExportAsync()
     {
@@ -35,7 +36,8 @@ public sealed class BackupService(IRecordStore store, TimeProvider time)
             await store.GetAllAsync<Workout>(StoreNames.Workouts),
             await store.GetAllAsync<WorkoutSet>(StoreNames.Sets),
             await store.GetAllAsync<WorkoutPlan>(StoreNames.Plans),
-            await store.GetAllAsync<Routine>(StoreNames.Routines));
+            await store.GetAllAsync<Routine>(StoreNames.Routines),
+            await store.GetAllAsync<ExerciseFamily>(StoreNames.Families));
         return JsonSerializer.Serialize(file, Options);
     }
 
@@ -47,7 +49,9 @@ public sealed class BackupService(IRecordStore store, TimeProvider time)
     {
         var file = Parse(json);
 
-        await store.ReplaceAllAsync(file.Exercises!, file.Workouts!, file.Sets!, file.Plans ?? [], file.Routines ?? []);
+        await store.ReplaceAllAsync(file.Exercises!, file.Workouts!, file.Sets!, file.Plans ?? [], file.Routines ?? [], file.Families ?? []);
+        // Files from before families: seeds the library and moves their exercises into families.
+        await new ExerciseCatalog(store, time).EnsureAsync();
     }
 
     /// <summary>Checks a backup without changing anything. Throws <see cref="BackupFormatException"/> when invalid.</summary>
@@ -66,18 +70,21 @@ public sealed class BackupService(IRecordStore store, TimeProvider time)
         }
 
         if (file is null) throw new BackupFormatException("This file is not a Repwise backup.");
-        if (file.SchemaVersion is not (1 or 2 or 3))
-            throw new BackupFormatException($"This backup has version {file.SchemaVersion}; this app can restore versions 1, 2 and 3.");
+        if (file.SchemaVersion is not (>= 1 and <= 4))
+            throw new BackupFormatException($"This backup has version {file.SchemaVersion}; this app can restore versions 1 to 4.");
         if (file.Exercises is null || file.Workouts is null || file.Sets is null)
             throw new BackupFormatException("This backup is incomplete: exercises, workouts or sets are missing.");
         if (file.SchemaVersion >= 2 && file.Plans is null)
             throw new BackupFormatException("This backup is incomplete: plans are missing.");
         if (file.SchemaVersion >= 3 && file.Routines is null)
             throw new BackupFormatException("This backup is incomplete: routines are missing.");
+        if (file.SchemaVersion >= 4 && file.Families is null)
+            throw new BackupFormatException("This backup is incomplete: exercise families are missing.");
         if (file.SchemaVersion == 1) file = file with { Plans = [] };
         if (file.SchemaVersion <= 2) file = file with { Routines = [] };
+        if (file.SchemaVersion <= 3) file = file with { Families = [] };
 
-        IEnumerable<Entity> all = [.. file.Exercises, .. file.Workouts, .. file.Sets, .. file.Plans!, .. file.Routines!];
+        IEnumerable<Entity> all = [.. file.Exercises, .. file.Workouts, .. file.Sets, .. file.Plans!, .. file.Routines!, .. file.Families!];
         if (all.Any(e => e is null || e.Id == Guid.Empty))
             throw new BackupFormatException("This backup contains records without an id.");
         return file;

@@ -14,7 +14,7 @@ public class FocusWorkoutTests : AppTestContext
     {
         Id = Guid.NewGuid(),
         Name = "Chest day",
-        ExerciseIds = [ExerciseId("Incline Chest Press"), ExerciseId("Dumbbell Fly"), ExerciseId("Cable Chest Press")],
+        ExerciseIds = [ExerciseId("Machine Incline Chest Press"), ExerciseId("Dumbbell Fly"), ExerciseId("Cable Chest Press")],
     }));
 
     private static string Current(IRenderedComponent<WorkoutPage> cut) =>
@@ -48,7 +48,7 @@ public class FocusWorkoutTests : AppTestContext
         var cut = Render<WorkoutPage>();
 
         Assert.Single(cut.FindAll("[data-testid=exercise-card]"));
-        Assert.Equal("Incline Chest Press", Current(cut));
+        Assert.Equal("Machine Incline Chest Press", Current(cut));
         Assert.Equal("1 of 3", cut.Find("[data-testid=focus-position]").TextContent.Trim());
     }
 
@@ -63,7 +63,7 @@ public class FocusWorkoutTests : AppTestContext
         Assert.Equal("2 of 3", cut.Find("[data-testid=focus-position]").TextContent.Trim());
 
         Drag(cut, 100, 10);
-        Assert.Equal("Incline Chest Press", Current(cut));
+        Assert.Equal("Machine Incline Chest Press", Current(cut));
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public class FocusWorkoutTests : AppTestContext
         var cut = Render<WorkoutPage>();
 
         Drag(cut, 100);
-        Assert.Equal("Incline Chest Press", Current(cut));
+        Assert.Equal("Machine Incline Chest Press", Current(cut));
 
         Drag(cut, -100);
         Drag(cut, -100);
@@ -89,7 +89,7 @@ public class FocusWorkoutTests : AppTestContext
 
         Drag(cut, -80, 200);
 
-        Assert.Equal("Incline Chest Press", Current(cut));
+        Assert.Equal("Machine Incline Chest Press", Current(cut));
     }
 
     [Theory]
@@ -105,13 +105,13 @@ public class FocusWorkoutTests : AppTestContext
         catch (MissingEventHandlerException) { }
         cut.Find("[data-testid=focus-stage]").TouchEnd(new TouchEventArgs { ChangedTouches = [new TouchPoint { ClientX = 150, ClientY = 300 }] });
 
-        Assert.Equal("Incline Chest Press", Current(cut));
+        Assert.Equal("Machine Incline Chest Press", Current(cut));
     }
 
     [Fact]
     public async Task ShowsThreeRecentSets_NewestFirst()
     {
-        var press = ExerciseId("Incline Chest Press");
+        var press = ExerciseId("Machine Incline Chest Press");
         var older = await Workouts.CreatePastAsync(Time.GetUtcNow().AddDays(-6));
         await Workouts.AddSetAsync(older.Id, press, 70, 10, false);
         await Workouts.AddSetAsync(older.Id, press, 72.5m, 9, false);
@@ -146,7 +146,7 @@ public class FocusWorkoutTests : AppTestContext
     [Fact]
     public async Task RecentSets_LinkToAllLogs_FromWorkout()
     {
-        var press = ExerciseId("Incline Chest Press");
+        var press = ExerciseId("Machine Incline Chest Press");
         var past = await Workouts.CreatePastAsync(Time.GetUtcNow().AddDays(-3));
         await Workouts.AddSetAsync(past.Id, press, 80, 8, false);
         await StartChestDay();
@@ -170,7 +170,7 @@ public class FocusWorkoutTests : AppTestContext
     [Fact]
     public async Task TodaysSets_ThenInput_ThenRecentSets()
     {
-        var press = ExerciseId("Incline Chest Press");
+        var press = ExerciseId("Machine Incline Chest Press");
         var past = await Workouts.CreatePastAsync(Time.GetUtcNow().AddDays(-3));
         await Workouts.AddSetAsync(past.Id, press, 80, 8, false);
         await StartChestDay();
@@ -278,10 +278,10 @@ public class FocusWorkoutTests : AppTestContext
 
         DragRow(cut, 0, 120);
 
-        Assert.Equal(["Dumbbell Fly", "Cable Chest Press", "Incline Chest Press"], ListNames(cut));
-        Assert.Equal(ExerciseId("Incline Chest Press"), (await Workouts.GetActiveAsync())!.ExerciseIds[2]);
+        Assert.Equal(["Dumbbell Fly", "Cable Chest Press", "Machine Incline Chest Press"], ListNames(cut));
+        Assert.Equal(ExerciseId("Machine Incline Chest Press"), (await Workouts.GetActiveAsync())!.ExerciseIds[2]);
         cut.Find("[data-testid=close-list]").Click();
-        Assert.Equal("Incline Chest Press", Current(cut));
+        Assert.Equal("Machine Incline Chest Press", Current(cut));
         Assert.Equal("3 of 3", cut.Find("[data-testid=focus-position]").TextContent.Trim());
     }
 
@@ -294,7 +294,7 @@ public class FocusWorkoutTests : AppTestContext
 
         DragRow(cut, 2, -60);
 
-        Assert.Equal(["Incline Chest Press", "Cable Chest Press", "Dumbbell Fly"], ListNames(cut));
+        Assert.Equal(["Machine Incline Chest Press", "Cable Chest Press", "Dumbbell Fly"], ListNames(cut));
     }
 
     [Fact]
@@ -306,8 +306,8 @@ public class FocusWorkoutTests : AppTestContext
 
         DragRow(cut, 0, 60, release: false);
 
-        Assert.Equal(["Dumbbell Fly", "Incline Chest Press", "Cable Chest Press"], ListNames(cut));
-        Assert.Equal(ExerciseId("Incline Chest Press"), (await Workouts.GetActiveAsync())!.ExerciseIds[0]);
+        Assert.Equal(["Dumbbell Fly", "Machine Incline Chest Press", "Cable Chest Press"], ListNames(cut));
+        Assert.Equal(ExerciseId("Machine Incline Chest Press"), (await Workouts.GetActiveAsync())!.ExerciseIds[0]);
     }
 
     [Fact]
@@ -425,9 +425,9 @@ public class FocusWorkoutTests : AppTestContext
         OpenList(cut);
 
         cut.Find("[data-testid=exercise-list] [data-testid=add-exercise]").Click();
-        Pick(cut, "Bench Press");
+        Pick(cut, "Barbell Bench Press");
 
-        Assert.Equal("Bench Press", Current(cut));
+        Assert.Equal("Barbell Bench Press", Current(cut));
         Assert.Equal("4 of 4", cut.Find("[data-testid=focus-position]").TextContent.Trim());
     }
 
@@ -472,7 +472,7 @@ public class FocusWorkoutTests : AppTestContext
     public async Task RemoveOnly_ShowsEmptyState()
     {
         var w = await Workouts.StartAsync();
-        await Workouts.AddExerciseAsync(w.Id, ExerciseId("Squat"));
+        await Workouts.AddExerciseAsync(w.Id, ExerciseId("Barbell Squat"));
         var cut = Render<WorkoutPage>();
 
         cut.Find("[data-testid=remove-exercise]").Click();
@@ -489,9 +489,9 @@ public class FocusWorkoutTests : AppTestContext
         Drag(cut, -100);
 
         cut.Find("[data-testid=swap-exercise]").Click();
-        Pick(cut, "Incline Dumbbell Press");
+        Pick(cut, "Dumbbell Incline Bench Press");
 
-        Assert.Equal("Incline Dumbbell Press", Current(cut));
+        Assert.Equal("Dumbbell Incline Bench Press", Current(cut));
         Assert.Equal("2 of 3", cut.Find("[data-testid=focus-position]").TextContent.Trim());
     }
 

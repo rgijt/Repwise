@@ -14,11 +14,11 @@ public class ProgressPageTests : AppTestContext
     [Fact]
     public async Task ExerciseProgress_ShowsOnePointAndRowPerSession_WithTrend()
     {
-        await Session(35, "Bench Press", (80, 8), (80, 8));
-        await Session(14, "Bench Press", (82.5m, 8));
-        await Session(2, "Bench Press", (85, 6), (80, 8));
+        await Session(35, "Barbell Bench Press", (80, 8), (80, 8));
+        await Session(14, "Barbell Bench Press", (82.5m, 8));
+        await Session(2, "Barbell Bench Press", (85, 6), (80, 8));
 
-        var cut = Render<Progress>(p => p.Add(x => x.ExerciseId, ExerciseId("Bench Press")));
+        var cut = Render<Progress>(p => p.Add(x => x.ExerciseId, ExerciseId("Barbell Bench Press")));
 
         Assert.Equal(3, cut.FindAll("[data-testid=chart-point]").Count);
         var rows = cut.FindAll("[data-testid=session-row]");
@@ -42,11 +42,11 @@ public class ProgressPageTests : AppTestContext
     [Fact]
     public async Task ExerciseList_ShowsOnlyTrainedExercises()
     {
-        await Session(1, "Squat", (100, 5));
+        await Session(1, "Barbell Squat", (100, 5));
 
         var cut = Render<Progress>();
 
         var names = cut.FindAll("[data-testid=progress-exercise-name]");
-        Assert.Equal("Squat", Assert.Single(names).TextContent.Trim());
+        Assert.Equal("Barbell Squat", Assert.Single(names).TextContent.Trim());
     }
 }

@@ -200,7 +200,7 @@ public class RoutineRepositoryTests
         await Repo.SaveAsync(New("Old"));
         var replacement = New("Restored");
 
-        await _store.ReplaceAllAsync([], [], [], [], [replacement]);
+        await _store.ReplaceAllAsync([], [], [], [], [replacement], []);
 
         Assert.Equal(["Restored"], (await Repo.GetAllAsync()).Select(r => r.Name));
     }

@@ -12,7 +12,7 @@ public class RoutineStartTests : AppTestContext
     private Task<WorkoutPlan> Plan(string name, bool archived = false, int exercises = 2) => Plans.SaveAsync(new WorkoutPlan
     {
         Id = Guid.NewGuid(), Name = name, IsArchived = archived,
-        ExerciseIds = new[] { "Squat", "Bench Press", "Deadlift" }.Take(exercises).Select(ExerciseId).ToList(),
+        ExerciseIds = new[] { "Barbell Squat", "Barbell Bench Press", "Barbell Deadlift" }.Take(exercises).Select(ExerciseId).ToList(),
     });
 
     /// <summary>Starts so that 18 Dec is Day <paramref name="todayIs"/>.</summary>

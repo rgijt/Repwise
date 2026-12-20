@@ -17,6 +17,7 @@ public abstract class AppTestContext : BunitContext
     protected readonly WorkoutRepository Workouts;
     protected readonly PlanRepository Plans;
     protected readonly RoutineRepository Routines;
+    protected readonly ExerciseFamilyRepository Families;
 
     protected AppTestContext()
     {
@@ -24,16 +25,18 @@ public abstract class AppTestContext : BunitContext
         Workouts = new WorkoutRepository(Store, Time);
         Plans = new PlanRepository(Store, Time);
         Routines = new RoutineRepository(Store, Time);
+        Families = new ExerciseFamilyRepository(Store, Time);
         Services.AddSingleton<TimeProvider>(Time);
         Services.AddSingleton<IRecordStore>(Store);
         Services.AddSingleton<IExerciseRepository>(Exercises);
         Services.AddSingleton<IWorkoutRepository>(Workouts);
         Services.AddSingleton<IPlanRepository>(Plans);
         Services.AddSingleton<IRoutineRepository>(Routines);
+        Services.AddSingleton<IExerciseFamilyRepository>(Families);
         Services.AddSingleton(new BackupService(Store, Time));
         Services.AddSingleton<FileDownloader>();
         JSInterop.Mode = JSRuntimeMode.Loose;
-        Exercises.EnsureSeededAsync().GetAwaiter().GetResult();
+        new ExerciseCatalog(Store, Time).EnsureAsync().GetAwaiter().GetResult();
     }
 
     protected Guid ExerciseId(string name) =>

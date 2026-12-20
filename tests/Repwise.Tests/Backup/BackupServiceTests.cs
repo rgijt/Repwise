@@ -17,25 +17,27 @@ public class BackupServiceTests
     {
         var exercises = new ExerciseRepository(_store, _time);
         var workouts = new WorkoutRepository(_store, _time);
-        await exercises.EnsureSeededAsync();
+        await new ExerciseCatalog(_store, _time).EnsureAsync();
+        var family = new ExerciseFamily { Id = Guid.NewGuid(), Name = "My Pulldown", IsCustom = true };
+        await _store.PutAsync(StoreNames.Families, family);
         await exercises.SaveAsync(new Exercise
         {
-            Id = Guid.NewGuid(), Name = "My Machine", Equipment = Equipment.Machine, IsCustom = true, LowerIsBetter = true,
+            Id = Guid.NewGuid(), FamilyId = family.Id, Name = "My Machine", Equipment = Equipment.Machine, IsCustom = true, LowerIsBetter = true,
             Targets = [new MuscleTarget(Muscle.Lats, 1.0m), new MuscleTarget(Muscle.Biceps, 0.5m)],
         });
         var w = await workouts.CreatePastAsync(_time.GetUtcNow().AddDays(-1));
         await workouts.SaveAsync(w with { Notes = "Heavy day" });
-        await workouts.AddSetAsync(w.Id, SeedExercises.All[0].Id, 82.5m, 6, false);
-        var deleted = await workouts.AddSetAsync(w.Id, SeedExercises.All[0].Id, 40, 10, true);
+        await workouts.AddSetAsync(w.Id, SeedCatalog.Exercises[0].Id, 82.5m, 6, false);
+        var deleted = await workouts.AddSetAsync(w.Id, SeedCatalog.Exercises[0].Id, 40, 10, true);
         await workouts.DeleteSetAsync(deleted.Id);
         var plans = new PlanRepository(_store, _time);
-        await plans.SaveAsync(new WorkoutPlan { Id = Guid.NewGuid(), Name = "Chest day", ExerciseIds = [SeedExercises.All[0].Id] });
+        await plans.SaveAsync(new WorkoutPlan { Id = Guid.NewGuid(), Name = "Chest day", ExerciseIds = [SeedCatalog.Exercises[0].Id] });
         var old = await plans.SaveAsync(new WorkoutPlan { Id = Guid.NewGuid(), Name = "Old plan" });
         await plans.DeleteAsync(old.Id);
         var routines = new RoutineRepository(_store, _time);
         var routine = await routines.SaveAsync(new Routine
         {
-            Id = Guid.NewGuid(), Name = "PPL", StartDate = new DateOnly(2026, 12, 1), Days = [SeedExercises.All[0].Id, null],
+            Id = Guid.NewGuid(), Name = "PPL", StartDate = new DateOnly(2026, 12, 1), Days = [SeedCatalog.Exercises[0].Id, null],
         });
         await routines.SkipAsync(routine.Id, new DateOnly(2026, 12, 19));
         await routines.ReplaceAsync(routine.Id, new DateOnly(2026, 12, 20), null);
@@ -52,6 +54,7 @@ public class BackupServiceTests
         sets = (await _store.GetAllAsync<WorkoutSet>(StoreNames.Sets)).OrderBy(e => e.Id),
         plans = (await _store.GetAllAsync<WorkoutPlan>(StoreNames.Plans)).OrderBy(e => e.Id),
         routines = (await _store.GetAllAsync<Routine>(StoreNames.Routines)).OrderBy(e => e.Id),
+        families = (await _store.GetAllAsync<ExerciseFamily>(StoreNames.Families)).OrderBy(e => e.Id),
     });
 
     private async Task ClearAll()
@@ -61,6 +64,7 @@ public class BackupServiceTests
         await _store.ClearAsync(StoreNames.Sets);
         await _store.ClearAsync(StoreNames.Plans);
         await _store.ClearAsync(StoreNames.Routines);
+        await _store.ClearAsync(StoreNames.Families);
     }
 
     [Fact]
@@ -82,7 +86,7 @@ public class BackupServiceTests
         await SeedData();
         using var doc = JsonDocument.Parse(await Backup.ExportAsync());
 
-        Assert.Equal(3, doc.RootElement.GetProperty("schemaVersion").GetInt32());
+        Assert.Equal(4, doc.RootElement.GetProperty("schemaVersion").GetInt32());
         var routine = Assert.Single(doc.RootElement.GetProperty("routines").EnumerateArray(), r => r.GetProperty("name").GetString() == "PPL");
         Assert.Equal("2026-12-01", routine.GetProperty("startDate").GetString());
         Assert.Equal(2, routine.GetProperty("changes").GetArrayLength());
@@ -101,6 +105,7 @@ public class BackupServiceTests
     [InlineData("""[1,2,3]""")]
     [InlineData("""{"schemaVersion":3,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[]}""")]
     [InlineData("""{"schemaVersion":4,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[],"routines":[]}""")]
+    [InlineData("""{"schemaVersion":4,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[],"routines":[],"families":[{"name":"x"}]}""")]
     [InlineData("""{"schemaVersion":3,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[],"routines":[{"name":"x"}]}""")]
     [InlineData("""{"schemaVersion":2,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[{"name":"x"}]}""")]
     public async Task Import_Invalid_Throws_AndLeavesDataUntouched(string json)
@@ -206,7 +211,66 @@ public class BackupServiceTests
     public async Task Import_NewerVersion_SaysWhichVersionsWork()
     {
         var e = await Assert.ThrowsAsync<BackupFormatException>(() => Backup.ImportAsync(
+            """{"schemaVersion":5,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[],"routines":[],"families":[]}"""));
+        Assert.Equal("This backup has version 5; this app can restore versions 1 to 4.", e.Message);
+    }
+
+    [Fact]
+    public async Task Import_v4WithoutFamilies_Throws()
+    {
+        var e = await Assert.ThrowsAsync<BackupFormatException>(() => Backup.ImportAsync(
             """{"schemaVersion":4,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[],"routines":[]}"""));
-        Assert.Equal("This backup has version 4; this app can restore versions 1, 2 and 3.", e.Message);
+        Assert.Equal("This backup is incomplete: exercise families are missing.", e.Message);
+    }
+
+    [Fact]
+    public async Task Export_IncludesFamilies_AndSchema4()
+    {
+        await SeedData();
+        using var doc = JsonDocument.Parse(await Backup.ExportAsync());
+
+        Assert.Equal(4, doc.RootElement.GetProperty("schemaVersion").GetInt32());
+        Assert.Contains(doc.RootElement.GetProperty("families").EnumerateArray(),
+            f => f.GetProperty("name").GetString() == "Bench Press");
+    }
+
+    [Fact]
+    public async Task RoundTrip_v4_RestoresFamiliesAndVariations()
+    {
+        var before = await SeedData();
+        var json = await Backup.ExportAsync();
+        await ClearAll();
+
+        await Backup.ImportAsync(json);
+
+        Assert.Equal(before, await Snapshot());
+        var exercises = await _store.GetAllAsync<Exercise>(StoreNames.Exercises);
+        Assert.NotEmpty(await _store.GetAllAsync<ExerciseFamily>(StoreNames.Families));
+        Assert.All(exercises, e => Assert.NotNull(e.FamilyId));
+    }
+
+    [Fact]
+    public async Task Import_v3File_MigratesIntoFamilies()
+    {
+        var benchId = "0f1d0e0a-486f-4056-b130-7ccd1c75bfea";
+        var v3 = $$"""
+        {"schemaVersion":3,"exportedAt":"2026-12-18T10:00:00+00:00",
+         "exercises":[{"id":"{{benchId}}","createdAt":"2026-01-01T00:00:00+00:00","updatedAt":"2026-01-01T00:00:00+00:00","deletedAt":null,
+           "name":"Bench Press","equipment":"Barbell","targets":[{"muscle":"Chest","factor":1.0}],"lowerIsBetter":false,"isCustom":false,"isArchived":false}],
+         "workouts":[{"id":"6a2b6a50-0000-4000-8000-000000000001","createdAt":"2026-12-01T10:00:00+00:00","updatedAt":"2026-12-01T10:00:00+00:00","deletedAt":null,
+           "startedAt":"2026-12-01T10:00:00+00:00","endedAt":null,"notes":null}],
+         "sets":[{"id":"6a2b6a50-0000-4000-8000-000000000002","createdAt":"2026-12-01T10:00:00+00:00","updatedAt":"2026-12-01T10:00:00+00:00","deletedAt":null,
+           "workoutId":"6a2b6a50-0000-4000-8000-000000000001","exerciseId":"{{benchId}}","weight":80,"reps":5,"isWarmup":false}],
+         "plans":[],"routines":[]}
+        """;
+
+        await Backup.ImportAsync(v3);
+
+        var exercises = await _store.GetAllAsync<Exercise>(StoreNames.Exercises);
+        Assert.All(exercises, e => Assert.NotNull(e.FamilyId));
+        var set = Assert.Single(await _store.GetAllAsync<WorkoutSet>(StoreNames.Sets));
+        var bench = Assert.Single(exercises, e => e.Id == set.ExerciseId);
+        Assert.Equal("Barbell Bench Press", bench.Name);
+        Assert.Contains(await _store.GetAllAsync<ExerciseFamily>(StoreNames.Families), f => f.Id == bench.FamilyId);
     }
 }

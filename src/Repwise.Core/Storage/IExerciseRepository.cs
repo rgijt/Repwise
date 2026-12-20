@@ -10,6 +10,4 @@ public interface IExerciseRepository
     Task<Exercise?> GetAsync(Guid id);
     /// <summary>Sets CreatedAt on first save and UpdatedAt on every save.</summary>
     Task<Exercise> SaveAsync(Exercise exercise);
-    /// <summary>Adds seed exercises whose Id is not stored yet. Never overwrites.</summary>
-    Task EnsureSeededAsync();
 }

@@ -9,17 +9,17 @@ public class RoutineOverviewTests
 {
     private static readonly TimeZoneInfo Amsterdam = TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam");
     private static readonly DateOnly Today = D(12, 18);
-    private static readonly Dictionary<Guid, Exercise> Exercises = SeedExercises.All.ToDictionary(e => e.Id);
+    private static readonly Dictionary<Guid, Exercise> Exercises = SeedCatalog.Exercises.ToDictionary(e => e.Id);
 
     private static DateOnly D(int month, int day) => new(2026, month, day);
-    private static Exercise Ex(string name) => SeedExercises.All.Single(e => e.Name == name);
+    private static Exercise Ex(string name) => SeedCatalog.Exercises.Single(e => e.Name == name);
 
     /// <summary>18:00 Amsterdam time on the date.</summary>
     private static DateTimeOffset At(DateOnly date, int hour = 18) =>
         new(date.Year, date.Month, date.Day, hour, 0, 0, TimeSpan.FromHours(1));
 
-    private readonly WorkoutPlan _chestA = new() { Id = Guid.NewGuid(), Name = "Chest A", ExerciseIds = [Ex("Bench Press").Id] };
-    private readonly WorkoutPlan _legsA = new() { Id = Guid.NewGuid(), Name = "Legs A", ExerciseIds = [Ex("Squat").Id] };
+    private readonly WorkoutPlan _chestA = new() { Id = Guid.NewGuid(), Name = "Chest A", ExerciseIds = [Ex("Barbell Bench Press").Id] };
+    private readonly WorkoutPlan _legsA = new() { Id = Guid.NewGuid(), Name = "Legs A", ExerciseIds = [Ex("Barbell Squat").Id] };
     private readonly List<Workout> _workouts = [];
     private readonly List<WorkoutSet> _sets = [];
 
@@ -122,15 +122,15 @@ public class RoutineOverviewTests
     {
         Log(At(D(12, 14)), sets:
         [
-            ("Bench Press", 40, 10, true), ("Bench Press", 60, 5, true),
-            ("Bench Press", 80, 8, false), ("Bench Press", 80, 8, false), ("Bench Press", 80, 7, false),
-            ("Squat", 100, 5, false), ("Squat", 100, 5, false),
+            ("Barbell Bench Press", 40, 10, true), ("Barbell Bench Press", 60, 5, true),
+            ("Barbell Bench Press", 80, 8, false), ("Barbell Bench Press", 80, 8, false), ("Barbell Bench Press", 80, 7, false),
+            ("Barbell Squat", 100, 5, false), ("Barbell Squat", 100, 5, false),
         ]);
 
         var w = Build(Ppl()).Workouts.Single();
 
         Assert.Equal(5, w.WorkingSets);
-        Assert.Equal(["Bench Press", "Squat"], w.ExerciseNames);
+        Assert.Equal(["Barbell Bench Press", "Barbell Squat"], w.ExerciseNames);
     }
 
     [Fact]
@@ -188,21 +188,21 @@ public class RoutineOverviewTests
     [Fact]
     public void Exercises_ListsAllSetsNewestFirst()
     {
-        Log(At(D(12, 10)), sets: [("Bench Press", 100, 5, false)]);
-        Log(At(D(12, 14)), sets: [("Bench Press", 80, 8, false)]);
-        Log(At(D(12, 16)), sets: [("Bench Press", 85, 8, false)]);
+        Log(At(D(12, 10)), sets: [("Barbell Bench Press", 100, 5, false)]);
+        Log(At(D(12, 14)), sets: [("Barbell Bench Press", 80, 8, false)]);
+        Log(At(D(12, 16)), sets: [("Barbell Bench Press", 85, 8, false)]);
 
         var bench = Build(Ppl()).Exercises.Single();
 
-        Assert.Equal("Bench Press", bench.Exercise.Name);
+        Assert.Equal("Barbell Bench Press", bench.Exercise.Name);
         Assert.Equal(["85x8", "80x8"], bench.Sets.Select(Kg));
     }
 
     [Fact]
     public void Exercises_SetsAfterEnd_Ignored()
     {
-        Log(At(D(12, 15)), sets: [("Bench Press", 80, 8, false)]);
-        Log(At(D(12, 17)), sets: [("Bench Press", 120, 8, false)]);
+        Log(At(D(12, 15)), sets: [("Barbell Bench Press", 80, 8, false)]);
+        Log(At(D(12, 17)), sets: [("Barbell Bench Press", 120, 8, false)]);
 
         var bench = Build(Ppl(end: D(12, 16))).Exercises.Single();
 
@@ -212,9 +212,9 @@ public class RoutineOverviewTests
     [Fact]
     public void Pr_RoutineBestBeatsEarlierBest()
     {
-        Log(At(D(12, 1)), sets: [("Bench Press", 80, 8, false)]);
-        Log(At(D(12, 15)), sets: [("Bench Press", 80, 10, false)]);
-        Log(At(D(12, 16)), sets: [("Bench Press", 80, 12, false)]);
+        Log(At(D(12, 1)), sets: [("Barbell Bench Press", 80, 8, false)]);
+        Log(At(D(12, 15)), sets: [("Barbell Bench Press", 80, 10, false)]);
+        Log(At(D(12, 16)), sets: [("Barbell Bench Press", 80, 12, false)]);
 
         var bench = Build(Ppl()).Exercises.Single();
 
@@ -225,8 +225,8 @@ public class RoutineOverviewTests
     [Fact]
     public void Pr_EqualOrWorse_NoPr()
     {
-        Log(At(D(12, 1)), sets: [("Bench Press", 80, 8, false)]);
-        Log(At(D(12, 15)), sets: [("Bench Press", 80, 8, false), ("Bench Press", 75, 8, false)]);
+        Log(At(D(12, 1)), sets: [("Barbell Bench Press", 80, 8, false)]);
+        Log(At(D(12, 15)), sets: [("Barbell Bench Press", 80, 8, false), ("Barbell Bench Press", 75, 8, false)]);
 
         var bench = Build(Ppl()).Exercises.Single();
 
@@ -237,18 +237,18 @@ public class RoutineOverviewTests
     [Fact]
     public void Pr_FirstTimeInRoutine_NoPr()
     {
-        Log(At(D(12, 15)), sets: [("Squat", 100, 5, false)]);
+        Log(At(D(12, 15)), sets: [("Barbell Squat", 100, 5, false)]);
         Assert.Null(Build(Ppl()).Exercises.Single().Pr);
     }
 
     [Fact]
     public void Pr_EarlierOnlyWarmupsOrDeleted_NoPr()
     {
-        Log(At(D(12, 1)), sets: [("Bench Press", 40, 10, true)]);
-        Log(At(D(12, 2)), deleted: true, sets: [("Bench Press", 60, 8, false)]);
-        var w = Log(At(D(12, 3)), sets: [("Bench Press", 60, 8, false)]);
+        Log(At(D(12, 1)), sets: [("Barbell Bench Press", 40, 10, true)]);
+        Log(At(D(12, 2)), deleted: true, sets: [("Barbell Bench Press", 60, 8, false)]);
+        var w = Log(At(D(12, 3)), sets: [("Barbell Bench Press", 60, 8, false)]);
         _sets[^1] = _sets[^1] with { DeletedAt = w.StartedAt };
-        Log(At(D(12, 15)), sets: [("Bench Press", 80, 8, false)]);
+        Log(At(D(12, 15)), sets: [("Barbell Bench Press", 80, 8, false)]);
 
         Assert.Null(Build(Ppl()).Exercises.Single().Pr);
     }
@@ -256,9 +256,9 @@ public class RoutineOverviewTests
     [Fact]
     public void Pr_EarlierMeansBeforeStartDateLocal()
     {
-        Log(Cet(12, 13, 23, 30), sets: [("Bench Press", 80, 8, false)]);
-        Log(Cet(12, 14, 0, 30), sets: [("Bench Press", 80, 8, false)]);
-        Log(At(D(12, 15)), sets: [("Bench Press", 80, 9, false)]);
+        Log(Cet(12, 13, 23, 30), sets: [("Barbell Bench Press", 80, 8, false)]);
+        Log(Cet(12, 14, 0, 30), sets: [("Barbell Bench Press", 80, 8, false)]);
+        Log(At(D(12, 15)), sets: [("Barbell Bench Press", 80, 9, false)]);
 
         var bench = Build(Ppl()).Exercises.Single();
 
@@ -269,8 +269,8 @@ public class RoutineOverviewTests
     [Fact]
     public void Pr_SetJustAfterMidnightOnStartDate_IsNotEarlier()
     {
-        Log(Cet(12, 14, 0, 30), sets: [("Bench Press", 80, 8, false)]);
-        Log(At(D(12, 15)), sets: [("Bench Press", 80, 9, false)]);
+        Log(Cet(12, 14, 0, 30), sets: [("Barbell Bench Press", 80, 8, false)]);
+        Log(At(D(12, 15)), sets: [("Barbell Bench Press", 80, 9, false)]);
 
         Assert.Null(Build(Ppl()).Exercises.Single().Pr);
     }
@@ -278,9 +278,9 @@ public class RoutineOverviewTests
     [Fact]
     public void Pr_Tie_EarliestRoutineSetIsCandidate()
     {
-        Log(At(D(12, 1)), sets: [("Bench Press", 70, 8, false)]);
-        Log(At(D(12, 14)), sets: [("Bench Press", 80, 8, false)]);
-        Log(At(D(12, 16)), sets: [("Bench Press", 80, 8, false)]);
+        Log(At(D(12, 1)), sets: [("Barbell Bench Press", 70, 8, false)]);
+        Log(At(D(12, 14)), sets: [("Barbell Bench Press", 80, 8, false)]);
+        Log(At(D(12, 16)), sets: [("Barbell Bench Press", 80, 8, false)]);
 
         var bench = Build(Ppl()).Exercises.Single();
 
@@ -327,8 +327,8 @@ public class RoutineOverviewTests
     [Fact]
     public void Exercises_WarmupsAndDeletedSetsExcluded()
     {
-        Log(At(D(12, 14)), sets: [("Bench Press", 120, 8, true), ("Bench Press", 80, 8, false)]);
-        var w = Log(At(D(12, 15)), sets: [("Bench Press", 130, 8, false)]);
+        Log(At(D(12, 14)), sets: [("Barbell Bench Press", 120, 8, true), ("Barbell Bench Press", 80, 8, false)]);
+        var w = Log(At(D(12, 15)), sets: [("Barbell Bench Press", 130, 8, false)]);
         _sets[^1] = _sets[^1] with { DeletedAt = w.StartedAt };
 
         var bench = Build(Ppl()).Exercises.Single();
@@ -339,28 +339,28 @@ public class RoutineOverviewTests
     [Fact]
     public void Exercises_MissingExerciseIgnored()
     {
-        var w = Log(At(D(12, 14)), sets: [("Bench Press", 80, 8, false)]);
+        var w = Log(At(D(12, 14)), sets: [("Barbell Bench Press", 80, 8, false)]);
         _sets.Add(S(50, 10, false, w.Id, Guid.NewGuid(), 2));
 
         var r = Build(Ppl());
 
-        Assert.Equal(["Bench Press"], r.Exercises.Select(e => e.Exercise.Name));
+        Assert.Equal(["Barbell Bench Press"], r.Exercises.Select(e => e.Exercise.Name));
     }
 
     [Fact]
     public void Exercises_OrderedByLastDone()
     {
-        Log(At(D(12, 14)), sets: [("Bench Press", 80, 8, false)]);
-        Log(At(D(12, 15)), sets: [("Squat", 100, 5, false)]);
-        Log(At(D(12, 17)), sets: [("Bench Press", 80, 8, false)]);
+        Log(At(D(12, 14)), sets: [("Barbell Bench Press", 80, 8, false)]);
+        Log(At(D(12, 15)), sets: [("Barbell Squat", 100, 5, false)]);
+        Log(At(D(12, 17)), sets: [("Barbell Bench Press", 80, 8, false)]);
 
-        Assert.Equal(["Bench Press", "Squat"], Build(Ppl()).Exercises.Select(e => e.Exercise.Name));
+        Assert.Equal(["Barbell Bench Press", "Barbell Squat"], Build(Ppl()).Exercises.Select(e => e.Exercise.Name));
     }
 
     [Fact]
     public void Exercises_DatesAreLocal()
     {
-        Log(new DateTimeOffset(2026, 12, 16, 23, 30, 0, TimeSpan.FromHours(1)), sets: [("Squat", 100, 5, false)]);
+        Log(new DateTimeOffset(2026, 12, 16, 23, 30, 0, TimeSpan.FromHours(1)), sets: [("Barbell Squat", 100, 5, false)]);
         Assert.Equal(D(12, 16), Build(Ppl()).Exercises.Single().Sets.Single().Date);
     }
 
@@ -389,7 +389,7 @@ public class RoutineOverviewTests
     [Fact]
     public void Planned_DeletedPlanAndMissingExerciseAddNothing()
     {
-        var withGhost = _chestA with { ExerciseIds = [Ex("Bench Press").Id, Guid.NewGuid()] };
+        var withGhost = _chestA with { ExerciseIds = [Ex("Barbell Bench Press").Id, Guid.NewGuid()] };
         var plans = new Dictionary<Guid, WorkoutPlan> { [withGhost.Id] = withGhost };
 
         var p = Planned(WithDays(withGhost.Id, Guid.NewGuid()), plans);
@@ -466,33 +466,33 @@ public class RoutineOverviewTests
     [Fact]
     public void MuscleExercises_PrimaryCounted_SecondaryListed()
     {
-        var chest = PlanOf("Chest A", Ex("Bench Press"), Ex("Dip"));
+        var chest = PlanOf("Chest A", Ex("Barbell Bench Press"), Ex("Dip"));
 
         var rows = Rows(WithDays(chest.Id), [chest]);
 
         Assert.Equal(2, Row(rows, Muscle.Chest).Count);
-        Assert.Equal(["Bench Press", "Dip"], Names(Row(rows, Muscle.Chest).Primary));
+        Assert.Equal(["Barbell Bench Press", "Dip"], Names(Row(rows, Muscle.Chest).Primary));
         Assert.Equal(0, Row(rows, Muscle.Triceps).Count);
         Assert.Empty(Row(rows, Muscle.Triceps).Primary);
-        Assert.Equal(["Bench Press", "Dip"], Names(Row(rows, Muscle.Triceps).Secondary));
+        Assert.Equal(["Barbell Bench Press", "Dip"], Names(Row(rows, Muscle.Triceps).Secondary));
     }
 
     [Fact]
     public void MuscleExercises_SameExerciseInTwoPlans_CountsTwice_ListedOnce()
     {
-        var a = PlanOf("Chest A", Ex("Bench Press"));
-        var b = PlanOf("Chest B", Ex("Bench Press"));
+        var a = PlanOf("Chest A", Ex("Barbell Bench Press"));
+        var b = PlanOf("Chest B", Ex("Barbell Bench Press"));
 
         var chest = Row(Rows(WithDays(a.Id, b.Id), [a, b]), Muscle.Chest);
 
         Assert.Equal(2, chest.Count);
-        Assert.Equal([("Bench Press", 2)], chest.Primary.Select(u => (u.Exercise.Name, u.Times)));
+        Assert.Equal([("Barbell Bench Press", 2)], chest.Primary.Select(u => (u.Exercise.Name, u.Times)));
     }
 
     [Fact]
     public void MuscleExercises_PlanOnTwoDays_CountsTwice()
     {
-        var a = PlanOf("Chest A", Ex("Bench Press"));
+        var a = PlanOf("Chest A", Ex("Barbell Bench Press"));
         Assert.Equal(2, Row(Rows(WithDays(a.Id, null, a.Id), [a]), Muscle.Chest).Count);
     }
 
@@ -512,7 +512,7 @@ public class RoutineOverviewTests
     [Fact]
     public void MuscleExercises_DeletedPlanAndMissingExercise_Ignored()
     {
-        var plan = PlanOf("Chest A", Ex("Bench Press")) with { ExerciseIds = [Ex("Bench Press").Id, Guid.NewGuid()] };
+        var plan = PlanOf("Chest A", Ex("Barbell Bench Press")) with { ExerciseIds = [Ex("Barbell Bench Press").Id, Guid.NewGuid()] };
 
         var rows = Rows(WithDays(plan.Id, Guid.NewGuid()), [plan]);
 
@@ -524,16 +524,16 @@ public class RoutineOverviewTests
     public void MuscleExercises_NamesSortedCaseInsensitive()
     {
         var fly = Custom("cable fly", (Muscle.Chest, 1.0m));
-        var plan = PlanOf("P", fly, Ex("Bench Press"));
+        var plan = PlanOf("P", fly, Ex("Barbell Bench Press"));
         var exercises = new Dictionary<Guid, Exercise>(Exercises) { [fly.Id] = fly };
 
-        Assert.Equal(["Bench Press", "cable fly"], Names(Row(Rows(WithDays(plan.Id), [plan], exercises), Muscle.Chest).Primary));
+        Assert.Equal(["Barbell Bench Press", "cable fly"], Names(Row(Rows(WithDays(plan.Id), [plan], exercises), Muscle.Chest).Primary));
     }
 
     [Fact]
     public void MuscleExercises_IgnoresDayChanges_AndDraftStillComputed()
     {
-        var a = PlanOf("Chest A", Ex("Bench Press"));
+        var a = PlanOf("Chest A", Ex("Barbell Bench Press"));
         var routine = WithDays(a.Id) with { StartDate = null, Changes = [new RoutineDayChange(D(12, 14), DayChangeKind.Skip)] };
 
         Assert.Equal(1, Row(Rows(routine, [a]), Muscle.Chest).Count);
@@ -544,13 +544,13 @@ public class RoutineOverviewTests
     [Fact]
     public void PlannedExercises_DistinctAZ_WithTheirPlans()
     {
-        var a = PlanOf("Chest A", Ex("Dip"), Ex("Bench Press"));
-        var b = PlanOf("Chest B", Ex("Bench Press"));
+        var a = PlanOf("Chest A", Ex("Dip"), Ex("Barbell Bench Press"));
+        var b = PlanOf("Chest B", Ex("Barbell Bench Press"));
 
         var planned = RoutineOverview.Build(WithDays(a.Id, null, b.Id, a.Id), new[] { a, b }.ToDictionary(p => p.Id),
             _workouts, _sets, Exercises, Today, Amsterdam).PlannedExercises;
 
-        Assert.Equal(["Bench Press", "Dip"], planned.Select(p => p.Exercise.Name));
+        Assert.Equal(["Barbell Bench Press", "Dip"], planned.Select(p => p.Exercise.Name));
         Assert.Equal(["Chest A", "Chest B"], planned[0].Plans.Select(p => p.Name));
         Assert.Equal(["Chest A"], planned[1].Plans.Select(p => p.Name));
     }
@@ -558,11 +558,11 @@ public class RoutineOverviewTests
     [Fact]
     public void PlannedExercises_DeletedPlanAndMissingExercise_Ignored()
     {
-        var a = PlanOf("Chest A", Ex("Bench Press")) with { ExerciseIds = [Ex("Bench Press").Id, Guid.NewGuid()] };
+        var a = PlanOf("Chest A", Ex("Barbell Bench Press")) with { ExerciseIds = [Ex("Barbell Bench Press").Id, Guid.NewGuid()] };
 
         var planned = RoutineOverview.Build(WithDays(a.Id, Guid.NewGuid()), new[] { a }.ToDictionary(p => p.Id),
             _workouts, _sets, Exercises, Today, Amsterdam).PlannedExercises;
 
-        Assert.Equal(["Bench Press"], planned.Select(p => p.Exercise.Name));
+        Assert.Equal(["Barbell Bench Press"], planned.Select(p => p.Exercise.Name));
     }
 }

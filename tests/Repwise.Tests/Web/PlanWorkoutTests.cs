@@ -12,7 +12,7 @@ public class PlanWorkoutTests : AppTestContext
     {
         Id = Guid.NewGuid(),
         Name = "Chest day",
-        ExerciseIds = [ExerciseId("Incline Chest Press"), ExerciseId("Dumbbell Fly"), ExerciseId("Cable Chest Press")],
+        ExerciseIds = [ExerciseId("Machine Incline Chest Press"), ExerciseId("Dumbbell Fly"), ExerciseId("Cable Chest Press")],
     });
 
     private static string ListName(IElement item) => item.Children[1].TextContent.Trim();
@@ -59,12 +59,12 @@ public class PlanWorkoutTests : AppTestContext
         var cut = Render<WorkoutPage>();
         cut.Find("[data-testid=start-workout]").Click();
         cut.Find("[data-testid=add-exercise]").Click();
-        Pick(cut, "Bench Press");
+        Pick(cut, "Barbell Bench Press");
         await DisposeComponentsAsync();
 
         var again = Render<WorkoutPage>();
 
-        Assert.Equal(["Bench Press"], Names(again));
+        Assert.Equal(["Barbell Bench Press"], Names(again));
     }
 
     [Fact]
@@ -74,10 +74,10 @@ public class PlanWorkoutTests : AppTestContext
         await Workouts.StartAsync(plan);
         var cut = Render<WorkoutPage>();
 
-        Card(cut, "Incline Chest Press").QuerySelector("[data-testid=swap-exercise]")!.Click();
-        Pick(cut, "Incline Dumbbell Press");
+        Card(cut, "Machine Incline Chest Press").QuerySelector("[data-testid=swap-exercise]")!.Click();
+        Pick(cut, "Dumbbell Incline Bench Press");
 
-        Assert.Equal(["Incline Dumbbell Press", "Dumbbell Fly", "Cable Chest Press"], Names(cut));
+        Assert.Equal(["Dumbbell Incline Bench Press", "Dumbbell Fly", "Cable Chest Press"], Names(cut));
         Assert.Equal(plan.ExerciseIds, (await Plans.GetAsync(plan.Id))!.ExerciseIds);
     }
 
@@ -102,7 +102,7 @@ public class PlanWorkoutTests : AppTestContext
 
         Card(cut, "Dumbbell Fly").QuerySelector("[data-testid=remove-exercise]")!.Click();
 
-        Assert.Equal(["Incline Chest Press", "Cable Chest Press"], Names(cut));
+        Assert.Equal(["Machine Incline Chest Press", "Cable Chest Press"], Names(cut));
     }
 
     [Fact]
@@ -110,18 +110,18 @@ public class PlanWorkoutTests : AppTestContext
     {
         var w = await Workouts.StartAsync(await ChestDay());
         var page = Render<WorkoutPage>();
-        Card(page, "Incline Chest Press").QuerySelector("[data-testid=swap-exercise]")!.Click();
-        Pick(page, "Incline Dumbbell Press");
+        Card(page, "Machine Incline Chest Press").QuerySelector("[data-testid=swap-exercise]")!.Click();
+        Pick(page, "Dumbbell Incline Bench Press");
         LogOn(page, "Dumbbell Fly", "14", "10");
-        LogOn(page, "Incline Dumbbell Press", "30", "8");
+        LogOn(page, "Dumbbell Incline Bench Press", "30", "8");
         await Workouts.FinishAsync(w.Id);
 
         var cut = Render<WorkoutDetail>(p => p.Add(x => x.Id, w.Id));
 
-        Assert.Equal(["Dumbbell Fly", "Incline Dumbbell Press"], Names(cut));
+        Assert.Equal(["Dumbbell Fly", "Dumbbell Incline Bench Press"], Names(cut));
         Assert.Null(Card(cut, "Dumbbell Fly").QuerySelector("[data-testid=not-in-plan]"));
-        Assert.NotNull(Card(cut, "Incline Dumbbell Press").QuerySelector("[data-testid=not-in-plan]"));
-        Assert.Equal("Skipped: Incline Chest Press, Cable Chest Press", cut.Find("[data-testid=skipped]").TextContent.Trim());
+        Assert.NotNull(Card(cut, "Dumbbell Incline Bench Press").QuerySelector("[data-testid=not-in-plan]"));
+        Assert.Equal("Skipped: Machine Incline Chest Press, Cable Chest Press", cut.Find("[data-testid=skipped]").TextContent.Trim());
         Assert.Equal("Chest day", cut.Find("[data-testid=plan-name]").TextContent.Trim());
     }
 
@@ -145,13 +145,13 @@ public class PlanWorkoutTests : AppTestContext
         var w = await Workouts.CreatePastAsync(Time.GetUtcNow().AddDays(-1));
         var cut = Render<WorkoutDetail>(p => p.Add(x => x.Id, w.Id));
         cut.Find("[data-testid=add-exercise]").Click();
-        Pick(cut, "Squat");
+        Pick(cut, "Barbell Squat");
 
         cut.Find("[data-testid=workout-notes]").Change("legs");
         cut.Find("[data-testid=save-workout]").Click();
 
         var saved = (await Workouts.GetAllAsync()).Single();
-        Assert.Equal([ExerciseId("Squat")], saved.ExerciseIds);
+        Assert.Equal([ExerciseId("Barbell Squat")], saved.ExerciseIds);
         Assert.Equal("legs", saved.Notes);
     }
 
@@ -171,7 +171,7 @@ public class PlanWorkoutTests : AppTestContext
         cut.Find("[data-testid=add-exercise]").Click();
         Pick(cut, "Cable Chest Press");
         Assert.Equal(["Dumbbell Fly", "Cable Chest Press"], Names(cut));
-        Assert.Equal("Skipped: Incline Chest Press", cut.Find("[data-testid=skipped]").TextContent.Trim());
+        Assert.Equal("Skipped: Machine Incline Chest Press", cut.Find("[data-testid=skipped]").TextContent.Trim());
 
         LogOn(cut, "Cable Chest Press", "40", "10");
         Assert.Single(await Workouts.GetSetsAsync(w.Id), s => s.ExerciseId == ExerciseId("Cable Chest Press"));

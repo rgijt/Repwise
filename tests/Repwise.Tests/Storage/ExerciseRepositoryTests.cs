@@ -11,35 +11,6 @@ public class ExerciseRepositoryTests
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 10, 0, 0, TimeSpan.Zero));
     private ExerciseRepository Repo => new(_store, _time);
 
-    private static readonly Guid BenchId = SeedExercises.All.Single(e => e.Name == "Bench Press").Id;
-
-    [Fact]
-    public async Task EnsureSeeded_OnEmptyStore_AddsAllSeeds()
-    {
-        await Repo.EnsureSeededAsync();
-        Assert.Equal(SeedExercises.All.Count, (await Repo.GetAllAsync(includeArchived: true)).Count);
-    }
-
-    [Fact]
-    public async Task EnsureSeeded_DoesNotOverwriteEditedSeed()
-    {
-        await Repo.EnsureSeededAsync();
-        var bench = (await Repo.GetAsync(BenchId))!;
-        await Repo.SaveAsync(bench with { Targets = [new MuscleTarget(Muscle.Chest, 1.0m)] });
-
-        await Repo.EnsureSeededAsync();
-
-        Assert.Single((await Repo.GetAsync(BenchId))!.Targets);
-    }
-
-    [Fact]
-    public async Task EnsureSeeded_AddsOnlyMissingSeed()
-    {
-        await _store.PutManyAsync(StoreNames.Exercises, SeedExercises.All.Skip(1).ToList());
-        await Repo.EnsureSeededAsync();
-        Assert.Equal(SeedExercises.All.Count, (await _store.GetAllAsync<Exercise>(StoreNames.Exercises)).Count);
-    }
-
     [Fact]
     public async Task Save_SetsTimestamps()
     {

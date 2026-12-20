@@ -17,8 +17,8 @@ public class StartScreenTests : AppTestContext
     [Fact]
     public async Task StartScreen_ListsActivePlansWithExercises()
     {
-        await Plan("Chest day", false, "Incline Chest Press", "Dumbbell Fly");
-        await Plan("Old plan", true, "Squat");
+        await Plan("Chest day", false, "Machine Incline Chest Press", "Dumbbell Fly");
+        await Plan("Old plan", true, "Barbell Squat");
         await Plan("Empty plan", false);
 
         var cut = Render<WorkoutPage>();
@@ -34,7 +34,7 @@ public class StartScreenTests : AppTestContext
     [Fact]
     public async Task StartPlan_ListsPlanInOrder_WithNothingFromBefore()
     {
-        await Plan("Back", false, "Barbell Upright Row", "Barbell Row", "Lat Pulldown");
+        await Plan("Back", false, "Barbell Upright Row", "Barbell Row", "Cable Lat Pulldown");
 
         var cut = Render<WorkoutPage>();
         cut.Find("[data-testid=start-plan]").Click();
@@ -42,7 +42,7 @@ public class StartScreenTests : AppTestContext
         Assert.Empty(cut.Find("[data-testid=exercise-card] header p").TextContent.Trim());
         Assert.Empty(cut.FindAll("[data-testid=recent-set]"));
         cut.Find("[data-testid=exercise-list-button]").Click();
-        Assert.Equal(["Barbell Upright Row", "Barbell Row", "Lat Pulldown"], cut.FindAll("[data-testid=list-item]").Select(e => e.Children[1].TextContent.Trim()));
+        Assert.Equal(["Barbell Upright Row", "Barbell Row", "Cable Lat Pulldown"], cut.FindAll("[data-testid=list-item]").Select(e => e.Children[1].TextContent.Trim()));
         Assert.Equal("Back", (await Workouts.GetActiveAsync())!.PlanName);
     }
 
