@@ -47,7 +47,7 @@ public sealed class BackupService(IRecordStore store, TimeProvider time)
     {
         var file = Parse(json);
 
-        await store.ReplaceAllAsync(file.Exercises!, file.Workouts!, file.Sets!, file.Plans ?? [], file.Routines ?? []);
+        await store.ReplaceAllAsync(file.Exercises!, file.Workouts!, file.Sets!, file.Plans ?? [], file.Routines ?? [], []);
     }
 
     /// <summary>Checks a backup without changing anything. Throws <see cref="BackupFormatException"/> when invalid.</summary>
