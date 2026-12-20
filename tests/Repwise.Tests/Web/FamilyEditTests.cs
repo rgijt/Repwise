@@ -53,6 +53,9 @@ public class FamilyEditTests : AppTestContext
              "Single Arm Dumbbell Hammer Curl 2", "Single Arm Rope Cable Hammer Curl 2"],
             vars.Select(v => v.Name).Order().ToArray());
         Assert.All(vars, v => { Assert.True(v.IsCustom); Assert.Equal(family.Id, v.FamilyId); });
+        MuscleTarget[] expected = [new(Muscle.Biceps, 1.0m), new(Muscle.Forearms, 0.5m)];
+        Assert.Equal(expected, family.Targets);
+        Assert.All(vars, v => Assert.Equal(expected, v.Targets));
         Assert.EndsWith("settings", Uri);
     }
 
@@ -174,6 +177,27 @@ public class FamilyEditTests : AppTestContext
     }
 
     [Fact]
+    public async Task Edit_Family_ChangesNameAndMuscles_RegeneratesVariationNames()
+    {
+        var fam = await Hammer();
+        var cut = Render<FamilyEdit>(p => p.Add(x => x.Id, fam.Id));
+        Assert.Equal(2, cut.FindAll("[data-testid=target-muscle]").Count);
+
+        cut.FindAll("[data-testid=remove-target]")[1].Click();
+        cut.Find("[data-testid=fam-name]").Change("Neutral Curl");
+        cut.Find("[data-testid=save-family]").Click();
+
+        var saved = (await Families.GetAsync(fam.Id))!;
+        Assert.Equal("Neutral Curl", saved.Name);
+        Assert.Equal([new MuscleTarget(Muscle.Biceps, 1.0m)], saved.Targets);
+        var vars = await Families.GetVariationsAsync(fam.Id);
+        Assert.Equal(6, vars.Count);
+        Assert.All(vars, v => { Assert.Equal(saved.Targets, v.Targets); Assert.EndsWith("Neutral Curl", v.Name); });
+        Assert.Contains(vars, v => v.Name == "Single Arm Rope Cable Neutral Curl");
+        Assert.Equal(ExerciseId("Dumbbell Neutral Curl"), (await Exercises.GetAllAsync()).Single(e => e.Name == "Dumbbell Neutral Curl").Id);
+    }
+
+    [Fact]
     public async Task Edit_UsedVariation_HasArchiveButNoRemove()
     {
         var fam = await Hammer();
@@ -184,7 +208,7 @@ public class FamilyEditTests : AppTestContext
 
         var cut = Render<FamilyEdit>(p => p.Add(x => x.Id, fam.Id));
 
-        var row = cut.FindAll("[data-testid=variation-row]").Single(r => r.TextContent.Contains("Dumbbell Hammer Curl") && !r.TextContent.Contains("Single"));
+        var row = cut.FindAll("[data-testid=variation-row]").Single(r => r.QuerySelector("[data-testid=variation-name]")!.TextContent.Trim() == "Dumbbell Hammer Curl");
         Assert.NotNull(row.QuerySelector("[data-testid=archive-variation]"));
         Assert.Null(row.QuerySelector("[data-testid=remove-variation]"));
 
