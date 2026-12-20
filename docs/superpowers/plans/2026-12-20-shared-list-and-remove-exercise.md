@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** One list component in the plan list's look with Removable/Reorderable switches, used by the plan, routine, variation and Settings lists; plus removing a whole exercise.
+**Goal:** One list component in the plan list's look with Removable/Reorderable switches, used by the plan, routine, variation, Settings and workout-panel lists; plus removing a whole exercise.
 
 **Architecture:** A generic Blazor component `ItemList<TItem>` wraps the existing `DragReorder` helper. Lists pass a row template and switches. Removing an exercise is a repository operation (`IExerciseFamilyRepository.RemoveAsync`) that archives or deletes each variation by `ExerciseUsage`.
 
@@ -13,8 +13,8 @@
 ## Global Constraints
 
 - Look (copied from today's plan list, `src/Repwise.Web/Pages/PlanEdit.razor`): container `select-none rounded-2xl bg-stone-900 px-1`; row `relative flex h-14 items-center gap-1 rounded-xl` (+ dragged-state classes as today); handle `data-testid="drag-handle"` ⠿ `size-11`; remove button ✕ `size-11 shrink-0 rounded-xl text-lg text-stone-500 active:bg-stone-800` with `aria-label="Remove"`.
-- Existing test IDs stay: `plan-exercises`, `plan-exercise`, `remove-plan-exercise`, `routine-days`, `routine-day`, `day-remove`, `drag-handle`, `variation-row`, `remove-variation`, `plan-row`, `routine-row`, `family-row`, `archived-plans`.
-- Switches per list: Plan exercises and Routine days = removable + reorderable; Variations = removable only; Settings plans/routines/exercises/removed exercises = neither.
+- Existing test IDs stay: `list-rows`, `list-row`, `remove-from-list`, `plan-exercises`, `plan-exercise`, `remove-plan-exercise`, `routine-days`, `routine-day`, `day-remove`, `drag-handle`, `variation-row`, `remove-variation`, `plan-row`, `routine-row`, `family-row`, `archived-plans`.
+- Switches per list: Plan exercises and Routine days = removable + reorderable; Variations = removable only; Settings plans/routines/exercises/removed exercises = neither; Workout panel = removable except finished exercises, reorderable only for exercises in `Workout.ExerciseIds` (as today).
 - Copy: `Remove exercise`, then `Tap again to remove this exercise`; section summary `Removed exercises (N)`.
 - Remove rule: a variation is "used" by `ExerciseUsage.IsUsed(id, sets, workouts, plans)` with plans loaded including archived. Used → `IsArchived = true`; not used → `DeletedAt = now`; family `DeletedAt = now` only when no variation was archived.
 - Run `dotnet test Repwise.slnx` from the repo root; baseline 656 passing.
@@ -46,6 +46,8 @@
   - `Func<TItem, string> Label` (for `aria-label`s: `Drag {label} to reorder`)
   - `string? ListTestId`, `string? RowTestId`, `string RemoveTestId = "remove-item"`
   - `Func<TItem, object>? Key` (optional `@key`)
+  - Per-row overrides for the workout panel: `Func<TItem, bool>? CanRemove`, `Func<TItem, bool>? CanReorder` (rows that can't reorder get an empty `size-11` spacer where the handle would be; reorderable rows are assumed to come first, and the drag target is clamped to their count), `Func<TItem, string?>? RowClass` (extra classes on the row, e.g. the current exercise's `bg-stone-800`), `Func<TItem, string>? RemoveLabel` (aria-label for ✕; default `"Remove"`)
+  - `EventCallback<ItemMove> OnMove`: when set, a finished drag calls it **instead of** reordering `Items` (the workout persists the move and reloads). `public sealed record ItemMove(int From, int To);`
 - `public sealed record ItemListRow<TItem>(TItem Item, int Index, int Position);` where `Position` is the 1-based display position during a drag (today's `i + 1`).
 
 - [ ] **Step 1: Failing tests** in `ItemListTests` (render the component directly with a `List<string>`):
@@ -55,6 +57,7 @@
   - `Reorderable_DragRow0DownOneRow_Reorders` (pointer down ClientY 100 on row 0's handle, move to 160, up → `["b","a","c"]`; `OnChanged` fired once)
   - `NotReorderable_NoHandle_PointerEventsDoNothing`
   - `UsesGivenTestIds`
+  - `CanRemoveFalse_HidesRemoveOnThatRow`; `CanReorderFalse_RendersSpacerNotHandle`; `OnMove_CalledInsteadOfReordering` (items unchanged, `ItemMove(0, 1)` received); `RowClass_AppliedToRow`
 - [ ] **Step 2: Run** `dotnet test Repwise.slnx --filter FullyQualifiedName~ItemListTests` → FAIL.
 - [ ] **Step 3: Implement** the component (move the markup and `DragReorder` wiring from PlanEdit into it), then switch PlanEdit's exercise list and RoutineEdit's day list to it with their existing test IDs and row content (number / "Day N", name, routine's "fix" badge).
 - [ ] **Step 4: Run all tests** → pass with no change to existing PlanEdit/RoutineEdit tests.
@@ -94,3 +97,17 @@
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run all tests** → pass.
 - [ ] **Step 5: Commit** — `feat: remove whole exercises`
+
+### Task 4: Workout exercises panel
+
+**Files:**
+- Modify: `src/Repwise.Web/Components/FocusWorkout.razor` (the `list-rows` list and its drag handlers)
+- Test: existing `tests/Repwise.Tests/Web/FocusWorkoutTests.cs` must pass unchanged; add `ExercisePanel_UsesSharedList` there
+
+**Interfaces:** Consumes Task 1's `ItemList<TItem>` with `Items` = `ListOrder()` source (`_order`), `ListTestId="list-rows"`, `RowTestId="list-row"`, `RemoveTestId="remove-from-list"`, `CanReorder` = in `_workout.ExerciseIds`, `CanRemove` = not done, `RowClass` = current → `bg-stone-800`, `RemoveLabel` = `Remove {name}`, `OnMove` → `WorkoutRepo.MoveExerciseAsync(WorkoutId, id, to)` then `StayOnCurrent(Load)`, `OnRemove` → existing `RemoveFromList(id)`. Row content keeps the `list-item` jump button (number, name, ✓). The list keeps its scrolling container classes (`min-h-0 flex-1 overflow-y-auto overscroll-contain`) in the panel; the shared look applies to rows.
+
+- [ ] **Step 1: Failing test** `ExercisePanel_UsesSharedList`: open the panel; `list-rows` rows have `h-14` and the shared remove-button classes; a finished exercise's row has no `remove-from-list`.
+- [ ] **Step 2: Run, verify it fails.**
+- [ ] **Step 3: Implement**; remove the panel's own drag state if `ItemList` now owns it.
+- [ ] **Step 4: Run all tests** → pass, FocusWorkoutTests unchanged.
+- [ ] **Step 5: Commit** — `feat: workout exercise panel uses the shared list`

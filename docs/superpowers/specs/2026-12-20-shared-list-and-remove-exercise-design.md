@@ -20,6 +20,7 @@ Date: 2026-12-20. Extends [exercise variations](2026-12-20-exercise-variations-d
 | Settings → plans (and the archived plans inside "Archived") | off | off |
 | Settings → routines | off | off |
 | Settings → exercises (and the new "Removed exercises") | off | off |
+| Workout → exercises panel (opened from the plan name) | on, except finished exercises | on, only exercises in the workout (owner, added 2026-12-20) |
 
 - **Remove exercise** at the bottom of an existing exercise's screen, as a tap-again confirmation, the pattern the plan screen's "Delete plan" already uses: `Remove exercise` → `Tap again to remove this exercise`.
   - Each variation that has history (logged sets, or listed in a workout or any plan, archived plans included) is **archived**: its history stays in History and Progress.
@@ -33,7 +34,7 @@ Date: 2026-12-20. Extends [exercise variations](2026-12-20-exercise-variations-d
 ## Non-goals
 
 - Exercise → muscles list: unchanged (owner).
-- Display-only lists (History, Progress, exercise log, workout summary, routine overview tabs, the workout's own exercise list, the picker): unchanged.
+- Display-only lists (History, Progress, exercise log, workout summary, routine overview tabs, the picker): unchanged.
 - Reordering variations: their names are generated, so their order carries no meaning.
 
 ## Constraints
