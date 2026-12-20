@@ -33,7 +33,7 @@ public class FamilyEditTests : AppTestContext
     public async Task New_HammerCurlWithSixVariations_SavesAllInOneGo()
     {
         var cut = Render<FamilyEdit>();
-        cut.Find("[data-testid=fam-name]").Change("Hammer Curl 2");
+        cut.Find("[data-testid=fam-name]").Input("Hammer Curl 2");
         AddMuscle(cut, Muscle.Biceps, "1.0");
         AddMuscle(cut, Muscle.Forearms, "0.5");
         AddVariation(cut, Equipment.Dumbbell);
@@ -103,21 +103,34 @@ public class FamilyEditTests : AppTestContext
     public void Rows_RenameLive_WhenNameChanges()
     {
         var cut = Render<FamilyEdit>();
-        cut.Find("[data-testid=fam-name]").Change("Curl");
+        cut.Find("[data-testid=fam-name]").Input("Curl");
         AddMuscle(cut, Muscle.Biceps, "1.0");
         AddVariation(cut, Equipment.Dumbbell);
         Assert.Equal(["Dumbbell Curl"], RowTexts(cut));
 
-        cut.Find("[data-testid=fam-name]").Change("Zottman Curl");
+        cut.Find("[data-testid=fam-name]").Input("Zottman Curl");
 
         Assert.Equal(["Dumbbell Zottman Curl"], RowTexts(cut));
+    }
+
+    [Fact]
+    public void DuplicateGeneratedName_ShowsError_NotAdded()
+    {
+        var cut = Render<FamilyEdit>();
+        cut.Find("[data-testid=fam-name]").Input("Plank");
+        AddMuscle(cut, Muscle.Abs, "1.0");
+        AddVariation(cut, Equipment.Bodyweight);
+        AddVariation(cut, Equipment.Other);
+
+        Assert.Single(cut.FindAll("[data-testid=variation-row]"));
+        Assert.Equal("“Plank” is listed twice.", cut.Find("[data-testid=fam-error]").TextContent);
     }
 
     [Fact]
     public void DuplicateVariation_ShowsError_NotAdded()
     {
         var cut = Render<FamilyEdit>();
-        cut.Find("[data-testid=fam-name]").Change("Curl");
+        cut.Find("[data-testid=fam-name]").Input("Curl");
         AddMuscle(cut, Muscle.Biceps, "1.0");
         AddVariation(cut, Equipment.Dumbbell);
         AddVariation(cut, Equipment.Dumbbell);
@@ -130,7 +143,7 @@ public class FamilyEditTests : AppTestContext
     public async Task Save_WithoutPrimary_ShowsError_SavesNothing()
     {
         var cut = Render<FamilyEdit>();
-        cut.Find("[data-testid=fam-name]").Change("Half Thing");
+        cut.Find("[data-testid=fam-name]").Input("Half Thing");
         AddMuscle(cut, Muscle.Biceps, "0.5");
         AddVariation(cut, Equipment.Dumbbell);
 
@@ -145,7 +158,7 @@ public class FamilyEditTests : AppTestContext
     public async Task Save_NameOfExistingFamily_ShowsError()
     {
         var cut = Render<FamilyEdit>();
-        cut.Find("[data-testid=fam-name]").Change("hammer curl");
+        cut.Find("[data-testid=fam-name]").Input("hammer curl");
         AddMuscle(cut, Muscle.Biceps, "1.0");
         AddVariation(cut, Equipment.Dumbbell);
 
@@ -184,7 +197,7 @@ public class FamilyEditTests : AppTestContext
         Assert.Equal(2, cut.FindAll("[data-testid=target-muscle]").Count);
 
         cut.FindAll("[data-testid=remove-target]")[1].Click();
-        cut.Find("[data-testid=fam-name]").Change("Neutral Curl");
+        cut.Find("[data-testid=fam-name]").Input("Neutral Curl");
         cut.Find("[data-testid=save-family]").Click();
 
         var saved = (await Families.GetAsync(fam.Id))!;

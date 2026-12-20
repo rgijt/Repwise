@@ -21,7 +21,7 @@ else
     <div class="space-y-4">
         <label class="block">
             <span class="text-xs font-medium uppercase tracking-wide text-stone-400">Name</span>
-            <input data-testid="fam-name" type="text" value="@_name" @onchange="e => _name = e.Value?.ToString() ?? string.Empty"
+            <input data-testid="fam-name" type="text" value="@_name" @oninput="e => _name = e.Value?.ToString() ?? string.Empty"
                    class="mt-1 h-12 w-full rounded-xl border border-stone-700 bg-stone-800 px-3 text-base" />
         </label>
 
@@ -201,9 +201,11 @@ else
     private void AddVariation()
     {
         var row = new VariationRow(null, _addEquipment, _addAttachment, _addSingle);
-        if (_variations.Any(v => !v.Removed && v.Equipment == row.Equipment && v.Attachment == row.Attachment && v.SingleArm == row.SingleArm))
+        var name = NameOf(row);
+        if (_variations.Any(v => !v.Removed && (v.Equipment == row.Equipment && v.Attachment == row.Attachment && v.SingleArm == row.SingleArm
+                                                || string.Equals(NameOf(v), name, StringComparison.OrdinalIgnoreCase))))
         {
-            _error = $"“{NameOf(row)}” is listed twice.";
+            _error = $"“{name}” is listed twice.";
             return;
         }
         _error = null;

@@ -24,6 +24,14 @@ public class ExerciseUsageTests
         Assert.True(Used(workouts: [new Workout { Id = Guid.NewGuid(), ExerciseIds = [Ex] }]));
 
     [Fact]
+    public void Used_ByWorkoutPlannedExercises() =>
+        Assert.True(Used(workouts: [new Workout { Id = Guid.NewGuid(), PlannedExerciseIds = [Ex] }]));
+
+    [Fact]
+    public void DeletedWorkoutPlannedExercises_DoNotCount() =>
+        Assert.False(Used(workouts: [new Workout { Id = Guid.NewGuid(), PlannedExerciseIds = [Ex], DeletedAt = DateTimeOffset.UtcNow }]));
+
+    [Fact]
     public void Used_ByPlan() =>
         Assert.True(Used(plans: [new WorkoutPlan { Id = Guid.NewGuid(), Name = "P", ExerciseIds = [Ex] }]));
 

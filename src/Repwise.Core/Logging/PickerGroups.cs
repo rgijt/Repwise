@@ -17,12 +17,12 @@ public static class PickerGroups
         var byFamily = exercises.Where(e => e.FamilyId is not null).ToLookup(e => e.FamilyId!.Value);
 
         return families
-            .OrderBy(f => f.Name, StringComparer.CurrentCulture)
+            .OrderBy(f => f.Name, StringComparer.CurrentCultureIgnoreCase)
             .Select(f =>
             {
                 var all = byFamily[f.Id];
                 var shown = q.Length == 0 || Matches(f.Name, q) ? all : all.Where(e => Matches(e.Name, q));
-                return new FamilyGroup(f, shown.OrderBy(e => e.Name, StringComparer.CurrentCulture).ToList());
+                return new FamilyGroup(f, shown.OrderBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase).ToList());
             })
             .Where(g => g.Variations.Count > 0)
             .ToList();
