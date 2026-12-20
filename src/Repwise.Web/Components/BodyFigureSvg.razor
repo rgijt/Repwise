@@ -1,0 +1,25 @@
+@* The front and back body artwork; each tracked region is painted with Fill(side, slug). *@
+<div class="flex justify-center gap-3.5" aria-hidden="true">
+    @Side("front", BodyFigureArtwork.FrontViewBox, BodyFigureArtwork.Front, BodyFigureArtwork.FrontOutline)
+    @Side("back", BodyFigureArtwork.BackViewBox, BodyFigureArtwork.Back, BodyFigureArtwork.BackOutline)
+</div>
+
+@code {
+    /// <summary>The fill color for a region on a side ("front" or "back").</summary>
+    [Parameter, EditorRequired] public Func<string, string, string> Fill { get; set; } = null!;
+    /// <summary>Width of each side in CSS pixels.</summary>
+    [Parameter] public int Width { get; set; } = 120;
+
+    private RenderFragment Side(string side, string viewBox, IReadOnlyList<BodyFigureArtwork.Region> regions, string outline) =>
+        @<svg data-side="@side" viewBox="@viewBox" xmlns="http://www.w3.org/2000/svg" style="width:@(Width)px;height:auto">
+            @foreach (var region in regions)
+            {
+                var fill = Fill(side, region.Slug);
+                @foreach (var d in region.Paths)
+                {
+                    <path data-slug="@region.Slug" d="@d" fill="@fill" />
+                }
+            }
+            <path d="@outline" fill="none" stroke="#57534e" stroke-width="2" vector-effect="non-scaling-stroke" />
+        </svg>;
+}

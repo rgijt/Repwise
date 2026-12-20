@@ -11,7 +11,7 @@
 }
 else
 {
-    <a data-testid="log-back" href="progress/@ExerciseId" class="mb-2 inline-flex min-h-10 items-center text-sm text-stone-400">‹ Progress</a>
+    <a data-testid="log-back" href="exercises/@ExerciseId" class="mb-2 inline-flex min-h-10 items-center text-sm text-stone-400">‹ @(_exercise?.Name ?? "Exercise")</a>
 }
 
 @if (_exercise is null)

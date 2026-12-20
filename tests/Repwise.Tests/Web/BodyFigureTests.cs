@@ -85,4 +85,48 @@ public class BodyFigureTests : BunitContext
         Assert.Equal("Add plan days to see which muscles this routine trains.", cut.Find("[data-testid=figure-empty]").TextContent.Trim());
         Assert.All(cut.FindAll("path[data-slug=chest]"), e => Assert.Equal("#3a3533", e.GetAttribute("fill")));
     }
+
+    [Fact]
+    public void LevelOf_StrongestTargetInRegionWins()
+    {
+        MuscleTarget[] bench = [new(Muscle.Chest, 1.0m), new(Muscle.Triceps, 0.5m), new(Muscle.FrontDelts, 0.5m)];
+
+        Assert.Equal(BodyMap.TargetLevel.Primary, BodyMap.LevelOf("front", "chest", bench));
+        Assert.Equal(BodyMap.TargetLevel.Secondary, BodyMap.LevelOf("front", "triceps", bench));
+        Assert.Equal(BodyMap.TargetLevel.Secondary, BodyMap.LevelOf("front", "deltoids", bench));
+        // Front delts are not on the back view; the back deltoids show rear and side delts only.
+        Assert.Equal(BodyMap.TargetLevel.None, BodyMap.LevelOf("back", "deltoids", bench));
+        Assert.Equal(BodyMap.TargetLevel.None, BodyMap.LevelOf("front", "quadriceps", bench));
+        Assert.Equal(BodyMap.TargetLevel.Untracked, BodyMap.LevelOf("front", "head", bench));
+
+        MuscleTarget[] mixed = [new(Muscle.SideDelts, 0.5m), new(Muscle.FrontDelts, 1.0m)];
+        Assert.Equal(BodyMap.TargetLevel.Primary, BodyMap.LevelOf("front", "deltoids", mixed));
+    }
+
+    [Fact]
+    public void ExerciseFigure_PaintsPrimaryBrighterThanSecondary_AndNamesThem()
+    {
+        MuscleTarget[] bench = [new(Muscle.Chest, 1.0m), new(Muscle.Triceps, 0.5m), new(Muscle.FrontDelts, 0.5m)];
+
+        var cut = Render<ExerciseMuscleFigure>(p => p.Add(x => x.Targets, bench));
+
+        string FillOf(string side, string slug) =>
+            cut.Find($"svg[data-side={side}] path[data-slug={slug}]").GetAttribute("fill")!;
+        Assert.Equal(BodyMap.PrimaryFill, FillOf("front", "chest"));
+        Assert.Equal(BodyMap.SecondaryFill, FillOf("front", "triceps"));
+        Assert.Equal(BodyMap.SecondaryFill, FillOf("back", "triceps"));
+        Assert.Equal("#3a3533", FillOf("front", "quadriceps"));
+        Assert.Contains("Chest", cut.Find("[data-testid=figure-primary]").TextContent);
+        Assert.Contains("Front delts", cut.Find("[data-testid=figure-secondary]").TextContent);
+        Assert.Contains("Triceps", cut.Find("[data-testid=figure-secondary]").TextContent);
+        Assert.Equal("Primary: Chest. Secondary: Front delts, Triceps.", cut.Find("[data-testid=exercise-figure]").GetAttribute("aria-label"));
+    }
+
+    [Fact]
+    public void ExerciseFigure_NoSecondaryRow_WhenOnlyPrimary()
+    {
+        var cut = Render<ExerciseMuscleFigure>(p => p.Add(x => x.Targets, [new MuscleTarget(Muscle.Biceps, 1.0m)]));
+
+        Assert.Empty(cut.FindAll("[data-testid=figure-secondary]"));
+    }
 }

@@ -44,13 +44,13 @@ public class ExerciseLogPageTests : AppTestContext
     }
 
     [Fact]
-    public void Otherwise_BackLinkGoesToProgress()
+    public void Otherwise_BackLinkGoesToExerciseDetail()
     {
         var dip = ExerciseId("Dip");
 
         var cut = Render<ExerciseLogPage>(p => p.Add(x => x.ExerciseId, dip));
 
-        Assert.Equal($"progress/{dip}", cut.Find("[data-testid=log-back]").GetAttribute("href"));
+        Assert.Equal($"exercises/{dip}", cut.Find("[data-testid=log-back]").GetAttribute("href"));
     }
 
     [Fact]

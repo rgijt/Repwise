@@ -1,9 +1,10 @@
 using Bunit;
+using Repwise.Core.Domain;
 using Repwise.Web.Pages;
 
 namespace Repwise.Tests.Web;
 
-public class ProgressPageTests : AppTestContext
+public class ExercisesPageTests : AppTestContext
 {
     private async Task Session(int daysAgo, string exercise, params (decimal kg, int reps)[] sets)
     {
@@ -11,20 +12,30 @@ public class ProgressPageTests : AppTestContext
         foreach (var (kg, reps) in sets) await Workouts.AddSetAsync(w.Id, ExerciseId(exercise), kg, reps, false);
     }
 
+    private static string StatValue(IRenderedComponent<ExerciseDetail> cut, string testId) =>
+        cut.Find($"[data-testid={testId}] [data-testid=stat-value]").TextContent.Trim();
+
     [Fact]
-    public async Task ExerciseProgress_ShowsOnePointAndRowPerSession_WithTrend()
+    public async Task ExerciseProgress_ShowsOnePointAndRowPerSession_WithStats()
     {
         await Session(35, "Barbell Bench Press", (80, 8), (80, 8));
         await Session(14, "Barbell Bench Press", (82.5m, 8));
         await Session(2, "Barbell Bench Press", (85, 6), (80, 8));
 
-        var cut = Render<Progress>(p => p.Add(x => x.ExerciseId, ExerciseId("Barbell Bench Press")));
+        var cut = Render<ExerciseDetail>(p => p.Add(x => x.ExerciseId, ExerciseId("Barbell Bench Press")));
 
         Assert.Equal(3, cut.FindAll("[data-testid=chart-point]").Count);
         var rows = cut.FindAll("[data-testid=session-row]");
         Assert.Equal(3, rows.Count);
         Assert.Contains("85", rows[0].TextContent);
-        Assert.NotEmpty(cut.FindAll("[data-testid=trend]"));
+        Assert.Equal(["Last set", "Current PR", "Total sets"],
+            cut.FindAll("[data-testid=stats] > div").Select(c => c.FirstElementChild!.TextContent.Trim()));
+        Assert.Equal("80 kg × 8", StatValue(cut, "stat-last-set"));
+        // 82.5 × 8 (score 104.5) beats the later 85 × 6 (score 102).
+        Assert.Equal("82.5 kg × 8", StatValue(cut, "stat-pr"));
+        Assert.Equal("5", StatValue(cut, "stat-total-sets"));
+        Assert.Contains("3 sessions", cut.Find("[data-testid=stat-total-sets]").TextContent);
+        Assert.Contains("Chest", cut.Find("[data-testid=figure-primary]").TextContent);
     }
 
     [Fact]
@@ -33,20 +44,105 @@ public class ProgressPageTests : AppTestContext
         await Session(7, "Pull-Up", (0, 2));
         await Session(1, "Pull-Up", (0, 4));
 
-        var cut = Render<Progress>(p => p.Add(x => x.ExerciseId, ExerciseId("Pull-Up")));
+        var cut = Render<ExerciseDetail>(p => p.Add(x => x.ExerciseId, ExerciseId("Pull-Up")));
 
         Assert.Contains("reps", cut.Find("[data-testid=metric-toggle]").TextContent, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("+2", cut.Find("[data-testid=trend]").TextContent);
+        Assert.Equal("BW × 4", StatValue(cut, "stat-last-set"));
+        Assert.Equal("BW × 4", StatValue(cut, "stat-pr"));
+        Assert.Equal("2", StatValue(cut, "stat-total-sets"));
+    }
+
+    private static List<string> Names(IRenderedComponent<Exercises> cut) =>
+        cut.FindAll("[data-testid=exercise-name]").Select(e => e.TextContent.Trim()).ToList();
+
+    [Fact]
+    public async Task ExerciseList_ShowsEveryExercise_TrainedFirstThenAToZ()
+    {
+        await Session(5, "Barbell Squat", (100, 5));
+        await Session(1, "Barbell Bench Press", (80, 8));
+        var catalog = await Exercises.GetAllAsync();
+
+        var cut = Render<Exercises>();
+
+        var names = Names(cut);
+        Assert.Equal(catalog.Count, names.Count);
+        Assert.Equal(["Barbell Bench Press", "Barbell Squat"], names.Take(2));
+        var rest = names.Skip(2).ToList();
+        Assert.Equal(rest.Order(StringComparer.CurrentCultureIgnoreCase), rest);
+        Assert.Equal(catalog.Count - 2, cut.FindAll("[data-testid=exercise-untrained]").Count);
+        Assert.Equal($"exercises/{ExerciseId("Barbell Squat")}", cut.FindAll("[data-testid=exercise-row]")[1].GetAttribute("href"));
     }
 
     [Fact]
-    public async Task ExerciseList_ShowsOnlyTrainedExercises()
+    public async Task ExerciseList_UntrainedRow_SaysNotDoneYet_AndOpensDetail()
+    {
+        var cut = Render<Exercises>();
+
+        var dip = cut.FindAll("[data-testid=exercise-row]").Single(r => r.QuerySelector("[data-testid=exercise-name]")!.TextContent.Trim() == "Dip");
+        Assert.Equal("Not done yet", dip.QuerySelector("[data-testid=exercise-untrained]")!.TextContent.Trim());
+        Assert.Equal($"exercises/{ExerciseId("Dip")}", dip.GetAttribute("href"));
+
+        var detail = Render<ExerciseDetail>(p => p.Add(x => x.ExerciseId, ExerciseId("Dip")));
+        Assert.Contains("No sessions logged yet.", detail.Markup);
+        Assert.NotNull(detail.Find("[data-testid=exercise-figure]"));
+        Assert.All(["stat-last-set", "stat-pr", "stat-total-sets"], id => Assert.Equal("—", StatValue(detail, id)));
+    }
+
+    [Fact]
+    public async Task ExerciseList_HidesArchivedExercises_UnlessTrained()
     {
         await Session(1, "Barbell Squat", (100, 5));
+        var all = await Exercises.GetAllAsync();
+        await Exercises.SaveAsync(all.Single(e => e.Name == "Barbell Squat") with { IsArchived = true });
+        await Exercises.SaveAsync(all.Single(e => e.Name == "Dip") with { IsArchived = true });
 
-        var cut = Render<Progress>();
+        var names = Names(Render<Exercises>());
 
-        var names = cut.FindAll("[data-testid=progress-exercise-name]");
-        Assert.Equal("Barbell Squat", Assert.Single(names).TextContent.Trim());
+        Assert.Contains("Barbell Squat", names);
+        Assert.DoesNotContain("Dip", names);
+    }
+
+    [Fact]
+    public async Task ExerciseList_FiltersByMuscleGroups_OnPrimaryMuscles()
+    {
+        await Session(3, "Barbell Squat", (100, 5));
+        await Session(2, "Barbell Bench Press", (80, 8));
+        await Session(1, "Barbell Skull Crusher", (30, 10));
+        var catalog = await Exercises.GetAllAsync();
+        var cut = Render<Exercises>();
+
+        cut.Find("[data-testid=filter-toggle]").Click();
+        cut.Find("[data-testid=filter-arms]").Change(true);
+        var arms = Names(cut);
+        Assert.Equal("Barbell Skull Crusher", arms[0]);
+        // Bench works the triceps too, but only as a secondary muscle.
+        Assert.DoesNotContain("Barbell Bench Press", arms);
+        Assert.All(arms, n => Assert.Contains(catalog.Single(e => e.Name == n).Targets,
+            t => t.Factor >= 1.0m && MuscleGroups.BodyPartOf(t.Muscle) == BodyPart.Arms));
+
+        cut.Find("[data-testid=filter-legs]").Change(true);
+        Assert.Equal(["Barbell Skull Crusher", "Barbell Squat"], Names(cut).Take(2));
+
+        cut.Find("[data-testid=filter-clear]").Click();
+        Assert.Equal(catalog.Count, Names(cut).Count);
+    }
+
+    [Fact]
+    public void ExerciseList_NoMatch_SaysSo()
+    {
+        var cut = Render<Exercises>();
+
+        cut.Find("input[type=search]").Input("zzzz");
+
+        Assert.Empty(Names(cut));
+        Assert.NotNull(cut.Find("[data-testid=exercises-none]"));
+    }
+
+    [Fact]
+    public void ExerciseDetail_BackLinkGoesToExercises()
+    {
+        var cut = Render<ExerciseDetail>(p => p.Add(x => x.ExerciseId, ExerciseId("Barbell Squat")));
+
+        Assert.Equal("exercises", cut.Find("[data-testid=exercise-back]").GetAttribute("href"));
     }
 }

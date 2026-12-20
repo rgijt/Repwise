@@ -1,62 +1,33 @@
-@page "/progress"
-@page "/progress/{ExerciseId:guid}"
+@page "/exercises/{ExerciseId:guid}"
 @inject IWorkoutRepository WorkoutRepo
 @inject IExerciseRepository ExerciseRepo
-@inject TimeProvider Time
 
-<PageTitle>Progress · Repwise</PageTitle>
+<PageTitle>@(_exercise?.Name ?? "Exercise") · Repwise</PageTitle>
 
-@if (ExerciseId is null)
-{
-    <h1 class="mb-4 text-2xl font-bold">Progress</h1>
-    @if (_list is null)
-    {
-        <p class="text-stone-500">Loading…</p>
-    }
-    else if (_list.Count == 0)
-    {
-        <p class="text-stone-400">Log a workout to see your progress here.</p>
-    }
-    else
-    {
-        <input type="search" placeholder="Search exercises" value="@_query" @oninput="e => _query = e.Value?.ToString() ?? string.Empty"
-               class="mb-3 h-12 w-full rounded-xl border border-stone-700 bg-stone-800 px-3 text-base focus:border-accent-400 focus:outline-none" />
-        <ul class="space-y-2">
-            @foreach (var item in _list.Where(i => string.IsNullOrWhiteSpace(_query) || i.Exercise.Name.Contains(_query.Trim(), StringComparison.CurrentCultureIgnoreCase)))
-            {
-                <li>
-                    <a data-testid="progress-exercise" href="progress/@item.Exercise.Id" class="block rounded-2xl bg-stone-900 p-4 active:bg-stone-800">
-                        <span data-testid="progress-exercise-name" class="block font-semibold">@item.Exercise.Name</span>
-                        <span class="block text-sm text-stone-400">@item.Latest.Date.ToLocalTime().ToString("d MMM") · @BestText(item.Latest) · @item.Count sessions</span>
-                    </a>
-                </li>
-            }
-        </ul>
-    }
-}
-else if (_exercise is null)
+<a data-testid="exercise-back" href="exercises" class="mb-2 inline-flex min-h-10 items-center text-sm text-stone-400">‹ Exercises</a>
+
+@if (_exercise is null)
 {
     <p class="text-stone-500">@(_missing ? "Exercise not found." : "Loading…")</p>
 }
 else
 {
-    <a href="progress" class="mb-2 inline-flex min-h-10 items-center text-sm text-stone-400">‹ All exercises</a>
     <h1 class="text-2xl font-bold">@_exercise.Name</h1>
 
     @if (_sessions.Count == 0)
     {
+        @StatCards()
         <p class="mt-4 text-stone-400">No sessions logged yet.</p>
+        <section class="mt-3 rounded-2xl bg-stone-900 p-4">
+            <ExerciseMuscleFigure Targets="_exercise.Targets" />
+        </section>
     }
     else
     {
         var latest = _sessions[^1];
         <p class="text-sm text-stone-400">Latest: @PrimaryText(latest.Metric, latest.PrimaryValue) · best set @BestText(latest)</p>
 
-        <div data-testid="trend" class="mt-3 grid grid-cols-3 gap-2 text-center">
-            @TrendCell("vs last", _trend.VsPrevious, latest.Metric)
-            @TrendCell("vs 4 wks", _trend.VsFourWeeksAgo, latest.Metric)
-            @TrendCell("vs 12 wks", _trend.VsTwelveWeeksAgo, latest.Metric)
-        </div>
+        @StatCards()
 
         <div data-testid="metric-toggle" class="mt-4 flex gap-1 overflow-x-auto rounded-xl bg-stone-900 p-1">
             @foreach (var option in _options)
@@ -69,6 +40,10 @@ else
         <div class="mt-3 rounded-2xl bg-stone-900 p-3">
             <LineChart Series="ChartSeriesFor(_metric)" InvertY="_metric == ChartMetric.Assistance" />
         </div>
+
+        <section class="mt-3 rounded-2xl bg-stone-900 p-4">
+            <ExerciseMuscleFigure Targets="_exercise.Targets" />
+        </section>
 
         <div class="mb-2 mt-6 flex items-center justify-between gap-2">
             <h2 class="text-xs font-semibold uppercase tracking-wide text-stone-500">Sessions</h2>
@@ -97,17 +72,12 @@ else
 }
 
 @code {
-    [Parameter] public Guid? ExerciseId { get; set; }
+    [Parameter] public Guid ExerciseId { get; set; }
 
     private enum ChartMetric { Score, Heaviest, Volume, MaxReps, TotalReps, AddedScore, Assistance }
-    private sealed record ListItem(Exercise Exercise, SessionProgress Latest, int Count);
-
-    private List<ListItem>? _list;
-    private string _query = "";
     private Exercise? _exercise;
     private bool _missing;
     private List<SessionProgress> _sessions = [];
-    private TrendSummary _trend = new(null, null, null);
     private List<ChartMetric> _options = [];
     private ChartMetric _metric;
 
@@ -117,23 +87,11 @@ else
         var sets = await WorkoutRepo.GetAllSetsAsync();
         var exercises = await ExerciseRepo.GetAllAsync(includeArchived: true);
 
-        if (ExerciseId is null)
-        {
-            _list = exercises
-                .Select(e => (e, sessions: ExerciseProgress.Build(e, workouts, sets)))
-                .Where(x => x.sessions.Count > 0)
-                .Select(x => new ListItem(x.e, x.sessions[^1], x.sessions.Count))
-                .OrderByDescending(i => i.Latest.Date)
-                .ToList();
-            return;
-        }
-
         _exercise = exercises.FirstOrDefault(e => e.Id == ExerciseId);
         _missing = _exercise is null;
         if (_exercise is null) return;
 
         _sessions = ExerciseProgress.Build(_exercise, workouts, sets).ToList();
-        _trend = ProgressTrend.Compute(_sessions, Time.GetUtcNow());
         _options = _exercise.ProgressionType switch
         {
             ProgressionType.Assisted => [ChartMetric.Assistance],
@@ -199,23 +157,40 @@ else
         _ => $"score {v:0.#}",
     };
 
-    private static string BestText(SessionProgress s)
+    /// <summary>The session's best set, e.g. "85×6 (score 102)"; also used by the Exercises list.</summary>
+    internal static string BestText(SessionProgress s)
     {
         var set = $"{SetFormat.Kg(s.BestSet.WeightKg)}×{s.BestSet.Reps}";
         return s.Metric == PrimaryMetric.Score ? $"{set} (score {SetScore.Calculate(s.BestSet.WeightKg, s.BestSet.Reps):0.#})" : set;
     }
 
-    private RenderFragment TrendCell(string label, decimal? change, PrimaryMetric metric) =>
-        @<div class="rounded-xl bg-stone-900 p-2">
+    /// <summary>Last set, current PR and total sets, in that order; "—" where there is nothing yet.</summary>
+    private RenderFragment StatCards()
+    {
+        var type = _exercise!.ProgressionType;
+        var last = _sessions.Count > 0 ? _sessions[^1] : null;
+        var pr = _sessions.Count > 0 ? BestSet.Pick(type, _sessions.Select(s => s.BestSet).ToList()) : null;
+        var prSession = pr is null ? null : _sessions.First(s => s.WorkingSets.Contains(pr));
+        var total = _sessions.Sum(s => s.WorkingSets.Count);
+
+        return @<div data-testid="stats" class="mt-3 grid grid-cols-3 gap-2 text-center">
+            @StatCell("stat-last-set", "Last set", last is null ? null : SetFormat.Entry(last.WorkingSets[^1], type), last?.Date.ToLocalTime().ToString("d MMM"))
+            @StatCell("stat-pr", "Current PR", pr is null ? null : SetFormat.Entry(pr, type), prSession?.Date.ToLocalTime().ToString("d MMM"))
+            @StatCell("stat-total-sets", "Total sets", total == 0 ? null : total.ToString(), total == 0 ? null : $"{_sessions.Count} {(_sessions.Count == 1 ? "session" : "sessions")}")
+        </div>;
+    }
+
+    private static RenderFragment StatCell(string testId, string label, string? value, string? detail) =>
+        @<div data-testid="@testId" class="rounded-xl bg-stone-900 p-2">
             <div class="text-xs text-stone-500">@label</div>
-            @if (change is { } c)
+            @if (value is not null)
             {
-                <div class="font-semibold @ChangeClass(c, metric)">@Signed(c)</div>
-                <div class="text-[10px] text-stone-500">@Unit(metric)</div>
+                <div data-testid="stat-value" class="text-sm font-semibold leading-tight text-stone-100">@value</div>
+                <div class="text-[10px] text-stone-500">@detail</div>
             }
             else
             {
-                <div class="font-semibold text-stone-600">—</div>
+                <div data-testid="stat-value" class="font-semibold text-stone-600">—</div>
             }
         </div>;
 }

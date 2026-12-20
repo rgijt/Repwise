@@ -62,6 +62,29 @@ public static class BodyMap
             .Select(x => x.Name)
             .ToList();
 
+    /// <summary>How hard an exercise works a region: its strongest target among the region's muscles.</summary>
+    public enum TargetLevel { Untracked, None, Secondary, Primary }
+
+    public const string PrimaryFill = "#f2711f";
+    public const string SecondaryFill = "#8f4a22";
+
+    /// <summary>Primary when any of the region's muscles is a primary target (factor 1.0), else secondary when any is targeted at all.</summary>
+    public static TargetLevel LevelOf(string side, string slug, IReadOnlyList<MuscleTarget> targets)
+    {
+        var muscles = MusclesOf(side, slug);
+        if (muscles.Count == 0) return TargetLevel.Untracked;
+        var factor = targets.Where(t => muscles.Contains(t.Muscle)).Select(t => t.Factor).DefaultIfEmpty(0m).Max();
+        return factor >= 1.0m ? TargetLevel.Primary : factor > 0 ? TargetLevel.Secondary : TargetLevel.None;
+    }
+
+    public static string TargetFill(TargetLevel level) => level switch
+    {
+        TargetLevel.Primary => PrimaryFill,
+        TargetLevel.Secondary => SecondaryFill,
+        TargetLevel.None => "#3a3533",
+        _ => "#292524",
+    };
+
     private static IEnumerable<(string Side, string Slug)> AllRegions() =>
         BodyFigureArtwork.Front.Select(r => ("front", r.Slug)).Concat(BodyFigureArtwork.Back.Select(r => ("back", r.Slug)));
 }

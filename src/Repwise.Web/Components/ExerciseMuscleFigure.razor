@@ -1,0 +1,34 @@
+@* The body with the exercise's primary muscles highlighted and its secondary muscles dimmer. *@
+@{
+    var primary = Names(t => t.Factor >= 1.0m);
+    var secondary = Names(t => t.Factor > 0 && t.Factor < 1.0m);
+}
+<div data-testid="exercise-figure" role="img"
+     aria-label="@(primary.Count == 0 && secondary.Count == 0 ? "No muscles set" : $"Primary: {Join(primary)}. Secondary: {Join(secondary)}.")">
+    <BodyFigureSvg Width="100" Fill="@((side, slug) => BodyMap.TargetFill(BodyMap.LevelOf(side, slug, Targets)))" />
+</div>
+<dl class="mt-3 space-y-1 text-sm">
+    <div data-testid="figure-primary" class="flex items-baseline gap-2">
+        <i class="inline-block h-2.5 w-4 shrink-0 rounded" style="background:@BodyMap.PrimaryFill" aria-hidden="true"></i>
+        <dt class="text-stone-400">Primary</dt>
+        <dd class="text-stone-200">@Join(primary)</dd>
+    </div>
+    @if (secondary.Count > 0)
+    {
+        <div data-testid="figure-secondary" class="flex items-baseline gap-2">
+            <i class="inline-block h-2.5 w-4 shrink-0 rounded" style="background:@BodyMap.SecondaryFill" aria-hidden="true"></i>
+            <dt class="text-stone-400">Secondary</dt>
+            <dd class="text-stone-300">@Join(secondary)</dd>
+        </div>
+    }
+</dl>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<MuscleTarget> Targets { get; set; } = [];
+
+    /// <summary>Muscle names in the app's muscle order.</summary>
+    private List<string> Names(Func<MuscleTarget, bool> which) =>
+        Targets.Where(which).Select(t => t.Muscle).Distinct().Order().Select(DisplayNames.Of).ToList();
+
+    private static string Join(List<string> names) => names.Count == 0 ? "—" : string.Join(", ", names);
+}
