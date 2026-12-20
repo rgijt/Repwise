@@ -136,4 +136,36 @@ public class ItemListTests : BunitContext
         Assert.DoesNotContain("bg-stone-800", cut.FindAll("[data-testid=row]")[0].ClassName);
         Assert.Contains("bg-stone-800", cut.FindAll("[data-testid=row]")[1].ClassName);
     }
+
+    [Fact]
+    public void DuplicateItems_RenderAndDrag()
+    {
+        var items = new List<string> { "a", "a", "b" };
+        var cut = Render(items, p => p.Add(x => x.Reorderable, true));
+
+        Drag(cut, 2, -120);
+
+        Assert.Equal(["b", "a", "a"], items);
+    }
+
+    [Fact]
+    public void CanReorder_DragPastLastReorderableRow_ClampsThere()
+    {
+        var items = new List<string> { "a", "b", "c" };
+        ItemMove? move = null;
+        var cut = Render(items, p => p.Add(x => x.Reorderable, true).Add(x => x.CanReorder, s => s != "c")
+            .Add(x => x.OnMove, EventCallback.Factory.Create<ItemMove>(this, m => move = m)));
+
+        Drag(cut, 0, 400);
+
+        Assert.Equal(new ItemMove(0, 1), move);
+    }
+
+    [Fact]
+    public void NoLabel_AriaLabelFallsBackToItem()
+    {
+        var cut = Render(["a"], p => p.Add(x => x.Reorderable, true));
+
+        Assert.Equal("Drag item to reorder", cut.Find("[data-testid=drag-handle]").GetAttribute("aria-label"));
+    }
 }

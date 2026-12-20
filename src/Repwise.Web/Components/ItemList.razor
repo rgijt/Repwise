@@ -14,13 +14,13 @@
             {
                 @if (CanReorder?.Invoke(item) ?? true)
                 {
-                    <span data-testid="drag-handle" aria-label="Drag @Label?.Invoke(item) to reorder" role="button"
+                    <span data-testid="drag-handle" aria-label="Drag @(Label?.Invoke(item) ?? "item") to reorder" role="button"
                           @onpointerdown="e => _drag.Start(index, e.ClientY)"
                           class="flex size-11 shrink-0 cursor-grab touch-none items-center justify-center text-xl leading-none text-stone-500">⠿</span>
                 }
                 else
                 {
-                    <span class="size-11 shrink-0"></span>
+                    <span aria-hidden="true" class="size-11 shrink-0"></span>
                 }
             }
             @ChildContent(new ItemListRow<TItem>(item, index, i + 1))

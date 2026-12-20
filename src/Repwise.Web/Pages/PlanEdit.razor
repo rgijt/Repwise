@@ -30,7 +30,7 @@ else if (_loaded)
                 <p class="mb-2 text-sm text-stone-500">No exercises yet.</p>
             }
             <ItemList TItem="Guid" Items="_exerciseIds" Removable Reorderable ListTestId="plan-exercises" RowTestId="plan-exercise"
-                      RemoveTestId="remove-plan-exercise" Label="NameOf" Key="id => id">
+                      RemoveTestId="remove-plan-exercise" Label="NameOf">
                 <span class="w-5 text-sm text-stone-500">@context.Position</span>
                 <span data-testid="plan-exercise-name" class="min-w-0 flex-1 truncate">@NameOf(context.Item)</span>
             </ItemList>
