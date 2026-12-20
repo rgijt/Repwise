@@ -19,4 +19,9 @@ public interface IExerciseFamilyRepository
     /// Variations not passed are left untouched. A variation passed with DeletedAt set is written as is.
     /// </summary>
     Task<(ExerciseFamily Family, IReadOnlyList<Exercise> Variations)> SaveAsync(ExerciseFamily family, IReadOnlyList<Exercise> variations);
+    /// <summary>
+    /// Removes the exercise: each variation with history (including archived plans) is archived, the rest are deleted;
+    /// the family is deleted only when nothing was archived.
+    /// </summary>
+    Task RemoveAsync(Guid familyId);
 }

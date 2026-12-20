@@ -347,6 +347,31 @@ public class FamilyEditTests : AppTestContext
     }
 
     [Fact]
+    public async Task RemoveFamily_NeedsTwoTaps_ThenReturnsToSettings()
+    {
+        var fam = await Hammer();
+        var cut = Render<FamilyEdit>(p => p.Add(x => x.Id, fam.Id));
+
+        Assert.Equal("Remove exercise", cut.Find("[data-testid=remove-family]").TextContent.Trim());
+        cut.Find("[data-testid=remove-family]").Click();
+
+        Assert.Equal("Tap again to remove this exercise", cut.Find("[data-testid=remove-family]").TextContent.Trim());
+        Assert.NotNull(await Families.GetAsync(fam.Id));
+        cut.Find("[data-testid=remove-family]").Click();
+
+        Assert.Null(await Families.GetAsync(fam.Id));
+        Assert.EndsWith("settings", Uri);
+    }
+
+    [Fact]
+    public void RemoveFamily_HiddenForNewExercise()
+    {
+        var cut = Render<FamilyEdit>();
+
+        Assert.Empty(cut.FindAll("[data-testid=remove-family]"));
+    }
+
+    [Fact]
     public async Task Edit_RemoveUsedVariation_ArchivesIt_KeepsHistory()
     {
         var fam = await Hammer();

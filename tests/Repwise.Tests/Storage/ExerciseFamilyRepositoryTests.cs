@@ -201,4 +201,46 @@ public class ExerciseFamilyRepositoryTests
 
         Assert.Equal(["New"], (await _store.GetAllAsync<ExerciseFamily>(StoreNames.Families)).Select(f => f.Name));
     }
+    [Fact]
+    public async Task RemoveAsync_UnusedVariations_DeletesThemAndTheFamily()
+    {
+        var family = Family();
+        await Repo.SaveAsync(family, [Var(Equipment.Dumbbell), Var(Equipment.Cable)]);
+
+        await Repo.RemoveAsync(family.Id);
+
+        Assert.Null(await Repo.GetAsync(family.Id));
+        Assert.Empty(await Repo.GetVariationsAsync(family.Id));
+        Assert.All(await _store.GetAllAsync<Exercise>(StoreNames.Exercises), e => Assert.Equal(_time.GetUtcNow(), e.DeletedAt));
+    }
+
+    [Fact]
+    public async Task RemoveAsync_UsedVariation_ArchivesIt_KeepsFamily()
+    {
+        var family = Family();
+        var (_, vars) = await Repo.SaveAsync(family, [Var(Equipment.Dumbbell), Var(Equipment.Cable), Var(Equipment.Kettlebell)]);
+        var used = vars.Single(v => v.Equipment == Equipment.Dumbbell);
+        await _store.PutAsync(StoreNames.Sets, new WorkoutSet { Id = Guid.NewGuid(), WorkoutId = Guid.NewGuid(), ExerciseId = used.Id, Reps = 8 });
+
+        await Repo.RemoveAsync(family.Id);
+
+        Assert.NotNull(await Repo.GetAsync(family.Id));
+        var after = await Repo.GetVariationsAsync(family.Id);
+        Assert.Equal(used.Id, after.Single().Id);
+        Assert.True(after.Single().IsArchived);
+        Assert.Equal(2, (await _store.GetAllAsync<Exercise>(StoreNames.Exercises)).Count(e => e.DeletedAt is not null));
+    }
+
+    [Fact]
+    public async Task RemoveAsync_PlanInArchivedPlan_CountsAsUsed()
+    {
+        var family = Family();
+        var (_, vars) = await Repo.SaveAsync(family, [Var(Equipment.Dumbbell)]);
+        await _store.PutAsync(StoreNames.Plans, new WorkoutPlan { Id = Guid.NewGuid(), Name = "Old", ExerciseIds = [vars[0].Id], IsArchived = true });
+
+        await Repo.RemoveAsync(family.Id);
+
+        Assert.True((await Repo.GetVariationsAsync(family.Id)).Single().IsArchived);
+        Assert.NotNull(await Repo.GetAsync(family.Id));
+    }
 }

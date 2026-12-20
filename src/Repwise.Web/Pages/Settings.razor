@@ -101,7 +101,7 @@
         <h2 class="text-lg font-semibold">Exercises</h2>
         <a href="settings/families/new" class="flex min-h-12 items-center rounded-xl border border-stone-700 px-4 text-sm font-semibold">+ New exercise</a>
     </div>
-    <ItemList TItem="ExerciseFamily" Items="_families.ToList()" Label="f => f.Name">
+    <ItemList TItem="ExerciseFamily" Items="_families.Where(f => !IsRemoved(f)).ToList()" Label="f => f.Name">
         @{ var f = context.Item; }
         <a data-testid="family-row" href="settings/families/@f.Id" class="flex h-full min-w-0 flex-1 items-center justify-between gap-2 px-3">
             <span class="min-w-0 truncate">@f.Name</span>
@@ -111,6 +111,24 @@
             </span>
         </a>
     </ItemList>
+    @if (_families.Any(IsRemoved))
+    {
+        <details data-testid="removed-families" class="rounded-2xl bg-stone-900">
+            <summary class="flex min-h-12 cursor-pointer items-center px-4 text-sm text-stone-400">Removed exercises (@_families.Count(IsRemoved))</summary>
+            <div class="border-t border-stone-800">
+                <ItemList TItem="ExerciseFamily" Items="_families.Where(f => IsRemoved(f)).ToList()" Label="f => f.Name">
+                    @{ var f = context.Item; }
+                    <a data-testid="family-row" href="settings/families/@f.Id" class="flex h-full min-w-0 flex-1 items-center justify-between gap-2 px-3">
+                        <span class="min-w-0 truncate">@f.Name</span>
+                        <span class="flex shrink-0 gap-1 text-xs">
+                            @if (f.IsCustom) { <span class="rounded bg-sky-400/15 px-1.5 text-sky-300">custom</span> }
+                            <span class="text-stone-400">@DisplayNames.Count(ActiveVariations(f), "variation")</span>
+                        </span>
+                    </a>
+                </ItemList>
+            </div>
+        </details>
+    }
 </section>
 
 <section data-testid="credits" class="space-y-1 text-sm text-stone-500">
@@ -127,6 +145,10 @@
 
     private IReadOnlyList<ExerciseFamily> _families = [];
     private IReadOnlyList<Exercise> _exercises = [];
+
+    /// <summary>Removed from the library: it still has variations (kept for history), but every one is archived.</summary>
+    private bool IsRemoved(ExerciseFamily f) =>
+        _exercises.Any(e => e.FamilyId == f.Id) && _exercises.Where(e => e.FamilyId == f.Id).All(e => e.IsArchived);
 
     private int ActiveVariations(ExerciseFamily f) => _exercises.Count(e => e.FamilyId == f.Id && !e.IsArchived);
     private IReadOnlyList<WorkoutPlan> _plans = [];

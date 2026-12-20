@@ -32,6 +32,54 @@ public class SettingsTests : AppTestContext
         Assert.Equal("settings/families/new", cut.Find("a[href='settings/families/new']").GetAttribute("href"));
     }
 
+    [Fact]
+    public async Task RemovedFamilies_ShownInRemovedSection_NotInMainList()
+    {
+        var hammer = (await Families.GetAllAsync()).Single(f => f.Name == "Hammer Curl");
+        var used = ExerciseId("Dumbbell Hammer Curl");
+        var w = await Workouts.StartAsync();
+        await Workouts.AddSetAsync(w.Id, used, 10, 8, false);
+        await Families.RemoveAsync(hammer.Id);
+        var twist = (await Families.GetAllAsync()).Single(f => f.Name == "Russian Twist");
+        await Families.RemoveAsync(twist.Id);
+
+        var cut = Render<Settings>();
+
+        var removed = cut.Find("[data-testid=removed-families]");
+        Assert.Equal("Removed exercises (1)", removed.QuerySelector("summary")!.TextContent.Trim());
+        Assert.Equal("Hammer Curl", removed.QuerySelector("[data-testid=family-row] span")!.TextContent);
+        var main = cut.FindAll("[data-testid=family-row]").Where(r => !removed.Contains(r)).ToList();
+        Assert.DoesNotContain(main, r => r.TextContent.Contains("Hammer Curl"));
+        Assert.DoesNotContain(cut.FindAll("[data-testid=family-row]"), r => r.TextContent.Contains("Russian Twist"));
+        Assert.NotNull(await Exercises.GetAsync(used));
+        Assert.Contains(await Workouts.GetAllSetsAsync(), s => s.ExerciseId == used);
+    }
+
+    [Fact]
+    public async Task RemovedFamily_AddMatchingVariation_ComesBack()
+    {
+        var hammer = (await Families.GetAllAsync()).Single(f => f.Name == "Hammer Curl");
+        var used = ExerciseId("Dumbbell Hammer Curl");
+        var w = await Workouts.StartAsync();
+        await Workouts.AddSetAsync(w.Id, used, 10, 8, false);
+        await Families.RemoveAsync(hammer.Id);
+        var cut = Render<Settings>();
+        Assert.Single(cut.FindAll("[data-testid=removed-families] [data-testid=family-row]"));
+        var href = cut.Find("[data-testid=removed-families] [data-testid=family-row]").GetAttribute("href")!;
+        Assert.EndsWith($"settings/families/{hammer.Id}", href);
+        var edit = Render<FamilyEdit>(p => p.Add(x => x.Id, hammer.Id));
+        edit.Find("[data-testid=var-equipment]").Change(Equipment.Dumbbell.ToString());
+        edit.Find("[data-testid=var-single]").Change(false);
+        edit.Find("[data-testid=add-variation]").Click();
+        edit.Find("[data-testid=save-family]").Click();
+
+        var restored = await Exercises.GetAsync(used);
+        Assert.False(restored!.IsArchived);
+        var again = Render<Settings>();
+        Assert.Empty(again.FindAll("[data-testid=removed-families]"));
+        Assert.Contains(again.FindAll("[data-testid=family-row]"), r => r.TextContent.Contains("Hammer Curl"));
+    }
+
     private async Task<IRenderedComponent<Settings>> RenderWithEverything()
     {
         await Routines.SaveAsync(new Routine { Id = Guid.NewGuid(), Name = "PPL", Days = [null] });

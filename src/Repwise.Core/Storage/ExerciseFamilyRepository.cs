@@ -88,6 +88,34 @@ public sealed class ExerciseFamilyRepository(IRecordStore store, TimeProvider ti
         finally { _writeLock.Release(); }
     }
 
+    public async Task RemoveAsync(Guid familyId)
+    {
+        await _writeLock.WaitAsync();
+        try
+        {
+            var family = (await Live()).FirstOrDefault(f => f.Id == familyId);
+            if (family is null) return;
+            var sets = await store.GetAllAsync<WorkoutSet>(StoreNames.Sets);
+            var workouts = await store.GetAllAsync<Workout>(StoreNames.Workouts);
+            var plans = await store.GetAllAsync<WorkoutPlan>(StoreNames.Plans);
+            var now = time.GetUtcNow();
+            var archivedAny = false;
+            var writes = new List<Exercise>();
+            foreach (var v in (await store.GetAllAsync<Exercise>(StoreNames.Exercises)).Where(e => e.FamilyId == familyId && e.DeletedAt is null))
+            {
+                if (ExerciseUsage.IsUsed(v.Id, sets, workouts, plans))
+                {
+                    archivedAny = true;
+                    writes.Add(v with { IsArchived = true, UpdatedAt = now });
+                }
+                else writes.Add(v with { DeletedAt = now, UpdatedAt = now });
+            }
+            await store.PutManyAsync(StoreNames.Exercises, writes);
+            if (!archivedAny) await store.PutAsync(StoreNames.Families, family with { DeletedAt = now, UpdatedAt = now });
+        }
+        finally { _writeLock.Release(); }
+    }
+
     [System.Diagnostics.CodeAnalysis.DoesNotReturn]
     private static void Fail(string message) => throw new FamilyValidationException(message);
 }

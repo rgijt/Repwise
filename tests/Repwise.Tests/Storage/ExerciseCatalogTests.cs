@@ -79,6 +79,28 @@ public class ExerciseCatalogTests
     }
 
     [Fact]
+    public async Task EnsureAsync_AfterRemovingSeedFamily_DoesNotReseed()
+    {
+        await Catalog.EnsureAsync();
+        var twist = (await Families()).Single(f => f.Name == "Russian Twist");
+        await new ExerciseFamilyRepository(_store, _time).RemoveAsync(twist.Id);
+        var families = await Families();
+        var exercises = await Exercises();
+        Assert.Equal(3, exercises.Count(e => e.FamilyId == twist.Id && e.DeletedAt is not null));
+
+        _time.Advance(TimeSpan.FromHours(1));
+        var gated = new GatedRecordStore(_store);
+        gated.Hold();
+        var run = new ExerciseCatalog(gated, _time).EnsureAsync();
+
+        Assert.True(run.IsCompleted, "ensure tried to write");
+        await run;
+        Assert.Equal(families, await Families());
+        Assert.Equal(exercises, await Exercises());
+        Assert.NotNull((await Family(twist.Id)).DeletedAt);
+    }
+
+    [Fact]
     public async Task EnsureAsync_DoesNotOverwriteMigratedExercise()
     {
         await Catalog.EnsureAsync();

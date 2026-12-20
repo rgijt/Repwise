@@ -105,6 +105,12 @@ else
 
         <button type="button" data-testid="save-family" @onclick="Save"
                 class="min-h-14 w-full rounded-xl bg-accent-400 text-lg font-bold text-stone-950">Save</button>
+
+        @if (_family is not null && _variations.Any(v => !v.Removed))
+        {
+            <button type="button" data-testid="remove-family" @onclick="RemoveFamily"
+                    class="min-h-12 w-full rounded-xl border border-stone-700 text-sm font-semibold @(_confirmRemove ? "text-red-400" : "text-stone-400")">@(_confirmRemove ? "Tap again to remove this exercise" : "Remove exercise")</button>
+        }
     </div>
 }
 
@@ -137,6 +143,7 @@ else
     private Attachment? _addAttachment;
     private bool _addSingle;
     private string? _error;
+    private bool _confirmRemove;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -218,6 +225,18 @@ else
     {
         if (v.Existing is null) _variations.Remove(v);
         else v.Removed = true;
+    }
+
+    private async Task RemoveFamily()
+    {
+        if (_family is null) return;
+        if (!_confirmRemove)
+        {
+            _confirmRemove = true;
+            return;
+        }
+        await FamilyRepo.RemoveAsync(_family.Id);
+        Nav.NavigateTo("settings");
     }
 
     private async Task Save()
