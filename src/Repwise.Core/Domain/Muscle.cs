@@ -12,7 +12,15 @@ public enum Muscle
     Abs, Obliques,
 }
 
-public enum Equipment { Barbell, Dumbbell, Machine, Cable, Bodyweight, Other }
+/// <summary>Stored as numbers: existing values never change, new ones are appended.</summary>
+public enum Equipment
+{
+    Barbell, Dumbbell, Machine, Cable, Bodyweight, Other,
+    EzBar, MultiGripBar, TrapBar, SmithMachine, Kettlebell, ResistanceBand, AssistedMachine,
+}
+
+/// <summary>What is clipped to a cable. Only valid with <see cref="Equipment.Cable"/>; none = plain handle.</summary>
+public enum Attachment { Rope, StraightBar, EzBar, VBar, LatBar, Cuff, Other }
 
 /// <summary>How progress is measured for an exercise.</summary>
 public enum ProgressionType
