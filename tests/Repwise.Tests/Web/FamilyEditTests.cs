@@ -60,6 +60,14 @@ public class FamilyEditTests : AppTestContext
     }
 
     [Fact]
+    public void New_NoNameNoVariations_HintHasNoEmptyQuotes()
+    {
+        var cut = Render<FamilyEdit>();
+
+        Assert.Equal("No variations: saves as a single bodyweight exercise.", cut.Find("[data-testid=no-variations-hint]").TextContent.Trim());
+    }
+
+    [Fact]
     public async Task New_WithoutVariations_SavesAsBodyweightExercise()
     {
         var cut = Render<FamilyEdit>();

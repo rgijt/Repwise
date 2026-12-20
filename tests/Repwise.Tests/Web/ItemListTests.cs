@@ -129,6 +129,19 @@ public class ItemListTests : BunitContext
     }
 
     [Fact]
+    public void Remove_DuringActiveDrag_CancelsDragAndKeepsOrder()
+    {
+        var items = new List<string> { "a", "b", "c" };
+        var cut = Render(items, p => p.Add(x => x.Reorderable, true).Add(x => x.Removable, true));
+        cut.FindAll("[data-testid=row]")[2].QuerySelector("[data-testid=drag-handle]")!.PointerDown(new PointerEventArgs { ClientY = 100, PointerId = 1 });
+
+        cut.FindAll("[data-testid=remove-item]")[2].Click();
+
+        Assert.Equal(["a", "b"], items);
+        Assert.Equal(["1:a", "2:b"], cut.FindAll("[data-testid=row]").Select(r => r.TextContent.Trim().Replace("⠿", "").Replace("✕", "").Trim()).ToArray());
+    }
+
+    [Fact]
     public void RowClass_AppliedToRow()
     {
         var cut = Render(["a", "b"], p => p.Add(x => x.RowClass, s => s == "b" ? "bg-stone-800" : null));

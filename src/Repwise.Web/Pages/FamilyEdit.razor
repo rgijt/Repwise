@@ -90,7 +90,7 @@ else
 
             @if (_family is null && !_variations.Any(v => !v.Removed))
             {
-                <p data-testid="no-variations-hint" class="px-1 text-sm text-stone-400">No variations: saves as just “@_name.Trim()” (bodyweight).</p>
+                <p data-testid="no-variations-hint" class="px-1 text-sm text-stone-400">@(_name.Trim().Length == 0 ? "No variations: saves as a single bodyweight exercise." : $"No variations: saves as just “{_name.Trim()}” (bodyweight).")</p>
             }
             <ItemList TItem="VariationRow" Items="Visible()" Removable ListTestId="variation-list" RowTestId="variation-row"
                       RemoveTestId="remove-variation" Label="NameOf" OnRemove="i => Remove(Visible()[i])">

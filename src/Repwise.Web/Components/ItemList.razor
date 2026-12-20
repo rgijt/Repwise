@@ -65,6 +65,7 @@
 
     private async Task Remove(int index)
     {
+        _drag.Cancel();
         if (OnRemove.HasDelegate) await OnRemove.InvokeAsync(index);
         else Items.RemoveAt(index);
         await OnChanged.InvokeAsync();

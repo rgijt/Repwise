@@ -56,6 +56,23 @@ public class SettingsTests : AppTestContext
     }
 
     [Fact]
+    public async Task RemovedFamily_ShowsArchivedCount_NotZeroVariations()
+    {
+        var hammer = (await Families.GetAllAsync()).Single(f => f.Name == "Hammer Curl");
+        var w = await Workouts.StartAsync();
+        await Workouts.AddSetAsync(w.Id, ExerciseId("Dumbbell Hammer Curl"), 10, 8, false);
+        await Families.RemoveAsync(hammer.Id);
+        var archivedCount = (await Exercises.GetAllAsync(includeArchived: true)).Count(e => e.FamilyId == hammer.Id && e.IsArchived);
+        Assert.Equal(1, archivedCount);
+
+        var cut = Render<Settings>();
+
+        var row = cut.Find("[data-testid=removed-families] [data-testid=family-row]");
+        Assert.Contains($"{archivedCount} archived", row.TextContent);
+        Assert.DoesNotContain("0 variations", row.TextContent);
+    }
+
+    [Fact]
     public async Task RemovedFamily_AddMatchingVariation_ComesBack()
     {
         var hammer = (await Families.GetAllAsync()).Single(f => f.Name == "Hammer Curl");

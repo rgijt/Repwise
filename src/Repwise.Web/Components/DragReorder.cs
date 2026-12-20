@@ -65,7 +65,7 @@ public sealed class DragReorder(double rowHeightPx = DragReorder.RowHeightPx)
     public IReadOnlyList<(int Index, T Item)> Rows<T>(IEnumerable<T> items)
     {
         var rows = items.Select((item, i) => (i, item)).ToList();
-        if (!IsDragging) return rows;
+        if (!IsDragging || _start >= rows.Count || Target >= rows.Count) return rows;
         var dragged = rows[_start];
         rows.RemoveAt(_start);
         rows.Insert(Target, dragged);
