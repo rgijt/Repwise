@@ -92,19 +92,9 @@ else
                 @foreach (var v in _variations.Where(v => !v.Removed))
                 {
                     <li data-testid="variation-row" class="flex min-h-12 items-center justify-between gap-2 px-4 py-2">
-                        <span data-testid="variation-name" class="@(v.Archived ? "text-stone-500" : "")">@NameOf(v)</span>
-                        <span class="flex gap-2">
-                            @if (v.Existing is not null)
-                            {
-                                <button type="button" data-testid="archive-variation" @onclick="() => v.Archived = !v.Archived"
-                                        class="min-h-10 rounded-xl border border-stone-700 px-3 text-sm text-stone-300">@(v.Archived ? "Unarchive" : "Archive")</button>
-                            }
-                            @if (v.Existing is null || !v.Used)
-                            {
-                                <button type="button" data-testid="remove-variation" aria-label="Remove" @onclick="() => Remove(v)"
-                                        class="h-10 w-10 rounded-xl border border-stone-700 text-stone-400">✕</button>
-                            }
-                        </span>
+                        <span data-testid="variation-name">@NameOf(v)</span>
+                        <button type="button" data-testid="remove-variation" @onclick="() => Remove(v)"
+                                class="min-h-10 rounded-xl border border-stone-700 px-3 text-sm text-stone-300">Remove</button>
                     </li>
                 }
             </ul>
@@ -135,8 +125,8 @@ else
         public Equipment Equipment { get; } = equipment;
         public Attachment? Attachment { get; } = attachment;
         public bool SingleArm { get; } = singleArm;
-        public bool Archived { get; set; } = existing?.IsArchived ?? false;
-        public bool Removed { get; set; }
+        /// <summary>Gone from the list. On save: archived when it has history (or already was), otherwise deleted.</summary>
+        public bool Removed { get; set; } = existing?.IsArchived ?? false;
         public bool Used { get; set; }
     }
 
@@ -204,6 +194,14 @@ else
 
     private void AddVariation()
     {
+        var removed = _variations.FirstOrDefault(v => v.Removed
+            && v.Equipment == _addEquipment && v.Attachment == _addAttachment && v.SingleArm == _addSingle);
+        if (removed is not null)
+        {
+            removed.Removed = false;
+            _error = null;
+            return;
+        }
         var row = new VariationRow(null, _addEquipment, _addAttachment, _addSingle);
         var name = NameOf(row);
         if (_variations.Any(v => !v.Removed && (v.Equipment == row.Equipment && v.Attachment == row.Attachment && v.SingleArm == row.SingleArm
@@ -230,7 +228,9 @@ else
             ? _family with { Name = _name, Targets = targets }
             : new ExerciseFamily { Id = Guid.NewGuid(), Name = _name, Targets = targets, IsCustom = true };
         var variations = _variations.Select(v => v.Existing is { } e
-            ? v.Removed ? e with { DeletedAt = now } : e with { IsArchived = v.Archived }
+            ? !v.Removed ? e with { IsArchived = false }
+              : v.Used || e.IsArchived ? e with { IsArchived = true }
+              : e with { DeletedAt = now }
             : new Exercise
             {
                 Id = Guid.NewGuid(),
