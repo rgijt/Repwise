@@ -1,0 +1,62 @@
+@* A dropdown to pick any number of muscle groups; none picked means "all". Use with @bind-Selected. *@
+<div class="relative @Class">
+    <button type="button" data-testid="filter-toggle" @onclick="() => _open = !_open"
+            aria-haspopup="true" aria-expanded="@(_open ? "true" : "false")"
+            class="flex h-11 w-full items-center justify-between gap-2 rounded-xl border bg-stone-800 px-3 text-sm font-medium @(Selected.Count > 0 ? "border-accent-400 text-white" : "border-stone-700 text-stone-200")">
+        <span data-testid="filter-label" class="truncate">@Label()</span>
+        <svg class="size-4 shrink-0 text-stone-400 transition-transform @(_open ? "rotate-180" : "")" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    @if (_open)
+    {
+        @* Tapping anywhere outside the panel closes it. *@
+        <div data-testid="filter-backdrop" class="fixed inset-0 z-30" @onclick="() => _open = false"></div>
+        <div data-testid="filter-panel" class="absolute right-0 top-full z-40 mt-1 w-full min-w-48 rounded-xl border border-stone-700 bg-stone-900 p-1 text-sm shadow-xl">
+            @foreach (var part in Enum.GetValues<BodyPart>())
+            {
+                var on = Selected.Contains(part);
+                <label class="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 active:bg-stone-800">
+                    <input type="checkbox" data-testid="filter-@part.ToString().ToLowerInvariant()" checked="@on"
+                           @onchange="() => Toggle(part)" class="size-5 accent-accent-400" />
+                    <span class="@(on ? "text-white" : "text-stone-300")">@DisplayNames.Of(part)</span>
+                </label>
+            }
+            <div class="mt-1 flex border-t border-stone-800 pt-1">
+                <button type="button" data-testid="filter-clear" @onclick="Clear" disabled="@(Selected.Count == 0)"
+                        class="min-h-11 flex-1 rounded-lg font-medium text-stone-300 disabled:text-stone-600">Clear</button>
+                <button type="button" data-testid="filter-done" @onclick="() => _open = false"
+                        class="min-h-11 flex-1 rounded-lg font-semibold text-accent-300">Done</button>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public IReadOnlySet<BodyPart> Selected { get; set; } = new HashSet<BodyPart>();
+    [Parameter] public EventCallback<IReadOnlySet<BodyPart>> SelectedChanged { get; set; }
+    /// <summary>Extra classes for the wrapper, e.g. its width.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    private bool _open;
+
+    private Task Toggle(BodyPart part)
+    {
+        var next = new HashSet<BodyPart>(Selected);
+        if (!next.Remove(part)) next.Add(part);
+        return SelectedChanged.InvokeAsync(next);
+    }
+
+    private Task Clear() => SelectedChanged.InvokeAsync(new HashSet<BodyPart>());
+
+    /// <summary>"All muscle groups", one or two names in body order, or a count.</summary>
+    private string Label()
+    {
+        var picked = Enum.GetValues<BodyPart>().Where(Selected.Contains).Select(DisplayNames.Of).ToList();
+        return picked.Count switch
+        {
+            0 => "All muscle groups",
+            <= 2 => string.Join(", ", picked),
+            _ => $"{picked.Count} muscle groups",
+        };
+    }
+}

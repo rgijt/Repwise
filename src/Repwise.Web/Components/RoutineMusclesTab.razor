@@ -4,19 +4,15 @@
 }
 else
 {
-    <div class="mb-2 grid grid-cols-4 gap-1 rounded-xl bg-stone-900 p-1 text-sm">
-        @SortButton(Sort.Count, "sort-count", "Most")
-        @SortButton(Sort.Least, "sort-least", "Least")
-        @SortButton(Sort.AZ, "sort-az", "A–Z")
-        @SortButton(Sort.ZA, "sort-za", "Z–A")
-    </div>
-
-    <div class="mb-3 flex flex-wrap gap-1.5 text-sm">
-        @FilterChip(null, "filter-all", "All")
-        @foreach (var part in Enum.GetValues<BodyPart>())
-        {
-            @FilterChip(part, $"filter-{part.ToString().ToLowerInvariant()}", DisplayNames.Of(part))
-        }
+    <div class="mb-3 flex gap-2 text-sm">
+        <MuscleGroupFilter @bind-Selected="_filter" Class="min-w-0 flex-1" />
+        <select data-testid="sort" aria-label="Sort" value="@_sort" @onchange="e => _sort = Enum.Parse<Sort>(e.Value!.ToString()!)"
+                class="h-11 w-40 shrink-0 rounded-xl border border-stone-700 bg-stone-800 px-2 font-medium text-stone-200">
+            @foreach (var sort in Enum.GetValues<Sort>())
+            {
+                <option value="@sort">@SortLabel(sort)</option>
+            }
+        </select>
     </div>
 
     <ul class="space-y-2">
@@ -59,11 +55,12 @@ else
     [Parameter, EditorRequired] public IReadOnlyList<MuscleExercises> Rows { get; set; } = [];
 
     private Sort _sort = Sort.Count;
-    private BodyPart? _filter;
+    /// <summary>The body parts shown; empty shows every muscle.</summary>
+    private IReadOnlySet<BodyPart> _filter = new HashSet<BodyPart>();
 
     private IEnumerable<MuscleExercises> Shown()
     {
-        var rows = Rows.Where(r => _filter is null || r.BodyPart == _filter);
+        var rows = Rows.Where(r => _filter.Count == 0 || _filter.Contains(r.BodyPart));
         var byName = StringComparer.CurrentCultureIgnoreCase;
         return _sort switch
         {
@@ -76,11 +73,11 @@ else
 
     private static string Times(ExerciseUse use) => use.Times > 1 ? $" ×{use.Times}" : "";
 
-    private RenderFragment SortButton(Sort sort, string testId, string label) =>
-        @<button type="button" data-testid="@testId" @onclick="() => _sort = sort" aria-pressed="@(_sort == sort ? "true" : "false")"
-                 class="min-h-10 rounded-lg font-medium @(_sort == sort ? "bg-stone-700 text-white" : "text-stone-400")">@label</button>;
-
-    private RenderFragment FilterChip(BodyPart? part, string testId, string label) =>
-        @<button type="button" data-testid="@testId" @onclick="() => _filter = part" aria-pressed="@(_filter == part ? "true" : "false")"
-                 class="min-h-10 rounded-full px-3 font-medium @(_filter == part ? "bg-stone-700 text-white" : "bg-stone-900 text-stone-400")">@label</button>;
+    private static string SortLabel(Sort sort) => sort switch
+    {
+        Sort.Least => "Fewest exercises",
+        Sort.AZ => "A–Z",
+        Sort.ZA => "Z–A",
+        _ => "Most exercises",
+    };
 }

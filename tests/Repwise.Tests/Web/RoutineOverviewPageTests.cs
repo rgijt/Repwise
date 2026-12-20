@@ -338,7 +338,8 @@ public class RoutineOverviewPageTests : AppTestContext
         Assert.Equal(["3", "2", "1"], rows.Take(3).Select(r => In(r, "muscle-count")));
         Assert.Contains("opacity-60", MuscleRow(cut, Muscle.Calves).ClassName);
         Assert.DoesNotContain("opacity-60", MuscleRow(cut, Muscle.Chest).ClassName);
-        Assert.Equal("true", cut.Find("[data-testid=sort-count]").GetAttribute("aria-pressed"));
+        Assert.Equal("Count", cut.Find("[data-testid=sort]").GetAttribute("value"));
+        Assert.Equal("All muscle groups", Text(cut, "filter-label"));
     }
 
     [Fact]
@@ -373,12 +374,12 @@ public class RoutineOverviewPageTests : AppTestContext
             .OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase).ToList();
         var cut = Open(await SplitRoutine(), "?tab=muscles");
 
-        cut.Find("[data-testid=sort-az]").Click();
+        cut.Find("[data-testid=sort]").Change("AZ");
         Assert.Equal(expected, MuscleNames(cut));
 
-        cut.Find("[data-testid=sort-za]").Click();
+        cut.Find("[data-testid=sort]").Change("ZA");
         Assert.Equal(Enumerable.Reverse(expected), MuscleNames(cut));
-        Assert.Equal("true", cut.Find("[data-testid=sort-za]").GetAttribute("aria-pressed"));
+        Assert.Equal("ZA", cut.Find("[data-testid=sort]").GetAttribute("value"));
     }
 
     [Fact]
@@ -386,27 +387,65 @@ public class RoutineOverviewPageTests : AppTestContext
     {
         var cut = Open(await SplitRoutine(), "?tab=muscles");
 
-        cut.Find("[data-testid=sort-least]").Click();
+        cut.Find("[data-testid=sort]").Change("Least");
 
         var names = MuscleNames(cut);
         Assert.Equal(["Triceps", "Lower back", "Chest"], names.TakeLast(3));
         Assert.Equal("Abs", names[0]);
-        Assert.Equal("true", cut.Find("[data-testid=sort-least]").GetAttribute("aria-pressed"));
-        Assert.Equal(["Most", "Least", "A–Z", "Z–A"],
-            new[] { "sort-count", "sort-least", "sort-az", "sort-za" }.Select(id => cut.Find($"[data-testid={id}]").TextContent.Trim()));
+        Assert.Equal(["Most exercises", "Fewest exercises", "A–Z", "Z–A"],
+            cut.FindAll("[data-testid=sort] option").Select(o => o.TextContent.Trim()));
     }
 
     [Fact]
     public async Task Muscles_FilterBodyPart()
     {
         var cut = Open(await SplitRoutine(), "?tab=muscles");
+        Assert.Empty(cut.FindAll("[data-testid=filter-panel]"));
 
-        cut.Find("[data-testid=filter-arms]").Click();
+        cut.Find("[data-testid=filter-toggle]").Click();
+        cut.Find("[data-testid=filter-arms]").Change(true);
 
         Assert.Equal(["Triceps", "Biceps", "Forearms"], MuscleNames(cut));
-        Assert.Equal("true", cut.Find("[data-testid=filter-arms]").GetAttribute("aria-pressed"));
-        cut.Find("[data-testid=filter-all]").Click();
+        Assert.True(cut.Find("[data-testid=filter-arms]").HasAttribute("checked"));
+        Assert.Equal("Arms", Text(cut, "filter-label"));
+        cut.Find("[data-testid=filter-clear]").Click();
         Assert.Equal(18, MuscleNames(cut).Count);
+        Assert.Equal("All muscle groups", Text(cut, "filter-label"));
+    }
+
+    [Fact]
+    public async Task Muscles_FilterSeveralBodyParts_AndUntick()
+    {
+        var cut = Open(await SplitRoutine(), "?tab=muscles");
+        cut.Find("[data-testid=filter-toggle]").Click();
+
+        cut.Find("[data-testid=filter-arms]").Change(true);
+        cut.Find("[data-testid=filter-chest]").Change(true);
+        Assert.Equal(["Chest", "Triceps", "Biceps", "Forearms"], MuscleNames(cut));
+        Assert.Equal("Chest, Arms", Text(cut, "filter-label"));
+
+        cut.Find("[data-testid=filter-core]").Change(true);
+        Assert.Equal("3 muscle groups", Text(cut, "filter-label"));
+
+        cut.Find("[data-testid=filter-arms]").Change(false);
+        Assert.Equal(["Chest", "Abs", "Obliques"], MuscleNames(cut));
+    }
+
+    [Fact]
+    public async Task Muscles_FilterPanel_ClosesOnDoneOrBackdrop_KeepingSelection()
+    {
+        var cut = Open(await SplitRoutine(), "?tab=muscles");
+
+        cut.Find("[data-testid=filter-toggle]").Click();
+        cut.Find("[data-testid=filter-arms]").Change(true);
+        cut.Find("[data-testid=filter-done]").Click();
+        Assert.Empty(cut.FindAll("[data-testid=filter-panel]"));
+        Assert.Equal(3, MuscleNames(cut).Count);
+
+        cut.Find("[data-testid=filter-toggle]").Click();
+        cut.Find("[data-testid=filter-backdrop]").Click();
+        Assert.Empty(cut.FindAll("[data-testid=filter-panel]"));
+        Assert.Equal(3, MuscleNames(cut).Count);
     }
 
     [Fact]
@@ -414,8 +453,9 @@ public class RoutineOverviewPageTests : AppTestContext
     {
         var cut = Open(await SplitRoutine(), "?tab=muscles");
 
-        cut.Find("[data-testid=filter-arms]").Click();
-        cut.Find("[data-testid=sort-za]").Click();
+        cut.Find("[data-testid=filter-toggle]").Click();
+        cut.Find("[data-testid=filter-arms]").Change(true);
+        cut.Find("[data-testid=sort]").Change("ZA");
 
         Assert.Equal(["Triceps", "Forearms", "Biceps"], MuscleNames(cut));
     }
