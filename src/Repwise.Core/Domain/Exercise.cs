@@ -12,7 +12,7 @@ public sealed record Exercise : Entity
     public IReadOnlyList<MuscleTarget> Targets { get; init; } = [];
     /// <summary>Assisted machines: the logged weight is assistance.</summary>
     public bool LowerIsBetter { get; init; }
-    /// <summary>The family this is a variation of; null for stand-alone exercises.</summary>
+    /// <summary>The family this is a variation of; null only before migration.</summary>
     public Guid? FamilyId { get; init; }
     public Attachment? Attachment { get; init; }
     public bool SingleArm { get; init; }

@@ -244,4 +244,126 @@ public class ExerciseCatalogTests
         Assert.Equal("Barbell Bench Press", resolved.Name);
         Assert.Equal(BenchFamily.Id, resolved.FamilyId);
     }
+
+    private static readonly Guid PullUpId = Guid.Parse("af0afcaa-7d07-4335-a47b-299870cbcabf");
+    private static readonly MuscleTarget[] PullUpTargets = [new(Muscle.Lats, 1.0m), new(Muscle.Biceps, 0.5m), new(Muscle.UpperBack, 0.5m)];
+
+    [Fact]
+    public async Task Migrates_BuiltInWithEditedLowerIsBetter_ToOwnCustomFamily()
+    {
+        await Legacy(LegacyExercise(PullUpId, "Pull-Up", Equipment.Bodyweight, PullUpTargets, lowerIsBetter: true));
+
+        await Catalog.EnsureAsync();
+
+        var ex = await Exercise(PullUpId);
+        Assert.Equal(Equipment.AssistedMachine, ex.Equipment);
+        Assert.Equal(ProgressionType.Assisted, ex.ProgressionType);
+        Assert.Equal("Pull-Up (custom)", ex.Name);
+        Assert.Equal(PullUpId, ex.FamilyId);
+        Assert.False(ex.IsCustom);
+        var family = await Family(PullUpId);
+        Assert.Equal("Pull-Up (custom)", family.Name);
+        Assert.True(family.IsCustom);
+        Assert.Equal(PullUpTargets, family.Targets);
+        Assert.Contains(await Families(), f => f.Name == "Pull-Up" && !f.IsCustom);
+    }
+
+    [Fact]
+    public async Task Migrates_BuiltInWithEditedEquipment_ToOwnCustomFamily_KeepsEquipment()
+    {
+        await Legacy(LegacyExercise(HammerCurlId, "Hammer Curl", Equipment.Cable, Biceps));
+
+        await Catalog.EnsureAsync();
+
+        var ex = await Exercise(HammerCurlId);
+        Assert.Equal(Equipment.Cable, ex.Equipment);
+        Assert.Null(ex.Attachment);
+        Assert.Equal(HammerCurlId, ex.FamilyId);
+        Assert.Equal("Hammer Curl (custom)", ex.Name);
+        Assert.True((await Family(HammerCurlId)).IsCustom);
+        Assert.Contains(await Families(), f => f.Id == HammerFamily.Id);
+    }
+
+    [Fact]
+    public async Task Migrates_DivertedBuiltIn_EditedMusclesDoNotChangeSeedFamily()
+    {
+        await Legacy(LegacyExercise(HammerCurlId, "Hammer Curl", Equipment.Cable, [new(Muscle.Forearms, 1.0m)]));
+
+        await Catalog.EnsureAsync();
+
+        Assert.Equal(HammerFamily.Targets, (await Family(HammerFamily.Id)).Targets);
+        Assert.Equal([new MuscleTarget(Muscle.Forearms, 1.0m)], (await Family(HammerCurlId)).Targets);
+    }
+
+    [Fact]
+    public async Task Migrates_UneditedBuiltIn_NextToDivertedOne_JoinsSeedFamily()
+    {
+        await Legacy(
+            LegacyExercise(PullUpId, "Pull-Up", Equipment.Bodyweight, PullUpTargets, lowerIsBetter: true),
+            LegacyExercise(BenchId, "Bench Press", Equipment.Barbell,
+                [new(Muscle.Chest, 1.0m), new(Muscle.Triceps, 0.5m), new(Muscle.FrontDelts, 0.5m)]));
+
+        await Catalog.EnsureAsync();
+
+        var bench = await Exercise(BenchId);
+        Assert.Equal(BenchFamily.Id, bench.FamilyId);
+        Assert.Equal("Barbell Bench Press", bench.Name);
+    }
+
+    [Fact]
+    public async Task Migrates_DivertedBuiltIn_SecondRunWritesNothing()
+    {
+        await Legacy(
+            LegacyExercise(PullUpId, "Pull-Up", Equipment.Bodyweight, PullUpTargets, lowerIsBetter: true),
+            LegacyExercise(HammerCurlId, "Hammer Curl", Equipment.Cable, Biceps) with { DeletedAt = _time.GetUtcNow() });
+        await Catalog.EnsureAsync();
+        var families = await Families();
+        var exercises = await Exercises();
+
+        _time.Advance(TimeSpan.FromHours(1));
+        var gated = new GatedRecordStore(_store);
+        gated.Hold();
+        var run = new ExerciseCatalog(gated, _time).EnsureAsync();
+
+        Assert.True(run.IsCompleted, "second run tried to write");
+        await run;
+        Assert.Equal(families, await Families());
+        Assert.Equal(exercises, await Exercises());
+    }
+
+    [Fact]
+    public async Task Migrates_ExerciseWhoseFamilyIsMissing_LikePreFamily()
+    {
+        var id = Guid.NewGuid();
+        await Legacy(
+            LegacyExercise(id, "My Curl", Equipment.Dumbbell, Biceps, isCustom: true) with { FamilyId = Guid.NewGuid() },
+            LegacyExercise(HammerCurlId, "Dumbbell Hammer Curl", Equipment.Dumbbell, Biceps) with { FamilyId = Guid.NewGuid() });
+
+        await Catalog.EnsureAsync();
+
+        var custom = await Exercise(id);
+        Assert.Equal(id, custom.FamilyId);
+        Assert.Equal("My Curl", (await Family(id)).Name);
+        var hammer = await Exercise(HammerCurlId);
+        Assert.Equal(HammerFamily.Id, hammer.FamilyId);
+        Assert.Equal("Dumbbell Hammer Curl", hammer.Name);
+    }
+
+    [Fact]
+    public async Task Migrates_LiveExerciseWhoseFamilyIsDeleted_LikePreFamily()
+    {
+        var id = Guid.NewGuid();
+        var deletedFamily = new ExerciseFamily
+        {
+            Id = Guid.NewGuid(), Name = "Gone", Targets = Biceps, IsCustom = true,
+            CreatedAt = _time.GetUtcNow(), UpdatedAt = _time.GetUtcNow(), DeletedAt = _time.GetUtcNow(),
+        };
+        await _store.PutManyAsync(StoreNames.Families, [deletedFamily]);
+        await Legacy(LegacyExercise(id, "My Curl", Equipment.Dumbbell, Biceps, isCustom: true) with { FamilyId = deletedFamily.Id });
+
+        await Catalog.EnsureAsync();
+
+        Assert.Equal(id, (await Exercise(id)).FamilyId);
+        Assert.Null((await Family(id)).DeletedAt);
+    }
 }
