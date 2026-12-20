@@ -88,6 +88,10 @@ else
                         class="min-h-12 w-full rounded-xl border border-stone-700 px-4 text-left text-sm font-semibold">+ Add @NameOf(new VariationRow(null, _addEquipment, _addAttachment, _addSingle))</button>
             </div>
 
+            @if (_family is null && !_variations.Any(v => !v.Removed))
+            {
+                <p data-testid="no-variations-hint" class="px-1 text-sm text-stone-400">No variations: saves as just “@_name.Trim()” (bodyweight).</p>
+            }
             <ul class="divide-y divide-stone-800 rounded-2xl bg-stone-900">
                 @foreach (var v in _variations.Where(v => !v.Removed))
                 {
@@ -222,12 +226,16 @@ else
 
     private async Task Save()
     {
+        // A new exercise without variations is just itself: one bodyweight variation named like the exercise.
+        var rows = _family is null && !_variations.Any(v => !v.Removed)
+            ? [new VariationRow(null, Equipment.Bodyweight, null, false)]
+            : _variations;
         var targets = Targets();
         var now = Time.GetUtcNow();
         var family = _family is not null
             ? _family with { Name = _name, Targets = targets }
             : new ExerciseFamily { Id = Guid.NewGuid(), Name = _name, Targets = targets, IsCustom = true };
-        var variations = _variations.Select(v => v.Existing is { } e
+        var variations = rows.Select(v => v.Existing is { } e
             ? !v.Removed ? e with { IsArchived = false }
               : v.Used || e.IsArchived ? e with { IsArchived = true }
               : e with { DeletedAt = now }

@@ -60,6 +60,61 @@ public class FamilyEditTests : AppTestContext
     }
 
     [Fact]
+    public async Task New_WithoutVariations_SavesAsBodyweightExercise()
+    {
+        var cut = Render<FamilyEdit>();
+        cut.Find("[data-testid=fam-name]").Input("Hanging Knee Raise");
+        AddMuscle(cut, Muscle.Abs, "1.0");
+
+        Assert.Equal("No variations: saves as just “Hanging Knee Raise” (bodyweight).", cut.Find("[data-testid=no-variations-hint]").TextContent.Trim());
+        cut.Find("[data-testid=save-family]").Click();
+
+        Assert.Empty(cut.FindAll("[data-testid=fam-error]"));
+        var family = (await Families.GetAllAsync()).Single(f => f.Name == "Hanging Knee Raise");
+        var only = Assert.Single(await Families.GetVariationsAsync(family.Id));
+        Assert.Equal("Hanging Knee Raise", only.Name);
+        Assert.Equal(Equipment.Bodyweight, only.Equipment);
+        Assert.Equal(ProgressionType.Bodyweight, only.ProgressionType);
+        Assert.EndsWith("settings", Uri);
+    }
+
+    [Fact]
+    public void New_WithoutVariations_FailedSave_LeavesListEmpty()
+    {
+        var cut = Render<FamilyEdit>();
+        cut.Find("[data-testid=fam-name]").Input("Lonely");
+
+        cut.Find("[data-testid=save-family]").Click();
+
+        Assert.Equal("Pick at least one primary muscle.", cut.Find("[data-testid=fam-error]").TextContent.Trim());
+        Assert.Empty(RowTexts(cut));
+        Assert.Single(cut.FindAll("[data-testid=no-variations-hint]"));
+    }
+
+    [Fact]
+    public void New_HintGoesAway_OnceAVariationIsAdded()
+    {
+        var cut = Render<FamilyEdit>();
+        cut.Find("[data-testid=fam-name]").Input("Curl");
+        AddVariation(cut, Equipment.Dumbbell);
+
+        Assert.Empty(cut.FindAll("[data-testid=no-variations-hint]"));
+    }
+
+    [Fact]
+    public async Task Edit_RemovingEveryVariation_StillRefuses()
+    {
+        var fam = await Hammer();
+        var cut = Render<FamilyEdit>(p => p.Add(x => x.Id, fam.Id));
+        foreach (var b in cut.FindAll("[data-testid=remove-variation]").ToList()) cut.Find("[data-testid=remove-variation]").Click();
+
+        Assert.Empty(cut.FindAll("[data-testid=no-variations-hint]"));
+        cut.Find("[data-testid=save-family]").Click();
+
+        Assert.Equal("Add at least one variation.", cut.Find("[data-testid=fam-error]").TextContent.Trim());
+    }
+
+    [Fact]
     public void Adder_ControlsAlwaysShown_InNameOrder()
     {
         var cut = Render<FamilyEdit>();
