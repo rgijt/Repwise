@@ -65,48 +65,26 @@
                     <button type="button" data-testid="close-list" @onclick="() => _listOpen = false"
                             class="min-h-11 px-3 font-semibold text-stone-400">Close</button>
                 </div>
-                <ol data-testid="list-rows" class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4"
-                    @onpointermove="DragMove" @onpointerup="DragEnd" @onpointercancel="DragCancel">
-                    @{ var rows = ListOrder(); }
-                    @for (var i = 0; i < rows.Count; i++)
-                    {
-                        var item = rows[i];
-                        var position = _order.IndexOf(item);
-                        var isCurrent = position == _index;
-                        var isDone = _sets.Any(s => s.ExerciseId == item.Id);
-                        var listed = _workout.ExerciseIds.Contains(item.Id);
-                        var isDragged = _drag?.ExerciseId == item.Id;
-                        <li @key="item.Id" data-testid="list-row"
-                            class="relative flex h-14 items-center gap-1 rounded-xl @(isCurrent ? "bg-stone-800" : "") @(isDragged ? "z-10 bg-stone-700 shadow-lg ring-1 ring-accent-400/60" : "")"
-                            style="@(isDragged ? DragOffsetStyle() : null)">
-                            @if (listed)
+                <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4">
+                    <ItemList TItem="Exercise" Items="_order" ListTestId="list-rows" RowTestId="list-row" RemoveTestId="remove-from-list"
+                              Key="e => e.Id" Label="e => e.Name" RemoveLabel="RemoveLabelOf"
+                              Removable="true" Reorderable="true"
+                              CanReorder="e => _workout.ExerciseIds.Contains(e.Id)" CanRemove="e => !IsDone(e)"
+                              RowClass="RowClassOf"
+                              OnRemove="i => RemoveFromList(_order[i].Id)" OnMove="MoveInList">
+                        @{ var item = context.Item; var isCurrent = item.Id == _order[_index].Id; var isDone = IsDone(item); }
+                        <button type="button" data-testid="list-item" @onclick="() => JumpTo(context.Index)"
+                                aria-current="@(isCurrent ? "true" : null)" data-done="@(isDone ? "true" : null)"
+                                class="flex h-full min-w-0 flex-1 items-center gap-3 rounded-xl pr-2 text-left active:bg-stone-700">
+                            <span class="w-5 text-sm text-stone-500">@context.Position</span>
+                            <span class="min-w-0 flex-1 truncate font-medium">@item.Name</span>
+                            @if (isDone)
                             {
-                                <span data-testid="drag-handle" aria-label="Drag @item.Name to reorder" role="button"
-                                      @onpointerdown="e => DragStart(item.Id, e)"
-                                      class="flex size-11 shrink-0 cursor-grab touch-none items-center justify-center text-xl leading-none text-stone-500">⠿</span>
+                                <span class="font-bold text-accent-300">✓</span>
                             }
-                            else
-                            {
-                                <span class="size-11 shrink-0"></span>
-                            }
-                            <button type="button" data-testid="list-item" @onclick="() => JumpTo(position)"
-                                    aria-current="@(isCurrent ? "true" : null)" data-done="@(isDone ? "true" : null)"
-                                    class="flex h-full min-w-0 flex-1 items-center gap-3 rounded-xl pr-2 text-left active:bg-stone-700">
-                                <span class="w-5 text-sm text-stone-500">@(i + 1)</span>
-                                <span class="min-w-0 flex-1 truncate font-medium">@item.Name</span>
-                                @if (isDone)
-                                {
-                                    <span class="font-bold text-accent-300">✓</span>
-                                }
-                            </button>
-                            @if (!isDone)
-                            {
-                                <button type="button" data-testid="remove-from-list" aria-label="Remove @item.Name" @onclick="() => RemoveFromList(item.Id)"
-                                        class="size-11 shrink-0 rounded-xl text-lg text-stone-500 active:bg-stone-700">✕</button>
-                            }
-                        </li>
-                    }
-                </ol>
+                        </button>
+                    </ItemList>
+                </div>
                 <div class="shrink-0 border-t border-stone-800 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
                     <button type="button" data-testid="add-exercise" @onclick="StartAdd"
                             class="flex min-h-12 w-full items-center justify-center rounded-xl border-2 border-dashed border-stone-700 font-semibold text-stone-200 active:bg-stone-800">
@@ -249,11 +227,12 @@
         await StayOnCurrent(Load);
     }
 
-    private const double RowHeightPx = 56;
+    private static string RemoveLabelOf(Exercise e) => $"Remove {e.Name}";
 
-    private sealed record DragState(Guid ExerciseId, int Start, double StartY, double Dy, int Target);
+    private string? RowClassOf(Exercise e) => e.Id == _order[_index].Id ? "bg-stone-800" : null;
 
-    private DragState? _drag;
+    private bool IsDone(Exercise exercise) => _sets.Any(s => s.ExerciseId == exercise.Id);
+
     private double _handleX, _handleY;
 
     private void HandleDown(PointerEventArgs e)
@@ -267,41 +246,11 @@
         if (WorkoutFocus.IsSwipeUp(e.ClientX - _handleX, e.ClientY - _handleY)) _listOpen = true;
     }
 
-    /// <summary>The panel's rows; while dragging, with the dragged exercise at the row it would land on.</summary>
-    private List<Exercise> ListOrder()
+    private async Task MoveInList(ItemMove move)
     {
-        if (_drag is null) return _order;
-        var rows = _order.ToList();
-        var dragged = rows[_drag.Start];
-        rows.RemoveAt(_drag.Start);
-        rows.Insert(_drag.Target, dragged);
-        return rows;
-    }
-
-    /// <summary>Keeps the dragged row under the finger between whole-row steps.</summary>
-    private string DragOffsetStyle() =>
-        FormattableString.Invariant($"transform: translateY({_drag!.Dy - (_drag.Target - _drag.Start) * RowHeightPx}px)");
-
-    private void DragStart(Guid exerciseId, PointerEventArgs e) =>
-        _drag = new DragState(exerciseId, _order.FindIndex(x => x.Id == exerciseId), e.ClientY, 0, _order.FindIndex(x => x.Id == exerciseId));
-
-    private void DragMove(PointerEventArgs e)
-    {
-        if (_drag is null) return;
-        var dy = e.ClientY - _drag.StartY;
-        _drag = _drag with { Dy = dy, Target = WorkoutFocus.DragTarget(_drag.Start, _workout.ExerciseIds.Count, dy, RowHeightPx) };
-    }
-
-    private async Task DragEnd(PointerEventArgs e)
-    {
-        if (_drag is not { } drag) return;
-        _drag = null;
-        if (drag.Target == drag.Start) return;
-        await WorkoutRepo.MoveExerciseAsync(WorkoutId, drag.ExerciseId, drag.Target);
+        await WorkoutRepo.MoveExerciseAsync(WorkoutId, _order[move.From].Id, move.To);
         await StayOnCurrent(Load);
     }
-
-    private void DragCancel() => _drag = null;
 
     /// <summary>Runs <paramref name="change"/> and keeps showing the same exercise wherever it ends up in the list.</summary>
     private async Task StayOnCurrent(Func<Task> change)

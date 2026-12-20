@@ -253,6 +253,23 @@ public class FocusWorkoutTests : AppTestContext
         cut.FindAll("[data-testid=list-row]")[index];
 
     [Fact]
+    public async Task ExercisePanel_UsesSharedList()
+    {
+        await StartChestDay();
+        var cut = Render<WorkoutPage>();
+        LogSet(cut, "50", "10");
+        OpenList(cut);
+
+        var rows = cut.FindAll("[data-testid=list-rows] [data-testid=list-row]");
+        Assert.All(rows, r => Assert.Contains("h-14", r.ClassList));
+        Assert.Null(rows[0].QuerySelector("[data-testid=remove-from-list]"));
+        var remove = rows[1].QuerySelector("[data-testid=remove-from-list]")!;
+        Assert.Contains("size-11", remove.ClassList);
+        Assert.Contains("text-stone-500", remove.ClassList);
+        Assert.Contains("active:bg-stone-800", remove.ClassList);
+    }
+
+    [Fact]
     public async Task List_SlidesUpFromTheBottom()
     {
         await StartChestDay();
