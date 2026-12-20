@@ -1,0 +1,249 @@
+using Bunit;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+using Repwise.Core.Domain;
+using Repwise.Web.Pages;
+
+namespace Repwise.Tests.Web;
+
+public class FamilyEditTests : AppTestContext
+{
+    private string Uri => Services.GetRequiredService<NavigationManager>().Uri;
+
+    private static void AddMuscle(IRenderedComponent<FamilyEdit> cut, Muscle muscle, string kind)
+    {
+        cut.Find("[data-testid=add-target]").Click();
+        var i = cut.FindAll("[data-testid=target-muscle]").Count - 1;
+        cut.FindAll("[data-testid=target-muscle]")[i].Change(muscle.ToString());
+        cut.FindAll("[data-testid=target-kind]")[i].Change(kind);
+    }
+
+    private static void AddVariation(IRenderedComponent<FamilyEdit> cut, Equipment eq, Attachment? att = null, bool single = false)
+    {
+        cut.Find("[data-testid=var-equipment]").Change(eq.ToString());
+        if (eq == Equipment.Cable) cut.Find("[data-testid=var-attachment]").Change(att?.ToString() ?? "");
+        if (EquipmentInfo.AllowsSingleArm(eq)) cut.Find("[data-testid=var-single]").Change(single);
+        cut.Find("[data-testid=add-variation]").Click();
+    }
+
+    private static string[] RowTexts(IRenderedComponent<FamilyEdit> cut) =>
+        cut.FindAll("[data-testid=variation-row]").Select(r => r.QuerySelector("[data-testid=variation-name]")!.TextContent.Trim()).ToArray();
+
+    [Fact]
+    public async Task New_HammerCurlWithSixVariations_SavesAllInOneGo()
+    {
+        var cut = Render<FamilyEdit>();
+        cut.Find("[data-testid=fam-name]").Change("Hammer Curl 2");
+        AddMuscle(cut, Muscle.Biceps, "1.0");
+        AddMuscle(cut, Muscle.Forearms, "0.5");
+        AddVariation(cut, Equipment.Dumbbell);
+        AddVariation(cut, Equipment.Dumbbell, single: true);
+        AddVariation(cut, Equipment.Cable, Attachment.Rope);
+        AddVariation(cut, Equipment.Cable, null, single: true);
+        AddVariation(cut, Equipment.Cable, Attachment.Rope, single: true);
+        AddVariation(cut, Equipment.MultiGripBar);
+
+        cut.Find("[data-testid=save-family]").Click();
+
+        var family = (await Families.GetAllAsync()).Single(f => f.Name == "Hammer Curl 2");
+        Assert.True(family.IsCustom);
+        var vars = await Families.GetVariationsAsync(family.Id);
+        Assert.Equal(
+            ["Dumbbell Hammer Curl 2", "Multi-Grip Bar Hammer Curl 2", "Rope Cable Hammer Curl 2", "Single Arm Cable Hammer Curl 2",
+             "Single Arm Dumbbell Hammer Curl 2", "Single Arm Rope Cable Hammer Curl 2"],
+            vars.Select(v => v.Name).Order().ToArray());
+        Assert.All(vars, v => { Assert.True(v.IsCustom); Assert.Equal(family.Id, v.FamilyId); });
+        Assert.EndsWith("settings", Uri);
+    }
+
+    [Fact]
+    public void AttachmentPicker_OnlyForCable()
+    {
+        var cut = Render<FamilyEdit>();
+        Assert.Empty(cut.FindAll("[data-testid=var-attachment]"));
+        cut.Find("[data-testid=var-equipment]").Change(nameof(Equipment.Cable));
+        Assert.Single(cut.FindAll("[data-testid=var-attachment]"));
+        Assert.Equal("Handle / none", cut.Find("[data-testid=var-attachment] option").TextContent);
+        cut.Find("[data-testid=var-equipment]").Change(nameof(Equipment.Dumbbell));
+        Assert.Empty(cut.FindAll("[data-testid=var-attachment]"));
+    }
+
+    [Fact]
+    public void Equipment_OptionsFollowUiOrder()
+    {
+        var cut = Render<FamilyEdit>();
+        Assert.Equal(EquipmentInfo.UiOrder.Select(EquipmentInfo.Label),
+            cut.FindAll("[data-testid=var-equipment] option").Select(o => o.TextContent));
+    }
+
+    [Fact]
+    public void SingleArmBox_HiddenForBarbell()
+    {
+        var cut = Render<FamilyEdit>();
+        cut.Find("[data-testid=var-equipment]").Change(nameof(Equipment.Barbell));
+        Assert.Empty(cut.FindAll("[data-testid=var-single]"));
+        cut.Find("[data-testid=var-equipment]").Change(nameof(Equipment.Dumbbell));
+        Assert.Single(cut.FindAll("[data-testid=var-single]"));
+    }
+
+    [Fact]
+    public void SingleArmBox_SaysSingleLeg_ForQuads()
+    {
+        var cut = Render<FamilyEdit>();
+        cut.Find("[data-testid=var-equipment]").Change(nameof(Equipment.Dumbbell));
+        Assert.Contains("Single Arm", cut.Markup);
+        AddMuscle(cut, Muscle.Quads, "1.0");
+        Assert.Contains("Single Leg", cut.Find("[data-testid=var-single]").ParentElement!.TextContent);
+    }
+
+    [Fact]
+    public void Rows_RenameLive_WhenNameChanges()
+    {
+        var cut = Render<FamilyEdit>();
+        cut.Find("[data-testid=fam-name]").Change("Curl");
+        AddMuscle(cut, Muscle.Biceps, "1.0");
+        AddVariation(cut, Equipment.Dumbbell);
+        Assert.Equal(["Dumbbell Curl"], RowTexts(cut));
+
+        cut.Find("[data-testid=fam-name]").Change("Zottman Curl");
+
+        Assert.Equal(["Dumbbell Zottman Curl"], RowTexts(cut));
+    }
+
+    [Fact]
+    public void DuplicateVariation_ShowsError_NotAdded()
+    {
+        var cut = Render<FamilyEdit>();
+        cut.Find("[data-testid=fam-name]").Change("Curl");
+        AddMuscle(cut, Muscle.Biceps, "1.0");
+        AddVariation(cut, Equipment.Dumbbell);
+        AddVariation(cut, Equipment.Dumbbell);
+
+        Assert.Single(cut.FindAll("[data-testid=variation-row]"));
+        Assert.Equal("“Dumbbell Curl” is listed twice.", cut.Find("[data-testid=fam-error]").TextContent);
+    }
+
+    [Fact]
+    public async Task Save_WithoutPrimary_ShowsError_SavesNothing()
+    {
+        var cut = Render<FamilyEdit>();
+        cut.Find("[data-testid=fam-name]").Change("Half Thing");
+        AddMuscle(cut, Muscle.Biceps, "0.5");
+        AddVariation(cut, Equipment.Dumbbell);
+
+        cut.Find("[data-testid=save-family]").Click();
+
+        Assert.Equal("Pick at least one primary muscle.", cut.Find("[data-testid=fam-error]").TextContent);
+        Assert.DoesNotContain(await Families.GetAllAsync(), f => f.Name == "Half Thing");
+        Assert.DoesNotContain("settings", Uri.Replace("http://localhost/", ""));
+    }
+
+    [Fact]
+    public async Task Save_NameOfExistingFamily_ShowsError()
+    {
+        var cut = Render<FamilyEdit>();
+        cut.Find("[data-testid=fam-name]").Change("hammer curl");
+        AddMuscle(cut, Muscle.Biceps, "1.0");
+        AddVariation(cut, Equipment.Dumbbell);
+
+        cut.Find("[data-testid=save-family]").Click();
+
+        Assert.Contains("There is already an exercise called", cut.Find("[data-testid=fam-error]").TextContent);
+        Assert.Single(await Families.GetAllAsync(), f => f.Name.Equals("Hammer Curl", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private async Task<ExerciseFamily> Hammer() => (await Families.GetAllAsync()).Single(f => f.Name == "Hammer Curl");
+
+    [Fact]
+    public async Task Edit_SeedFamily_AddVariation_KeepsExistingIds()
+    {
+        var fam = await Hammer();
+        var before = (await Families.GetVariationsAsync(fam.Id)).Select(v => v.Id).Order().ToArray();
+        var cut = Render<FamilyEdit>(p => p.Add(x => x.Id, fam.Id));
+        Assert.Equal(before.Length, cut.FindAll("[data-testid=variation-row]").Count);
+
+        AddVariation(cut, Equipment.Kettlebell);
+        cut.Find("[data-testid=save-family]").Click();
+
+        var after = await Families.GetVariationsAsync(fam.Id);
+        Assert.Equal(before.Length + 1, after.Count);
+        Assert.All(before, id => Assert.Contains(after, v => v.Id == id));
+        Assert.Contains(after, v => v.Name == "Kettlebell Hammer Curl" && v.Equipment == Equipment.Kettlebell);
+        Assert.False((await Families.GetAsync(fam.Id))!.IsCustom);
+        Assert.EndsWith("settings", Uri);
+    }
+
+    [Fact]
+    public async Task Edit_UsedVariation_HasArchiveButNoRemove()
+    {
+        var fam = await Hammer();
+        var used = ExerciseId("Dumbbell Hammer Curl");
+        var w = await Workouts.StartAsync();
+        await Workouts.AddExerciseAsync(w.Id, used);
+        await Workouts.AddSetAsync(w.Id, used, 10, 8, false);
+
+        var cut = Render<FamilyEdit>(p => p.Add(x => x.Id, fam.Id));
+
+        var row = cut.FindAll("[data-testid=variation-row]").Single(r => r.TextContent.Contains("Dumbbell Hammer Curl") && !r.TextContent.Contains("Single"));
+        Assert.NotNull(row.QuerySelector("[data-testid=archive-variation]"));
+        Assert.Null(row.QuerySelector("[data-testid=remove-variation]"));
+
+        row.QuerySelector("[data-testid=archive-variation]")!.Click();
+        cut.Find("[data-testid=save-family]").Click();
+        Assert.True((await Exercises.GetAsync(used))!.IsArchived);
+    }
+
+    [Fact]
+    public async Task Edit_UsedByArchivedPlan_HasNoRemove()
+    {
+        var fam = await Hammer();
+        var id = ExerciseId("Dumbbell Hammer Curl");
+        await Plans.SaveAsync(new WorkoutPlan { Id = Guid.NewGuid(), Name = "Old", ExerciseIds = [id], IsArchived = true });
+
+        var cut = Render<FamilyEdit>(p => p.Add(x => x.Id, fam.Id));
+
+        var row = cut.FindAll("[data-testid=variation-row]").Single(r => r.QuerySelector("[data-testid=variation-name]")!.TextContent.Trim() == "Dumbbell Hammer Curl");
+        Assert.Null(row.QuerySelector("[data-testid=remove-variation]"));
+    }
+
+    [Fact]
+    public async Task Edit_UnusedVariation_CanBeRemoved()
+    {
+        var fam = await Hammer();
+        var id = ExerciseId("Multi-Grip Bar Hammer Curl");
+        var cut = Render<FamilyEdit>(p => p.Add(x => x.Id, fam.Id));
+
+        var row = cut.FindAll("[data-testid=variation-row]").Single(r => r.QuerySelector("[data-testid=variation-name]")!.TextContent.Trim() == "Multi-Grip Bar Hammer Curl");
+        row.QuerySelector("[data-testid=remove-variation]")!.Click();
+        Assert.DoesNotContain("Multi-Grip Bar Hammer Curl", RowTexts(cut));
+        cut.Find("[data-testid=save-family]").Click();
+
+        Assert.Null(await Exercises.GetAsync(id));
+        Assert.DoesNotContain(await Families.GetVariationsAsync(fam.Id), v => v.Id == id);
+    }
+
+    [Fact]
+    public async Task OldRoute_RedirectsToFamily()
+    {
+        var fam = await Hammer();
+        var id = ExerciseId("Dumbbell Hammer Curl");
+
+        Render<ExerciseEdit>(p => p.Add(x => x.Id, id));
+
+        Assert.EndsWith($"settings/families/{fam.Id}", Uri);
+    }
+
+    [Fact]
+    public void OldRoute_New_RedirectsToNewFamily()
+    {
+        Render<ExerciseEdit>();
+        Assert.EndsWith("settings/families/new", Uri);
+    }
+
+    [Fact]
+    public void OldRoute_Missing_ShowsNotFound()
+    {
+        var cut = Render<ExerciseEdit>(p => p.Add(x => x.Id, Guid.NewGuid()));
+        Assert.Contains("Exercise not found.", cut.Markup);
+    }
+}

@@ -1,158 +1,32 @@
 @page "/settings/exercises/new"
 @page "/settings/exercises/{Id:guid}"
-@using System.Globalization
 @inject IExerciseRepository ExerciseRepo
 @inject NavigationManager Nav
 
 <PageTitle>Exercise · Repwise</PageTitle>
 
-<a href="settings" class="mb-2 inline-flex min-h-10 items-center text-sm text-stone-400">‹ Settings</a>
-<h1 class="mb-4 text-2xl font-bold">@(_existing is null ? "New exercise" : _existing.Name)</h1>
-
-@if (Id is not null && _existing is null)
+@if (_notFound)
 {
-    <p class="text-stone-500">@(_loaded ? "Exercise not found." : "Loading…")</p>
-}
-else
-{
-    <div class="space-y-4">
-        <label class="block">
-            <span class="text-xs font-medium uppercase tracking-wide text-stone-400">Name</span>
-            <input data-testid="ex-name" type="text" value="@_name" @onchange="e => _name = e.Value?.ToString() ?? string.Empty"
-                   class="mt-1 h-12 w-full rounded-xl border border-stone-700 bg-stone-800 px-3 text-base" />
-        </label>
-
-        <label class="block">
-            <span class="text-xs font-medium uppercase tracking-wide text-stone-400">Equipment</span>
-            <select data-testid="ex-equipment" value="@_equipment" @onchange="e => _equipment = Enum.Parse<Equipment>(e.Value!.ToString()!)"
-                    class="mt-1 h-12 w-full rounded-xl border border-stone-700 bg-stone-800 px-3 text-base">
-                @foreach (var eq in Enum.GetValues<Equipment>())
-                {
-                    <option value="@eq">@DisplayNames.Of(eq)</option>
-                }
-            </select>
-        </label>
-
-        <label class="flex min-h-12 items-center gap-3 rounded-xl bg-stone-900 px-3">
-            <input data-testid="ex-lower" type="checkbox" checked="@_lowerIsBetter" @onchange="e => _lowerIsBetter = (bool)e.Value!"
-                   class="h-5 w-5 accent-accent-400" />
-            <span>
-                <span class="block">Lower is better (assisted machine)</span>
-                <span class="block text-xs text-stone-400">The weight you log is the assistance.</span>
-            </span>
-        </label>
-
-        <div>
-            <span class="text-xs font-medium uppercase tracking-wide text-stone-400">Muscles trained</span>
-            <ul class="mt-1 space-y-2">
-                @for (var i = 0; i < _targets.Count; i++)
-                {
-                    var row = _targets[i];
-                    <li class="flex gap-2">
-                        <select data-testid="target-muscle" value="@row.Muscle" @onchange="e => row.Muscle = Enum.Parse<Muscle>(e.Value!.ToString()!)"
-                                class="h-12 min-w-0 flex-1 rounded-xl border border-stone-700 bg-stone-800 px-2 text-base">
-                            @foreach (var m in Enum.GetValues<Muscle>())
-                            {
-                                <option value="@m">@DisplayNames.Of(m)</option>
-                            }
-                        </select>
-                        <select data-testid="target-kind" value="@row.Factor.ToString("0.0", CultureInfo.InvariantCulture)"
-                                @onchange="e => row.Factor = decimal.Parse(e.Value!.ToString()!, CultureInfo.InvariantCulture)"
-                                class="h-12 w-32 rounded-xl border border-stone-700 bg-stone-800 px-2 text-base">
-                            <option value="1.0">Primary</option>
-                            <option value="0.5">Secondary</option>
-                        </select>
-                        <button type="button" data-testid="remove-target" aria-label="Remove" @onclick="() => _targets.Remove(row)"
-                                class="h-12 w-12 rounded-xl border border-stone-700 text-stone-400">✕</button>
-                    </li>
-                }
-            </ul>
-            <button type="button" data-testid="add-target" @onclick="AddTarget"
-                    class="mt-2 min-h-12 w-full rounded-xl border border-dashed border-stone-700 text-stone-300">+ Add muscle</button>
-            <p class="mt-1 text-xs text-stone-500">Primary counts as 1 set, secondary as ½ set.</p>
-        </div>
-
-        @if (_error is not null)
-        {
-            <p data-testid="ex-error" class="text-sm text-red-400">@_error</p>
-        }
-
-        <button type="button" data-testid="save-exercise" @onclick="Save"
-                class="min-h-14 w-full rounded-xl bg-accent-400 text-lg font-bold text-stone-950">Save</button>
-
-        @if (_existing is not null)
-        {
-            <button type="button" data-testid="archive-exercise" @onclick="ToggleArchive"
-                    class="min-h-12 w-full rounded-xl border border-stone-700 text-stone-300">
-                @(_existing.IsArchived ? "Unarchive (show in picker again)" : "Archive (hide from picker, keep history)")
-            </button>
-        }
-    </div>
+    <p class="text-stone-500">Exercise not found.</p>
 }
 
 @code {
     [Parameter] public Guid? Id { get; set; }
 
-    private sealed class TargetRow(Muscle muscle, decimal factor)
-    {
-        public Muscle Muscle { get; set; } = muscle;
-        public decimal Factor { get; set; } = factor;
-    }
+    private bool _notFound;
 
-    private bool _loaded;
-    private Exercise? _existing;
-    private string _name = "";
-    private Equipment _equipment = Equipment.Barbell;
-    private bool _lowerIsBetter;
-    private List<TargetRow> _targets = [];
-    private string? _error;
-
+    /// <summary>Old address: exercises are edited together with their family now.</summary>
     protected override async Task OnParametersSetAsync()
     {
-        if (Id is { } id)
+        if (Id is not { } id)
         {
-            _existing = await ExerciseRepo.GetAsync(id);
-            if (_existing is not null)
-            {
-                _name = _existing.Name;
-                _equipment = _existing.Equipment;
-                _lowerIsBetter = _existing.LowerIsBetter;
-                _targets = _existing.Targets.Select(t => new TargetRow(t.Muscle, t.Factor)).ToList();
-            }
-        }
-        _loaded = true;
-    }
-
-    private void AddTarget()
-    {
-        var unused = Enum.GetValues<Muscle>().FirstOrDefault(m => _targets.All(t => t.Muscle != m));
-        _targets.Add(new TargetRow(unused, _targets.Any(t => t.Factor >= 1.0m) ? 0.5m : 1.0m));
-    }
-
-    private async Task Save()
-    {
-        var name = _name.Trim();
-        if (name.Length == 0) { _error = "Give the exercise a name."; return; }
-        var others = await ExerciseRepo.GetAllAsync(includeArchived: true);
-        if (others.Any(e => e.Id != _existing?.Id && string.Equals(e.Name, name, StringComparison.CurrentCultureIgnoreCase)))
-        {
-            _error = $"There is already an exercise called “{name}”.";
+            Nav.NavigateTo("settings/families/new", replace: true);
             return;
         }
-        if (!_targets.Any(t => t.Factor >= 1.0m)) { _error = "Pick at least one primary muscle."; return; }
-        if (_targets.Select(t => t.Muscle).Distinct().Count() != _targets.Count) { _error = "Each muscle can be listed only once."; return; }
-
-        var targets = _targets.Select(t => new MuscleTarget(t.Muscle, t.Factor)).ToList();
-        var exercise = _existing is not null
-            ? _existing with { Name = name, Equipment = _equipment, LowerIsBetter = _lowerIsBetter, Targets = targets }
-            : new Exercise { Id = Guid.NewGuid(), Name = name, Equipment = _equipment, LowerIsBetter = _lowerIsBetter, Targets = targets, IsCustom = true };
-        await ExerciseRepo.SaveAsync(exercise);
-        Nav.NavigateTo("settings");
-    }
-
-    private async Task ToggleArchive()
-    {
-        if (_existing is null) return;
-        _existing = await ExerciseRepo.SaveAsync(_existing with { IsArchived = !_existing.IsArchived });
+        var exercise = await ExerciseRepo.GetAsync(id);
+        if (exercise?.FamilyId is { } familyId)
+            Nav.NavigateTo($"settings/families/{familyId}", replace: true);
+        else
+            _notFound = true;
     }
 }

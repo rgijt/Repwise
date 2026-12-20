@@ -3,6 +3,7 @@
 @inject IRoutineRepository RoutineRepo
 @inject BackupService Backup
 @inject FileDownloader Downloader
+@inject IExerciseFamilyRepository FamilyRepo
 @inject IExerciseRepository ExerciseRepo
 @inject TimeProvider Time
 
@@ -106,17 +107,17 @@
 <section class="space-y-2">
     <div class="flex items-center justify-between">
         <h2 class="text-lg font-semibold">Exercises</h2>
-        <a href="settings/exercises/new" class="flex min-h-12 items-center rounded-xl border border-stone-700 px-4 text-sm font-semibold">+ New exercise</a>
+        <a href="settings/families/new" class="flex min-h-12 items-center rounded-xl border border-stone-700 px-4 text-sm font-semibold">+ New exercise</a>
     </div>
     <ul class="divide-y divide-stone-800 rounded-2xl bg-stone-900">
-        @foreach (var e in _exercises)
+        @foreach (var f in _families)
         {
             <li>
-                <a data-testid="exercise-row" href="settings/exercises/@e.Id" class="flex min-h-12 items-center justify-between gap-2 px-4 py-2">
-                    <span class="@(e.IsArchived ? "text-stone-500" : "")">@e.Name</span>
+                <a data-testid="family-row" href="settings/families/@f.Id" class="flex min-h-12 items-center justify-between gap-2 px-4 py-2">
+                    <span>@f.Name</span>
                     <span class="flex gap-1 text-xs">
-                        @if (e.IsCustom) { <span class="rounded bg-sky-400/15 px-1.5 text-sky-300">custom</span> }
-                        @if (e.IsArchived) { <span class="rounded bg-stone-700 px-1.5 text-stone-300">archived</span> }
+                        @if (f.IsCustom) { <span class="rounded bg-sky-400/15 px-1.5 text-sky-300">custom</span> }
+                        <span class="text-stone-400">@DisplayNames.Count(ActiveVariations(f), "variation")</span>
                     </span>
                 </a>
             </li>
@@ -136,7 +137,10 @@
 @code {
     private const long MaxBackupBytes = 50 * 1024 * 1024;
 
+    private IReadOnlyList<ExerciseFamily> _families = [];
     private IReadOnlyList<Exercise> _exercises = [];
+
+    private int ActiveVariations(ExerciseFamily f) => _exercises.Count(e => e.FamilyId == f.Id && !e.IsArchived);
     private IReadOnlyList<WorkoutPlan> _plans = [];
     private IReadOnlyList<Routine> _routines = [];
     private DateOnly _today;
@@ -166,6 +170,7 @@
         _today = DateOnly.FromDateTime(Time.GetLocalNow().DateTime);
         _plans = await PlanRepo.GetAllAsync(includeArchived: true);
         _routines = await RoutineRepo.GetAllAsync();
+        _families = await FamilyRepo.GetAllAsync();
         _exercises = await ExerciseRepo.GetAllAsync(includeArchived: true);
     }
 
