@@ -143,7 +143,10 @@ public class SettingsTests : AppTestContext
             var rows = cut.FindAll($"[data-testid={id}]");
             Assert.NotEmpty(rows);
             foreach (var link in rows)
+            {
                 Assert.Contains("divide-y divide-stone-800", link.ParentElement!.ParentElement!.ClassName);
+                Assert.DoesNotContain("rounded", link.ParentElement.ClassName);
+            }
         }
         Assert.All(cut.FindAll("[data-testid=archived-plans] ol"), o => Assert.Contains("divide-y divide-stone-800", o.ClassName));
     }

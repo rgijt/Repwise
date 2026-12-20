@@ -8,7 +8,7 @@
         var (index, item) = rows[i];
         var isDragged = _drag.IsDragged(index);
         <li data-testid="@RowTestId" @key="KeyOf(item, index)"
-            class="relative flex h-14 items-center gap-1 rounded-xl @(isDragged ? "z-10 bg-stone-700 shadow-lg ring-1 ring-accent-400/60" : "") @RowClass?.Invoke(item)"
+            class="relative flex h-14 items-center gap-1 @(Divided ? "" : "rounded-xl") @(isDragged ? "z-10 bg-stone-700 shadow-lg ring-1 ring-accent-400/60" : "") @RowClass?.Invoke(item)"
             style="@_drag.OffsetStyle(index)">
             @if (Reorderable)
             {
