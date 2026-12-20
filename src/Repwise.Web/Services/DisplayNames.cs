@@ -12,6 +12,9 @@ public static partial class DisplayNames
 
     public static string Of(Equipment equipment) => equipment.ToString();
 
+    /// <summary>(1, "set") → "1 set"; (3, "set") → "3 sets".</summary>
+    public static string Count(int count, string noun) => $"{count} {noun}{(count == 1 ? "" : "s")}";
+
     private static string Humanize(string pascal)
     {
         var words = WordStart().Replace(pascal, " $1").ToLowerInvariant();

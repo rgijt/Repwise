@@ -1,0 +1,51 @@
+@* A foldable list of plans to start, ending with "Empty workout". *@
+<section data-testid="plans" class="overflow-hidden rounded-2xl border border-stone-800 bg-stone-900">
+    <button type="button" data-testid="plans-toggle" @onclick="() => _open = !_open"
+            aria-expanded="@(_open ? "true" : "false")" aria-controls="plans-list"
+            class="flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left active:bg-stone-800">
+        <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-stone-800 text-accent-400">
+            <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/></svg>
+        </span>
+        <span class="min-w-0 flex-1">
+            <span class="block font-semibold">@Title</span>
+            <span class="block text-sm text-stone-400">@(Plans.Count == 0 ? "Empty workout" : $"{DisplayNames.Count(Plans.Count, "plan")} or empty workout")</span>
+        </span>
+        <svg class="size-5 shrink-0 text-stone-400 transition-transform @(_open ? "rotate-180" : "")" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    @if (_open)
+    {
+        <ul id="plans-list" class="divide-y divide-stone-800 border-t border-stone-800">
+            @foreach (var plan in Plans)
+            {
+                <li>
+                    <button type="button" data-testid="start-plan" @onclick="() => OnStart.InvokeAsync(plan)" disabled="@Busy"
+                            class="flex min-h-16 w-full items-center justify-between gap-3 px-4 py-2 text-left active:bg-stone-800">
+                        <span class="min-w-0">
+                            <span class="block truncate font-semibold">@plan.Name</span>
+                            <span class="block text-sm text-stone-400">@DisplayNames.Count(plan.ExerciseIds.Count, "exercise")</span>
+                        </span>
+                        <svg class="size-5 shrink-0 text-accent-400" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>
+                    </button>
+                </li>
+            }
+            <li>
+                <button type="button" data-testid="start-workout" @onclick="() => OnStart.InvokeAsync(null)" disabled="@Busy"
+                        class="flex min-h-14 w-full items-center px-4 text-left font-semibold text-stone-300 active:bg-stone-800">Empty workout</button>
+            </li>
+        </ul>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<WorkoutPlan> Plans { get; set; } = null!;
+    [Parameter] public string Title { get; set; } = "Plans";
+    /// <summary>Whether the list starts unfolded.</summary>
+    [Parameter] public bool StartOpen { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    /// <summary>Starts the chosen plan; null for an empty workout.</summary>
+    [Parameter] public EventCallback<WorkoutPlan?> OnStart { get; set; }
+
+    private bool _open;
+
+    protected override void OnInitialized() => _open = StartOpen;
+}

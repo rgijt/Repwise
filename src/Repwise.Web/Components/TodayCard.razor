@@ -1,0 +1,61 @@
+@* The Start screen's card for today's routine day: start today's plan, or say it is done, rested or skipped. *@
+<section data-testid="today-card" class="mb-5 space-y-4 rounded-3xl border border-stone-800 bg-stone-900 p-5">
+    <div class="flex items-center justify-between">
+        <span class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-accent-400">
+            @Routine.Name · Day @Day.DayNumber
+            @if (Day.IsChanged) { <span data-testid="today-changed" class="rounded bg-stone-800 px-1.5 font-medium normal-case tracking-normal text-stone-300">changed</span> }
+        </span>
+        <a data-testid="today-change" aria-label="Routine overview" title="Routine overview" href="routine/@Routine.Id"
+           class="-m-2.5 flex size-11 items-center justify-center rounded-xl text-stone-400 active:bg-stone-800">
+            <svg class="size-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+        </a>
+    </div>
+    @if (Day.Kind == RoutineDayKind.Train && Plan is { } plan)
+    {
+        <div>
+            <h2 class="text-3xl font-bold tracking-tight">@plan.Name</h2>
+            <p class="text-sm text-stone-400">@DisplayNames.Count(plan.ExerciseIds.Count, "exercise")</p>
+        </div>
+        @if (DoneSets is { } sets)
+        {
+            <p data-testid="today-done" class="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-stone-800 text-lg font-semibold text-stone-200">
+                <svg class="size-5 text-accent-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>
+                Done for today · @DisplayNames.Count(sets, "set")
+            </p>
+        }
+        else
+        {
+            <button type="button" data-testid="start-today" @onclick="() => OnStart.InvokeAsync(plan)" disabled="@(Busy || plan.ExerciseIds.Count == 0)"
+                    class="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-accent-400 text-lg font-bold text-stone-950 active:bg-accent-300 disabled:opacity-50">
+                <svg class="size-[18px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>
+                Start @plan.Name
+            </button>
+        }
+    }
+    else
+    {
+        <div>
+            <h2 data-testid="today-rest" class="text-2xl font-bold tracking-tight">@RestText()</h2>
+            <p class="text-sm text-stone-400">Feel like training anyway? Pick a workout below.</p>
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Routine Routine { get; set; } = null!;
+    [Parameter, EditorRequired] public RoutineDay Day { get; set; } = null!;
+    /// <summary>The plan of the day (trained or skipped), when it still exists.</summary>
+    [Parameter] public WorkoutPlan? Plan { get; set; }
+    /// <summary>Working sets of a workout already finished today; null when none was.</summary>
+    [Parameter] public int? DoneSets { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback<WorkoutPlan> OnStart { get; set; }
+
+    private string RestText() => Day switch
+    {
+        { Kind: RoutineDayKind.Skipped, PlanId: not null } => $"Skipped · {Plan?.Name ?? "Plan removed"}",
+        { Kind: RoutineDayKind.Skipped } => "Skipped · Rest",
+        { Kind: RoutineDayKind.Train } => "Plan removed",
+        _ => "Rest day",
+    };
+}

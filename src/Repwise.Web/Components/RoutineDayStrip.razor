@@ -1,0 +1,54 @@
+@*
+    A row of day tiles for a routine: what is planned each day, with today highlighted.
+    Starts today (or tomorrow with IncludeToday off), or at the routine's start date when that is later.
+    Renders no tiles for an unscheduled routine.
+*@
+<ol data-testid="day-strip" class="grid gap-1.5" style="grid-template-columns: repeat(@Math.Max(Days, 1), minmax(0, 1fr))">
+    @foreach (var day in _days)
+    {
+        var isToday = day.Date == Today;
+        <li data-testid="next-day" data-date="@day.Date.ToString("yyyy-MM-dd")" aria-current="@(isToday ? "date" : null)"
+            class="relative min-w-0 rounded-xl bg-stone-800 px-1.5 py-2 text-xs @(isToday ? "ring-2 ring-accent-400" : "")">
+            <span data-testid="next-day-label" class="block @(isToday ? "font-semibold text-accent-300" : "text-stone-400")">@(isToday ? "Today" : day.Date.ToString("ddd"))</span>
+            <span data-testid="next-day-what" class="block truncate font-semibold @(day.Kind == RoutineDayKind.Train && PlanExists(day.PlanId) ? "" : "text-stone-400")">@What(day)</span>
+            @if (day.IsChanged)
+            {
+                <span data-testid="next-day-changed" aria-label="changed" class="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-accent-400"></span>
+            }
+        </li>
+    }
+</ol>
+
+@code {
+    [Parameter, EditorRequired] public Routine Routine { get; set; } = null!;
+    /// <summary>Plans by id, archived included; a day whose plan is missing reads "Plan removed".</summary>
+    [Parameter, EditorRequired] public IReadOnlyDictionary<Guid, WorkoutPlan> Plans { get; set; } = null!;
+    [Parameter, EditorRequired] public DateOnly Today { get; set; }
+    /// <summary>How many days to show.</summary>
+    [Parameter] public int Days { get; set; } = 5;
+    /// <summary>Whether the first tile is today. Off: the row starts tomorrow.</summary>
+    [Parameter] public bool IncludeToday { get; set; } = true;
+
+    private List<RoutineDay> _days = [];
+
+    protected override void OnParametersSet()
+    {
+        _days = [];
+        if (Routine.StartDate is not { } start) return;
+        var first = IncludeToday ? Today : Today.AddDays(1);
+        var from = start > first ? start : first;
+        for (var i = 0; i < Days; i++)
+        {
+            if (RoutineSchedule.Resolve(Routine, from.AddDays(i)) is { } day) _days.Add(day);
+        }
+    }
+
+    private bool PlanExists(Guid? id) => id is { } pid && Plans.ContainsKey(pid);
+
+    private string What(RoutineDay day) => day.Kind switch
+    {
+        RoutineDayKind.Skipped => "Skipped",
+        RoutineDayKind.Rest => "Rest",
+        _ => day.PlanId is { } id && Plans.TryGetValue(id, out var p) ? p.Name : "Plan removed",
+    };
+}
