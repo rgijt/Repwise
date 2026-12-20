@@ -58,11 +58,6 @@ else
         <div class="space-y-2">
             <span class="text-xs font-medium uppercase tracking-wide text-stone-400">Variations</span>
             <div class="space-y-3 rounded-2xl bg-stone-900 p-3">
-                <label class="flex min-h-12 items-center gap-3">
-                    <span class="w-24 shrink-0 text-sm text-stone-400">@VariationName.UnilateralLabel(Targets())</span>
-                    <input data-testid="var-single" type="checkbox" checked="@_addSingle" @onchange="SingleChanged"
-                           class="h-6 w-6 accent-accent-400" />
-                </label>
                 <label class="flex items-center gap-3">
                     <span class="w-24 shrink-0 text-sm text-stone-400">Attachment</span>
                     <select data-testid="var-attachment" value="@(_addAttachment?.ToString() ?? "")" @onchange="AttachmentChanged"
@@ -83,6 +78,11 @@ else
                             <option value="@eq">@EquipmentInfo.Label(eq)</option>
                         }
                     </select>
+                </label>
+                <label class="flex min-h-12 items-center gap-3">
+                    <span class="w-24 shrink-0 text-sm text-stone-400">@VariationName.UnilateralLabel(Targets())</span>
+                    <input data-testid="var-single" type="checkbox" checked="@_addSingle" @onchange="SingleChanged"
+                           class="h-6 w-6 accent-accent-400" />
                 </label>
                 <button type="button" data-testid="add-variation" @onclick="AddVariation"
                         class="min-h-12 w-full rounded-xl border border-stone-700 px-4 text-left text-sm font-semibold">+ Add @NameOf(new VariationRow(null, _addEquipment, _addAttachment, _addSingle))</button>

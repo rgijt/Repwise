@@ -67,7 +67,7 @@ public class FamilyEditTests : AppTestContext
 
         var order = cut.FindAll("[data-testid=var-single], [data-testid=var-attachment], [data-testid=var-equipment], [data-testid=add-variation]")
             .Select(e => e.GetAttribute("data-testid")).ToArray();
-        Assert.Equal(["var-single", "var-attachment", "var-equipment", "add-variation"], order);
+        Assert.Equal(["var-attachment", "var-equipment", "var-single", "add-variation"], order);
         Assert.Equal("Handle / none", cut.Find("[data-testid=var-attachment] option").TextContent);
     }
 
