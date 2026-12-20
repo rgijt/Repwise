@@ -60,15 +60,48 @@ public class FamilyEditTests : AppTestContext
     }
 
     [Fact]
-    public void AttachmentPicker_OnlyForCable()
+    public void Adder_ControlsAlwaysShown_InNameOrder()
     {
         var cut = Render<FamilyEdit>();
-        Assert.Empty(cut.FindAll("[data-testid=var-attachment]"));
-        cut.Find("[data-testid=var-equipment]").Change(nameof(Equipment.Cable));
-        Assert.Single(cut.FindAll("[data-testid=var-attachment]"));
+        cut.Find("[data-testid=var-equipment]").Change(nameof(Equipment.Barbell));
+
+        var order = cut.FindAll("[data-testid=var-single], [data-testid=var-attachment], [data-testid=var-equipment], [data-testid=add-variation]")
+            .Select(e => e.GetAttribute("data-testid")).ToArray();
+        Assert.Equal(["var-single", "var-attachment", "var-equipment", "add-variation"], order);
         Assert.Equal("Handle / none", cut.Find("[data-testid=var-attachment] option").TextContent);
+    }
+
+    [Fact]
+    public void PickingAttachment_SwitchesEquipmentToCable()
+    {
+        var cut = Render<FamilyEdit>();
         cut.Find("[data-testid=var-equipment]").Change(nameof(Equipment.Dumbbell));
-        Assert.Empty(cut.FindAll("[data-testid=var-attachment]"));
+
+        cut.Find("[data-testid=var-attachment]").Change(nameof(Attachment.Rope));
+
+        Assert.Equal(nameof(Equipment.Cable), cut.Find("[data-testid=var-equipment]").GetAttribute("value"));
+    }
+
+    [Fact]
+    public void PickingNonCableEquipment_ResetsAttachment()
+    {
+        var cut = Render<FamilyEdit>();
+        cut.Find("[data-testid=var-attachment]").Change(nameof(Attachment.Rope));
+
+        cut.Find("[data-testid=var-equipment]").Change(nameof(Equipment.Dumbbell));
+
+        Assert.Equal("", cut.Find("[data-testid=var-attachment]").GetAttribute("value"));
+    }
+
+    [Fact]
+    public void AddButton_NamesTheVariation()
+    {
+        var cut = Render<FamilyEdit>();
+        cut.Find("[data-testid=fam-name]").Input("Hammer Curl");
+        cut.Find("[data-testid=var-single]").Change(true);
+        cut.Find("[data-testid=var-attachment]").Change(nameof(Attachment.Rope));
+
+        Assert.Equal("+ Add Single Arm Rope Cable Hammer Curl", cut.Find("[data-testid=add-variation]").TextContent.Trim());
     }
 
     [Fact]
@@ -80,13 +113,30 @@ public class FamilyEditTests : AppTestContext
     }
 
     [Fact]
-    public void SingleArmBox_HiddenForBarbell()
+    public void PickingBarbell_UnticksSingleArm()
     {
         var cut = Render<FamilyEdit>();
-        cut.Find("[data-testid=var-equipment]").Change(nameof(Equipment.Barbell));
-        Assert.Empty(cut.FindAll("[data-testid=var-single]"));
+        cut.Find("[data-testid=fam-name]").Input("Curl");
         cut.Find("[data-testid=var-equipment]").Change(nameof(Equipment.Dumbbell));
-        Assert.Single(cut.FindAll("[data-testid=var-single]"));
+        cut.Find("[data-testid=var-single]").Change(true);
+
+        cut.Find("[data-testid=var-equipment]").Change(nameof(Equipment.Barbell));
+
+        Assert.False(cut.Find("[data-testid=var-single]").HasAttribute("checked"));
+        Assert.Equal("+ Add Barbell Curl", cut.Find("[data-testid=add-variation]").TextContent.Trim());
+    }
+
+    [Fact]
+    public void TickingSingleArm_OnBarbell_SwitchesToDumbbell()
+    {
+        var cut = Render<FamilyEdit>();
+        cut.Find("[data-testid=fam-name]").Input("Curl");
+        cut.Find("[data-testid=var-equipment]").Change(nameof(Equipment.Barbell));
+
+        cut.Find("[data-testid=var-single]").Change(true);
+
+        Assert.Equal(nameof(Equipment.Dumbbell), cut.Find("[data-testid=var-equipment]").GetAttribute("value"));
+        Assert.Equal("+ Add Single Arm Dumbbell Curl", cut.Find("[data-testid=add-variation]").TextContent.Trim());
     }
 
     [Fact]

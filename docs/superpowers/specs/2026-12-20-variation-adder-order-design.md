@@ -20,7 +20,7 @@ Equipment      [ Cable ▾ ]
 - Every control is always rendered; nothing appears or disappears.
 - Picking an attachment (not "Handle / none") sets Equipment to Cable.
 - Picking any equipment other than Cable resets Attachment to "Handle / none".
-- The single-arm checkbox is disabled (and unticked) when the equipment doesn't allow single arm.
+- Picking equipment that can't be single arm (Barbell, EZ Bar, …) unticks Single arm. Ticking Single arm while such equipment is selected switches Equipment to Dumbbell. (Changed during the build from "disabled": the screen starts on Barbell, so a disabled checkbox blocked the first step of the top-to-bottom order.)
 - The Add button text is `+ Add {generated name}`; it updates live with the family name, attachment, equipment and single arm.
 - Unchanged: test IDs, naming, duplicate checks, the variation list, saving.
 

@@ -57,44 +57,35 @@ else
 
         <div class="space-y-2">
             <span class="text-xs font-medium uppercase tracking-wide text-stone-400">Variations</span>
-            <div class="space-y-2 rounded-2xl bg-stone-900 p-3">
-                <div class="flex gap-2">
-                    <select data-testid="var-equipment" aria-label="Equipment" value="@_addEquipment" @onchange="EquipmentChanged"
+            <div class="space-y-3 rounded-2xl bg-stone-900 p-3">
+                <label class="flex min-h-12 items-center gap-3">
+                    <span class="w-24 shrink-0 text-sm text-stone-400">@VariationName.UnilateralLabel(Targets())</span>
+                    <input data-testid="var-single" type="checkbox" checked="@_addSingle" @onchange="SingleChanged"
+                           class="h-6 w-6 accent-accent-400" />
+                </label>
+                <label class="flex items-center gap-3">
+                    <span class="w-24 shrink-0 text-sm text-stone-400">Attachment</span>
+                    <select data-testid="var-attachment" value="@(_addAttachment?.ToString() ?? "")" @onchange="AttachmentChanged"
+                            class="h-12 min-w-0 flex-1 rounded-xl border border-stone-700 bg-stone-800 px-2 text-base">
+                        <option value="">@EquipmentInfo.Label((Attachment?)null)</option>
+                        @foreach (var a in Enum.GetValues<Attachment>())
+                        {
+                            <option value="@a">@EquipmentInfo.Label(a)</option>
+                        }
+                    </select>
+                </label>
+                <label class="flex items-center gap-3">
+                    <span class="w-24 shrink-0 text-sm text-stone-400">Equipment</span>
+                    <select data-testid="var-equipment" value="@_addEquipment" @onchange="EquipmentChanged"
                             class="h-12 min-w-0 flex-1 rounded-xl border border-stone-700 bg-stone-800 px-2 text-base">
                         @foreach (var eq in EquipmentInfo.UiOrder)
                         {
                             <option value="@eq">@EquipmentInfo.Label(eq)</option>
                         }
                     </select>
-                    @if (_addEquipment == Equipment.Cable)
-                    {
-                        <select data-testid="var-attachment" aria-label="Attachment" value="@(_addAttachment?.ToString() ?? "")"
-                                @onchange="e => _addAttachment = string.IsNullOrEmpty(e.Value?.ToString()) ? null : Enum.Parse<Attachment>(e.Value!.ToString()!)"
-                                class="h-12 min-w-0 flex-1 rounded-xl border border-stone-700 bg-stone-800 px-2 text-base">
-                            <option value="">@EquipmentInfo.Label((Attachment?)null)</option>
-                            @foreach (var a in Enum.GetValues<Attachment>())
-                            {
-                                <option value="@a">@EquipmentInfo.Label(a)</option>
-                            }
-                        </select>
-                    }
-                </div>
-                <div class="flex items-center gap-2">
-                    @if (EquipmentInfo.AllowsSingleArm(_addEquipment))
-                    {
-                        <label class="flex min-h-12 flex-1 items-center gap-3 px-1">
-                            <input data-testid="var-single" type="checkbox" checked="@_addSingle" @onchange="e => _addSingle = (bool)e.Value!"
-                                   class="h-5 w-5 accent-accent-400" />
-                            <span>@VariationName.UnilateralLabel(Targets())</span>
-                        </label>
-                    }
-                    else
-                    {
-                        <span class="flex-1"></span>
-                    }
-                    <button type="button" data-testid="add-variation" @onclick="AddVariation"
-                            class="min-h-12 rounded-xl border border-stone-700 px-4 text-sm font-semibold">+ Add</button>
-                </div>
+                </label>
+                <button type="button" data-testid="add-variation" @onclick="AddVariation"
+                        class="min-h-12 w-full rounded-xl border border-stone-700 px-4 text-left text-sm font-semibold">+ Add @NameOf(new VariationRow(null, _addEquipment, _addAttachment, _addSingle))</button>
             </div>
 
             <ul class="divide-y divide-stone-800 rounded-2xl bg-stone-900">
@@ -196,6 +187,19 @@ else
         _addEquipment = Enum.Parse<Equipment>(e.Value!.ToString()!);
         if (_addEquipment != Equipment.Cable) _addAttachment = null;
         if (!EquipmentInfo.AllowsSingleArm(_addEquipment)) _addSingle = false;
+    }
+
+    private void SingleChanged(ChangeEventArgs e)
+    {
+        _addSingle = (bool)e.Value!;
+        if (_addSingle && !EquipmentInfo.AllowsSingleArm(_addEquipment)) _addEquipment = Equipment.Dumbbell;
+    }
+
+    private void AttachmentChanged(ChangeEventArgs e)
+    {
+        var value = e.Value?.ToString();
+        _addAttachment = string.IsNullOrEmpty(value) ? null : Enum.Parse<Attachment>(value);
+        if (_addAttachment is not null) _addEquipment = Equipment.Cable;
     }
 
     private void AddVariation()
