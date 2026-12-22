@@ -1,5 +1,6 @@
 using Bunit;
 using Repwise.Core.Domain;
+using Repwise.Tests.Support;
 using Repwise.Web.Pages;
 
 namespace Repwise.Tests.Web;
@@ -136,6 +137,64 @@ public class ExercisesPageTests : AppTestContext
 
         Assert.Empty(Names(cut));
         Assert.NotNull(cut.Find("[data-testid=exercises-none]"));
+    }
+
+    private static List<string> AxisLabels(IRenderedComponent<ExerciseDetail> cut) =>
+        cut.FindAll("svg[aria-label='Progress chart'] text[text-anchor=end]").Take(2).Select(e => e.TextContent.Trim()).ToList();
+
+    private static List<string> Tooltips(IRenderedComponent<ExerciseDetail> cut) =>
+        cut.FindAll("[data-testid=chart-point] title").Select(e => e.TextContent.Trim()).ToList();
+
+    private static void ShowMetric(IRenderedComponent<ExerciseDetail> cut, string label) =>
+        cut.FindAll("[data-testid=metric-toggle] button").Single(b => b.TextContent.Trim() == label).Click();
+
+    [Theory]
+    [InlineData("nl-NL", "11,25")]
+    [InlineData("en-US", "11.25")]
+    public async Task HeaviestChart_ShowsTwoDecimals(string culture, string shown)
+    {
+        using var _ = new CultureScope(culture);
+        await Session(7, "Barbell Bench Press", (10, 8));
+        await Session(1, "Barbell Bench Press", (11.25m, 8));
+        var cut = Render<ExerciseDetail>(p => p.Add(x => x.ExerciseId, ExerciseId("Barbell Bench Press")));
+
+        ShowMetric(cut, "Heaviest");
+
+        Assert.Equal([shown, "10"], AxisLabels(cut));
+        Assert.Contains($": {shown} · best ", Tooltips(cut)[1]);
+    }
+
+    [Fact]
+    public async Task AssistanceChartAndChange_ShowTwoDecimals()
+    {
+        using var _ = new CultureScope("nl-NL");
+        await Session(7, "Assisted Pull-Up", (20, 8));
+        await Session(1, "Assisted Pull-Up", (18.75m, 8));
+
+        var cut = Render<ExerciseDetail>(p => p.Add(x => x.ExerciseId, ExerciseId("Assisted Pull-Up")));
+
+        Assert.Contains("-1,25 kg assist", cut.FindAll("[data-testid=session-row]")[0].TextContent);
+        // Less assistance is better, so the lowest value is the top label.
+        Assert.Equal(["18,75", "20"], AxisLabels(cut));
+        Assert.Contains(": 18,75 · best ", Tooltips(cut)[1]);
+    }
+
+    [Fact]
+    public async Task CalculatedFigures_KeepOneDecimal()
+    {
+        using var _ = new CultureScope("en-US");
+        await Session(7, "Barbell Bench Press", (10.01m, 1));
+        await Session(1, "Barbell Bench Press", (11.11m, 1));
+        var cut = Render<ExerciseDetail>(p => p.Add(x => x.ExerciseId, ExerciseId("Barbell Bench Press")));
+
+        // At one rep the score equals the weight: 10.01 and 11.11.
+        Assert.Equal(["11.1", "10"], AxisLabels(cut));
+        Assert.Contains("+1.1 kg score", cut.FindAll("[data-testid=session-row]")[0].TextContent);
+
+        ShowMetric(cut, "Volume");
+
+        Assert.Equal(["11.1", "10"], AxisLabels(cut));
+        Assert.Contains(": 11.1 · best ", Tooltips(cut)[1]);
     }
 
     [Fact]

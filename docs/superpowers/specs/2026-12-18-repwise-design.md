@@ -104,7 +104,7 @@ All entities *(sync-ready)*:
 - At most one workout is "active" (no `EndedAt`) at a time.
 
 **WorkoutSet**
-- `WorkoutId`, `ExerciseId`, `Order`, `WeightKg` (decimal, 0.25 kg steps allowed), `Reps`, `IsWarmup`, `CompletedAt`
+- `WorkoutId`, `ExerciseId`, `Order`, `WeightKg` (decimal, up to two decimals), `Reps`, `IsWarmup`, `CompletedAt`
 - Bodyweight exercises: `WeightKg` is the *added* weight (0 = just bodyweight). Body weight itself is not tracked.
 - Assisted exercises: `WeightKg` is the assistance (always ≥ 0, no negative weights).
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Repwise.Core.Logging;
 using Repwise.Tests.Support;
 
@@ -18,13 +19,34 @@ public class WeightInputTests
         Assert.Equal(82.5m, kg);
     }
 
-    [Fact]
-    public void TryParse_RoundsToQuarter()
+    [Theory]
+    [InlineData("90", "90")]
+    [InlineData("24,3", "24.3")]
+    [InlineData("33", "33")]
+    [InlineData("84,1", "84.1")]
+    [InlineData("34,25", "34.25")]
+    [InlineData("90,5", "90.5")]
+    [InlineData("91,1", "91.1")]
+    [InlineData("91,2", "91.2")]
+    [InlineData("91.2", "91.2")]
+    [InlineData("61,2", "61.2")]
+    [InlineData("50,1", "50.1")]
+    [InlineData("23,7", "23.7")]
+    [InlineData("50,0", "50")]
+    [InlineData("999,99", "999.99")]
+    public void TryParse_KeepsUpToTwoDecimals(string text, string expected) => AssertParses(text, expected);
+
+    [Theory]
+    [InlineData("91,234", "91.23")]
+    [InlineData("91,235", "91.24")]
+    [InlineData("91,245", "91.25")] // a half rounds up, not to the even neighbour
+    [InlineData("1000,001", "1000")]
+    public void TryParse_RoundsMoreDecimalsToTwo(string text, string expected) => AssertParses(text, expected);
+
+    private static void AssertParses(string text, string expected)
     {
-        Assert.True(WeightInput.TryParse("82.6", out var kg));
-        Assert.Equal(82.5m, kg);
-        Assert.True(WeightInput.TryParse("82.2", out kg));
-        Assert.Equal(82.25m, kg);
+        Assert.True(WeightInput.TryParse(text, out var kg));
+        Assert.Equal(decimal.Parse(expected, CultureInfo.InvariantCulture), kg);
     }
 
     [Fact]
@@ -42,6 +64,8 @@ public class WeightInputTests
     [InlineData("")]
     [InlineData(null)]
     [InlineData("1000.5")]
+    [InlineData("1000,1")]
+    [InlineData("1000,005")]
     [InlineData("1,000.5")]
     public void TryParse_RejectsNegativeAndGarbage(string? text) =>
         Assert.False(WeightInput.TryParse(text, out _));
