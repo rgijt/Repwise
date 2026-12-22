@@ -4,3 +4,9 @@ node_modules/
 src/Repwise.Web/wwwroot/css/app.css
 publish/
 .superpowers/
+.env
+.env.*
+*.user
+.vs/
+TestResults/
+.team-run/
