@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.Extensions.Time.Testing;
 using Repwise.Core.Backup;
@@ -78,6 +79,25 @@ public class BackupServiceTests
 
         Assert.Equal(before, await Snapshot());
         Assert.Contains(await _store.GetAllAsync<WorkoutSet>(StoreNames.Sets), s => s.DeletedAt is not null);
+    }
+
+    [Theory]
+    [InlineData("91.2")]
+    [InlineData("23.7")]
+    [InlineData("999.99")]
+    public async Task ExportThenImport_KeepsDecimalWeights(string weight)
+    {
+        var kg = decimal.Parse(weight, CultureInfo.InvariantCulture);
+        var workouts = new WorkoutRepository(_store, _time);
+        await new ExerciseCatalog(_store, _time).EnsureAsync();
+        var w = await workouts.CreatePastAsync(_time.GetUtcNow().AddDays(-1));
+        await workouts.AddSetAsync(w.Id, SeedCatalog.Exercises[0].Id, kg, 6, false);
+        var json = await Backup.ExportAsync();
+        await ClearAll();
+
+        await Backup.ImportAsync(json);
+
+        Assert.Equal(kg, Assert.Single(await workouts.GetSetsAsync(w.Id)).WeightKg);
     }
 
     [Fact]

@@ -51,6 +51,8 @@ else
     [Parameter] public IReadOnlyList<ChartSeries> Series { get; set; } = [];
     /// <summary>For lower-is-better metrics: lower values are drawn higher, so "up" still means stronger.</summary>
     [Parameter] public bool InvertY { get; set; }
+    /// <summary>Number format of the y-axis labels.</summary>
+    [Parameter] public string ValueFormat { get; set; } = "0.#";
 
     private const double W = 320, H = 180, PadL = 40, PadR = 12, PadT = 12, PadB = 24;
     private static readonly string[] Colors = ["#ff8a3d", "#38bdf8"];
@@ -85,5 +87,5 @@ else
 
     private static string N(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
 
-    private static string Fmt(decimal v) => v.ToString("0.#", CultureInfo.CurrentCulture);
+    private string Fmt(decimal v) => v.ToString(ValueFormat, CultureInfo.CurrentCulture);
 }
