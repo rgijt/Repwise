@@ -53,11 +53,18 @@ pr_number() {
 READ='Read,Glob,Grep,Bash(git log:*),Bash(git diff:*),Bash(git show:*)'
 CODE='Read,Glob,Grep,Write,Edit,Bash'
 
+caveman_rules() { # the caveman skill, inlined: `claude -p --agent` does not preload frontmatter skills
+  [ -f .claude/skills/caveman/SKILL.md ] || return 0
+  printf '\n## Style: caveman skill (always on)\n'
+  awk 'NR==1 && /^---$/ {f=1; next} f && /^---$/ {f=0; next} !f' .claude/skills/caveman/SKILL.md
+}
+
 ask() { # agent, allowed tools, report file; prompt on stdin
   echo "::group::$1 -> $3"
   { cat; printf '\n%s\n' "You are running unattended in GitHub Actions. Nobody can answer questions during the run.
 If docs/team/project.md exists, read it first. Do not commit, push or call GitHub; the script does that.
-Do not write a report file, whatever your role description says: your final answer IS the report, and it is posted as is. Write it in Markdown, without any introduction."; } > "$W/prompt.md"
+Do not write a report file, whatever your role description says: your final answer IS the report, and it is posted as is. Write it in Markdown, without any introduction."
+    caveman_rules; } > "$W/prompt.md"
   # The agents never get the GitHub token.
   env -u GH_TOKEN claude -p --agent "$1" --allowedTools "$2" --max-turns "$MAX_TURNS" < "$W/prompt.md" > "$3"
   cat "$3"
