@@ -1,29 +1,6 @@
 @* Sets and strength per muscle group over a chosen period; Progression's Muscles section. *@
 @inject IWorkoutRepository WorkoutRepo
 @inject IExerciseRepository ExerciseRepo
-@inject TimeProvider Time
-
-<div class="mb-3 grid grid-cols-3 gap-1 rounded-xl bg-stone-900 p-1 text-sm">
-    @PeriodButton(Choice.AllTime, "period-all", "All time")
-    @PeriodButton(Choice.ThisWeek, "period-this", "This week")
-    @PeriodButton(Choice.LastWeek, "period-last", "Last week")
-    @PeriodButton(Choice.FourWeeks, "period-4w", "Past 4 weeks")
-    @PeriodButton(Choice.Custom, "period-custom", "Custom")
-</div>
-
-@if (_choice == Choice.Custom)
-{
-    <div class="mb-3 grid grid-cols-2 gap-2">
-        <label class="block text-xs text-stone-400">From
-            <input data-testid="custom-from" type="date" value="@_customFrom.ToString("yyyy-MM-dd")" @onchange="e => SetCustom(e.Value, true)"
-                   class="mt-1 h-12 w-full rounded-xl border border-stone-700 bg-stone-800 px-2 text-base text-stone-100 [color-scheme:dark]" />
-        </label>
-        <label class="block text-xs text-stone-400">To
-            <input data-testid="custom-to" type="date" value="@_customTo.ToString("yyyy-MM-dd")" @onchange="e => SetCustom(e.Value, false)"
-                   class="mt-1 h-12 w-full rounded-xl border border-stone-700 bg-stone-800 px-2 text-base text-stone-100 [color-scheme:dark]" />
-        </label>
-    </div>
-}
 
 @if (_report is not null)
 {
@@ -36,7 +13,7 @@
     }
 
     var max = Math.Max(1m, _report.SetsPerMuscle.Values.Max());
-    var showAverage = _choice != Choice.AllTime && _report.Period.Weeks > 1;
+    var showAverage = Choice != PeriodChoice.AllTime && _report.Period.Weeks > 1;
     <ul class="space-y-2">
         @foreach (var part in _report.BodyParts)
         {
@@ -93,51 +70,30 @@
 }
 
 @code {
-    private enum Choice { AllTime, ThisWeek, LastWeek, FourWeeks, Custom }
+    [Parameter] public PeriodChoice Choice { get; set; }
+    [Parameter] public Period Period { get; set; } = Periods.AllTime;
 
-    private Choice _choice = Choice.AllTime;
-    private DateOnly _today;
-    private DateOnly _customFrom, _customTo;
     private MuscleReport? _report;
     private readonly HashSet<BodyPart> _expanded = [];
-    private IReadOnlyList<Workout> _workouts = [];
+    private IReadOnlyList<Workout>? _workouts;
     private IReadOnlyList<WorkoutSet> _sets = [];
     private Dictionary<Guid, Exercise> _exercises = [];
 
     protected override async Task OnInitializedAsync()
     {
-        _today = Periods.LocalDate(Time.GetUtcNow(), TimeZoneInfo.Local);
-        _customFrom = _today.AddDays(-13);
-        _customTo = _today;
-        _workouts = await WorkoutRepo.GetAllAsync();
+        var workouts = await WorkoutRepo.GetAllAsync();
         _sets = await WorkoutRepo.GetAllSetsAsync();
         _exercises = (await ExerciseRepo.GetAllAsync(includeArchived: true)).ToDictionary(e => e.Id);
+        _workouts = workouts;
         Compute();
     }
 
-    private Period CurrentPeriod() => _choice switch
-    {
-        Choice.LastWeek => Periods.LastWeek(_today),
-        Choice.FourWeeks => Periods.LastFourWeeks(_today),
-        Choice.Custom => _customFrom <= _customTo ? new Period(_customFrom, _customTo) : new Period(_customTo, _customFrom),
-        Choice.ThisWeek => Periods.ThisWeek(_today),
-        _ => Periods.AllTime,
-    };
+    protected override void OnParametersSet() => Compute();
 
-    private void Compute() =>
-        _report = MuscleVolume.Compute(CurrentPeriod(), _workouts, _sets, _exercises, TimeZoneInfo.Local);
-
-    private void Select(Choice choice)
+    private void Compute()
     {
-        _choice = choice;
-        Compute();
-    }
-
-    private void SetCustom(object? value, bool from)
-    {
-        if (!DateOnly.TryParse(value?.ToString(), out var date)) return;
-        if (from) _customFrom = date; else _customTo = date;
-        Compute();
+        if (_workouts is null) return;
+        _report = MuscleVolume.Compute(Period, _workouts, _sets, _exercises, TimeZoneInfo.Local);
     }
 
     private void Toggle(BodyPart part)
@@ -153,12 +109,12 @@
             .ToList();
     }
 
-    private string PeriodText() => _choice switch
+    private string PeriodText() => Choice switch
     {
-        Choice.ThisWeek => "this week",
-        Choice.LastWeek => "last week",
-        Choice.FourWeeks => "in the past 4 weeks",
-        Choice.AllTime => "yet",
+        PeriodChoice.ThisWeek => "this week",
+        PeriodChoice.LastWeek => "last week",
+        PeriodChoice.FourWeeks => "in the past 4 weeks",
+        PeriodChoice.AllTime => "yet",
         _ => "in this period",
     };
 
@@ -175,8 +131,4 @@
             : SetFormat.Entry(session.BestSet, exercise.ProgressionType);
 
     private static string Sets(decimal v) => v.ToString("0.#");
-
-    private RenderFragment PeriodButton(Choice choice, string testId, string label) =>
-        @<button type="button" data-testid="@testId" @onclick="() => Select(choice)"
-                 class="min-h-11 rounded-lg px-1 font-medium @(_choice == choice ? "bg-stone-700 text-white" : "text-stone-400")">@label</button>;
 }

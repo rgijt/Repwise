@@ -1,32 +1,65 @@
 @page "/progression"
 @inject NavigationManager Nav
 @inject IJSRuntime JS
+@inject TimeProvider Time
 
 <PageTitle>Progression · Repwise</PageTitle>
 
-<h1 class="mb-4 text-2xl font-bold">Progression</h1>
+@* The swipe area: the whole page, down to the tab bar, also when the list is short. *@
+<div data-testid="swipe-area" class="-mx-4 min-h-[calc(100dvh-7rem-max(1rem,env(safe-area-inset-top)))] px-4"
+     @ontouchstart="TouchStart" @ontouchend="TouchEnd" @ontouchcancel="TouchCancel">
+    <h1 class="mb-4 text-2xl font-bold">Progression</h1>
 
-<div class="mb-4 grid grid-cols-3 gap-1 rounded-xl bg-stone-900 p-1 text-sm">
-    @foreach (var section in Enum.GetValues<Section>())
+    <div class="mb-4 grid grid-cols-3 gap-1 rounded-xl bg-stone-900 p-1 text-sm">
+        @foreach (var section in Enum.GetValues<Section>())
+        {
+            <button type="button" data-testid="section-@Key(section)" aria-pressed="@(_section == section ? "true" : "false")"
+                    @onclick="() => Select(section)"
+                    class="min-h-11 rounded-lg px-1 font-medium @(_section == section ? "bg-stone-700 text-white" : "text-stone-400")">@section</button>
+        }
+    </div>
+
+    <select data-testid="period" aria-label="Time period" value="@_choice" @onchange="e => SetChoice(e.Value)" @ontouchstart:stopPropagation="true"
+            class="mb-3 h-11 w-full rounded-xl border border-stone-700 bg-stone-800 px-3 text-base text-stone-100 [color-scheme:dark] focus:border-accent-400 focus:outline-none">
+        <option value="@PeriodChoice.AllTime">All time</option>
+        <option value="@PeriodChoice.ThisWeek">This week</option>
+        <option value="@PeriodChoice.LastWeek">Last week</option>
+        <option value="@PeriodChoice.FourWeeks">Past 4 weeks</option>
+        <option value="@PeriodChoice.Custom">Custom</option>
+    </select>
+
+    @if (_choice == PeriodChoice.Custom)
     {
-        <button type="button" data-testid="section-@Key(section)" aria-pressed="@(_section == section ? "true" : "false")"
-                @onclick="() => Select(section)"
-                class="min-h-11 rounded-lg px-1 font-medium @(_section == section ? "bg-stone-700 text-white" : "text-stone-400")">@section</button>
+        <div class="mb-3 grid grid-cols-2 gap-2">
+            <label class="block text-xs text-stone-400">From
+                <input data-testid="custom-from" type="date" value="@_customFrom.ToString("yyyy-MM-dd")" @onchange="e => SetCustom(e.Value, true)" @ontouchstart:stopPropagation="true"
+                       class="mt-1 h-12 w-full rounded-xl border border-stone-700 bg-stone-800 px-2 text-base text-stone-100 [color-scheme:dark]" />
+            </label>
+            <label class="block text-xs text-stone-400">To
+                <input data-testid="custom-to" type="date" value="@_customTo.ToString("yyyy-MM-dd")" @onchange="e => SetCustom(e.Value, false)" @ontouchstart:stopPropagation="true"
+                       class="mt-1 h-12 w-full rounded-xl border border-stone-700 bg-stone-800 px-2 text-base text-stone-100 [color-scheme:dark]" />
+            </label>
+        </div>
+    }
+
+    @if (_section is { } shown)
+    {
+        <div @key="shown" class="@_slide">
+            @switch (shown)
+            {
+                case Section.History:
+                    <HistoryList Period="Filter" />
+                    break;
+                case Section.Exercises:
+                    <ExerciseList Period="Filter" />
+                    break;
+                case Section.Muscles:
+                    <MuscleProgress Choice="_choice" Period="CurrentPeriod" />
+                    break;
+            }
+        </div>
     }
 </div>
-
-@switch (_section)
-{
-    case Section.History:
-        <HistoryList />
-        break;
-    case Section.Exercises:
-        <ExerciseList />
-        break;
-    case Section.Muscles:
-        <MuscleProgress />
-        break;
-}
 
 @code {
     private enum Section { History, Exercises, Muscles }
@@ -37,15 +70,68 @@
     [SupplyParameterFromQuery(Name = "tab")] public string? TabQuery { get; set; }
 
     private Section? _section;
+    /// <summary>The time filter, shared by the sections. Not stored: every visit starts on All time.</summary>
+    private PeriodChoice _choice = PeriodChoice.AllTime;
+    private DateOnly _today, _customFrom, _customTo;
+    private string _slide = "", _nextSlide = "";
+    private double _touchX, _touchY;
+    private bool _touching;
+
+    private Period CurrentPeriod => Periods.For(_choice, _today, _customFrom, _customTo);
+
+    /// <summary>What the lists filter by; null for All time, which shows everything.</summary>
+    private Period? Filter => _choice == PeriodChoice.AllTime ? null : CurrentPeriod;
+
+    protected override void OnInitialized()
+    {
+        _today = Periods.LocalDate(Time.GetUtcNow(), TimeZoneInfo.Local);
+        _customFrom = _today.AddDays(-13);
+        _customTo = _today;
+    }
 
     protected override async Task OnParametersSetAsync()
     {
         var section = Parse(TabQuery) ?? Parse(await Remembered()) ?? Section.History;
+        // Only a swipe slides; applied together with the new section so the old one stays still.
+        if (section != _section) (_slide, _nextSlide) = (_nextSlide, "");
         _section = section;
         await Remember(section);
     }
 
     private void Select(Section section) => Nav.NavigateTo($"progression?tab={Key(section)}", replace: true);
+
+    private void SetChoice(object? value)
+    {
+        if (Enum.TryParse<PeriodChoice>(value?.ToString(), out var choice)) _choice = choice;
+    }
+
+    private void SetCustom(object? value, bool from)
+    {
+        if (!DateOnly.TryParse(value?.ToString(), out var date)) return;
+        if (from) _customFrom = date; else _customTo = date;
+    }
+
+    private void TouchStart(TouchEventArgs e)
+    {
+        if (e.Touches.Length == 0) return;
+        _touching = true;
+        _touchX = e.Touches[0].ClientX;
+        _touchY = e.Touches[0].ClientY;
+    }
+
+    // The browser cancels a touch it turns into a scroll.
+    private void TouchCancel() => _touching = false;
+
+    private void TouchEnd(TouchEventArgs e)
+    {
+        if (!_touching || e.ChangedTouches.Length == 0 || _section is not { } section) return;
+        _touching = false;
+        var next = (Section)WorkoutFocus.Swipe((int)section, Enum.GetValues<Section>().Length,
+            e.ChangedTouches[0].ClientX - _touchX, e.ChangedTouches[0].ClientY - _touchY);
+        if (next == section) return;
+        _nextSlide = next > section ? "animate-slide-from-right" : "animate-slide-from-left";
+        Select(next);
+    }
 
     private static string Key(Section section) => section.ToString().ToLowerInvariant();
 

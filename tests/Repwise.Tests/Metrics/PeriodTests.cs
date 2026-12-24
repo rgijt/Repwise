@@ -36,6 +36,24 @@ public class PeriodTests
         Assert.Equal(new DateOnly(2026, 12, 21), Periods.LocalDate(new DateTimeOffset(2026, 12, 20, 23, 30, 0, TimeSpan.Zero), Amsterdam));
     }
 
+    [Theory]
+    [InlineData(PeriodChoice.ThisWeek, "2026-12-21", "2026-12-27")]
+    [InlineData(PeriodChoice.LastWeek, "2026-12-14", "2026-12-20")]
+    [InlineData(PeriodChoice.FourWeeks, "2026-11-27", "2026-12-24")]
+    [InlineData(PeriodChoice.Custom, "2026-12-01", "2026-12-10")]
+    public void For_GivesTheDatesOfTheChoice(PeriodChoice choice, string start, string end) =>
+        Assert.Equal(new Period(DateOnly.Parse(start), DateOnly.Parse(end)),
+            Periods.For(choice, new(2026, 12, 24), new(2026, 12, 1), new(2026, 12, 10)));
+
+    [Fact]
+    public void For_AllTime_IsEveryDate() =>
+        Assert.Equal(Periods.AllTime, Periods.For(PeriodChoice.AllTime, new(2026, 12, 24), new(2026, 12, 1), new(2026, 12, 10)));
+
+    [Fact]
+    public void For_Custom_SwapsReversedDates() =>
+        Assert.Equal(new Period(new(2026, 12, 1), new(2026, 12, 10)),
+            Periods.For(PeriodChoice.Custom, new(2026, 12, 24), new(2026, 12, 10), new(2026, 12, 1)));
+
     [Fact]
     public void Contains_IsInclusive()
     {
