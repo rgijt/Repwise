@@ -56,6 +56,10 @@ else
                                 {
                                     @(" ")<span class="rounded bg-amber-400/15 px-1.5 text-xs font-semibold text-amber-300">W</span>
                                 }
+                                @if (set.Id == _prSetId)
+                                {
+                                    @(" ")<span data-testid="pr-badge" class="rounded bg-accent-400/20 px-1.5 text-xs font-bold text-accent-300">PR</span>
+                                }
                             </li>
                         }
                     </ol>
@@ -75,6 +79,7 @@ else
     private Exercise? _exercise;
     private bool _missing;
     private IReadOnlyList<ExerciseLogSession> _sessions = [];
+    private Guid? _prSetId;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -82,6 +87,10 @@ else
         _exercise = exercises.FirstOrDefault(e => e.Id == ExerciseId);
         _missing = _exercise is null;
         if (_exercise is null) return;
-        _sessions = ExerciseLog.For(ExerciseId, await WorkoutRepo.GetAllAsync(), await WorkoutRepo.GetAllSetsAsync());
+        var workouts = await WorkoutRepo.GetAllAsync();
+        var sets = await WorkoutRepo.GetAllSetsAsync();
+        _sessions = ExerciseLog.For(ExerciseId, workouts, sets);
+        var progress = ExerciseProgress.Build(_exercise, workouts, sets);
+        _prSetId = ExerciseProgress.CurrentPr(_exercise.ProgressionType, progress)?.Id;
     }
 }
