@@ -56,7 +56,7 @@ public class RoutineEditTests : AppTestContext
         Assert.Equal([chest.Id, null, back.Id], routine.Days);
         Assert.Equal(D(12, 18), routine.StartDate);
         Assert.Null(routine.EndDate);
-        Assert.EndsWith("/settings", Uri);
+        Assert.EndsWith("/library", Uri);
     }
 
     [Fact]
@@ -177,7 +177,7 @@ public class RoutineEditTests : AppTestContext
 
         cut.Find("[data-testid=delete-routine]").Click();
         Assert.Null(await Routines.GetAsync(routine.Id));
-        Assert.EndsWith("/settings", Uri);
+        Assert.EndsWith("/library", Uri);
     }
 
     [Fact]
@@ -197,7 +197,7 @@ public class RoutineEditTests : AppTestContext
 
     private IRenderedComponent<RoutineEdit> OpenFromOverview(Routine routine)
     {
-        Services.GetRequiredService<NavigationManager>().NavigateTo($"/settings/routines/{routine.Id}?from=overview");
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"/library/routines/{routine.Id}?from=overview");
         return Render<RoutineEdit>(p => p.Add(x => x.Id, routine.Id));
     }
 
@@ -217,7 +217,7 @@ public class RoutineEditTests : AppTestContext
     }
 
     [Fact]
-    public async Task FromOverview_DeleteGoesToSettings()
+    public async Task FromOverview_DeleteGoesToLibrary()
     {
         var routine = await Saved("PPL", D(12, 18), [null]);
         var cut = OpenFromOverview(routine);
@@ -225,17 +225,17 @@ public class RoutineEditTests : AppTestContext
         cut.Find("[data-testid=delete-routine]").Click();
         cut.Find("[data-testid=delete-routine]").Click();
 
-        Assert.EndsWith("/settings", Uri);
+        Assert.EndsWith("/library", Uri);
     }
 
     [Fact]
-    public async Task FromSettings_BackLinkGoesToSettings()
+    public async Task FromLibrary_BackLinkGoesToLibrary()
     {
         var routine = await Saved("PPL", D(12, 18), [null]);
         var cut = Render<RoutineEdit>(p => p.Add(x => x.Id, routine.Id));
 
-        Assert.Equal("settings", cut.Find("[data-testid=routine-back]").GetAttribute("href"));
+        Assert.Equal("library", cut.Find("[data-testid=routine-back]").GetAttribute("href"));
         cut.Find("[data-testid=save-routine]").Click();
-        Assert.EndsWith("/settings", Uri);
+        Assert.EndsWith("/library", Uri);
     }
 }

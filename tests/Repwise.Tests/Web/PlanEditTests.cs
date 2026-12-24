@@ -48,7 +48,7 @@ public class PlanEditTests : AppTestContext
         var plan = Assert.Single(await Plans.GetAllAsync());
         Assert.Equal("Chest day", plan.Name);
         Assert.Equal([ExerciseId("Machine Incline Chest Press"), ExerciseId("Dumbbell Fly")], plan.ExerciseIds);
-        Assert.EndsWith("/settings", Uri);
+        Assert.EndsWith("/library", Uri);
     }
 
     [Fact]
@@ -110,7 +110,7 @@ public class PlanEditTests : AppTestContext
 
         cut.Find("[data-testid=delete-plan]").Click();
         Assert.Null(await Plans.GetAsync(plan.Id));
-        Assert.EndsWith("/settings", Uri);
+        Assert.EndsWith("/library", Uri);
     }
 
     [Fact]
@@ -142,21 +142,21 @@ public class PlanEditTests : AppTestContext
     }
 
     [Fact]
-    public async Task Settings_ListsPlansAndArchivedGroup()
+    public async Task Library_ListsPlansAndArchivedGroup()
     {
         var active = await Saved("Chest day", "Dumbbell Fly", "Cable Chest Press");
         var old = await Plans.SaveAsync((await Saved("Old split", "Barbell Squat")) with { IsArchived = true });
 
-        var cut = Render<Settings>();
+        var cut = Render<Library>();
 
         var rows = cut.FindAll("[data-testid=plan-row]");
         Assert.Equal(2, rows.Count);
-        Assert.Equal($"settings/plans/{active.Id}", rows[0].GetAttribute("href"));
+        Assert.Equal($"library/plans/{active.Id}", rows[0].GetAttribute("href"));
         Assert.Contains("2 exercises", rows[0].TextContent);
         var archived = cut.Find("[data-testid=archived-plans]");
         Assert.Contains("Old split", archived.TextContent);
         Assert.DoesNotContain("Chest day", archived.TextContent);
-        Assert.Equal("settings/plans/new", cut.Find("[data-testid=new-plan]").GetAttribute("href"));
+        Assert.Equal("library/plans/new", cut.Find("[data-testid=new-plan]").GetAttribute("href"));
     }
 
     [Fact]
@@ -171,7 +171,7 @@ public class PlanEditTests : AppTestContext
         cut.Find("[data-testid=save-plan]").Click();
         Store.Release();
 
-        cut.WaitForState(() => Uri.EndsWith("/settings"));
+        cut.WaitForState(() => Uri.EndsWith("/library"));
         Assert.Single(await Plans.GetAllAsync());
     }
 

@@ -1,5 +1,5 @@
-@page "/settings/families/new"
-@page "/settings/families/{Id:guid}"
+@page "/library/families/new"
+@page "/library/families/{Id:guid}"
 @using System.Globalization
 @inject IExerciseFamilyRepository FamilyRepo
 @inject IWorkoutRepository WorkoutRepo
@@ -9,7 +9,7 @@
 
 <PageTitle>Exercise · Repwise</PageTitle>
 
-<a href="settings" class="mb-2 inline-flex min-h-10 items-center text-sm text-stone-400">‹ Settings</a>
+<a href="library" class="mb-2 inline-flex min-h-10 items-center text-sm text-stone-400">‹ Library</a>
 <h1 class="mb-4 text-2xl font-bold">@(_family is null ? "New exercise" : _family.Name)</h1>
 
 @if (Id is not null && _family is null)
@@ -236,7 +236,7 @@ else
             return;
         }
         await FamilyRepo.RemoveAsync(_family.Id);
-        Nav.NavigateTo("settings");
+        Nav.NavigateTo("library");
     }
 
     private async Task Save()
@@ -272,6 +272,6 @@ else
             _error = ex.Message;
             return;
         }
-        Nav.NavigateTo("settings");
+        Nav.NavigateTo("library");
     }
 }

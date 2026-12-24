@@ -96,7 +96,7 @@ public class RoutineUpcomingTests : AppTestContext
     {
         var cut = RenderUpcoming();
 
-        Assert.Equal("settings", cut.Find("[data-testid=no-routine] a").GetAttribute("href"));
+        Assert.Equal("library", cut.Find("[data-testid=no-routine] a").GetAttribute("href"));
         Assert.Empty(cut.FindAll("[data-testid=upcoming-day]"));
     }
 

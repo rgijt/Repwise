@@ -1,5 +1,5 @@
-@page "/settings/exercises/new"
-@page "/settings/exercises/{Id:guid}"
+@page "/library/exercises/new"
+@page "/library/exercises/{Id:guid}"
 @inject IExerciseRepository ExerciseRepo
 @inject NavigationManager Nav
 
@@ -20,12 +20,12 @@
     {
         if (Id is not { } id)
         {
-            Nav.NavigateTo("settings/families/new", replace: true);
+            Nav.NavigateTo("library/families/new", replace: true);
             return;
         }
         var exercise = await ExerciseRepo.GetAsync(id);
         if (exercise?.FamilyId is { } familyId)
-            Nav.NavigateTo($"settings/families/{familyId}", replace: true);
+            Nav.NavigateTo($"library/families/{familyId}", replace: true);
         else
             _notFound = true;
     }

@@ -19,14 +19,14 @@ else if (_routine is null && Id is not null)
 {
     <h1 class="mb-4 text-2xl font-bold">Routine</h1>
     <p data-testid="routine-not-found" class="text-stone-400">
-        Routine not found. See your routines in <a href="settings" class="font-semibold text-accent-300 underline">Settings</a>.
+        Routine not found. See your routines in <a href="library" class="font-semibold text-accent-300 underline">Library</a>.
     </p>
 }
 else if (_routine is null)
 {
     <h1 class="mb-4 text-2xl font-bold">Routine</h1>
     <p data-testid="no-routine" class="text-stone-400">
-        No routine is running. Create one in <a href="settings" class="font-semibold text-accent-300 underline">Settings</a>.
+        No routine is running. Create one in <a href="library" class="font-semibold text-accent-300 underline">Library</a>.
     </p>
 }
 else
@@ -34,7 +34,7 @@ else
     <header class="mb-4">
         <div class="flex items-start justify-between gap-3">
             <h1 class="text-2xl font-bold">@_routine.Name</h1>
-            <a data-testid="routine-edit" href="settings/routines/@_routine.Id?from=overview"
+            <a data-testid="routine-edit" href="library/routines/@_routine.Id?from=overview"
                class="flex min-h-11 items-center rounded-xl border border-stone-700 px-4 text-sm font-semibold">Edit</a>
         </div>
         <p data-testid="routine-status" class="text-sm @(_status == RoutineStatus.Active ? "font-semibold text-accent-300" : "text-stone-400")">@StatusText()</p>
@@ -72,12 +72,12 @@ else
     [SupplyParameterFromQuery(Name = "tab")] public string? TabQuery { get; set; }
     /// <summary>Set by "Change today" on the Start screen: opens that day's options on the Upcoming tab.</summary>
     [SupplyParameterFromQuery(Name = "change")] public string? ChangeQuery { get; set; }
-    /// <summary>"settings" when opened from the routine list in Settings: the back link returns there.</summary>
+    /// <summary>"library" when opened from the routine list in Library: the back link returns there.</summary>
     [SupplyParameterFromQuery(Name = "from")] public string? From { get; set; }
     /// <summary>"1" opens the Exercises tab with "PRs only" selected.</summary>
     [SupplyParameterFromQuery(Name = "view")] public string? ViewQuery { get; set; }
 
-    private bool FromSettings => From == "settings";
+    private bool FromLibrary => From == "library";
 
     private bool _loaded;
     private Guid? _loadedFor;
@@ -137,8 +137,8 @@ else
     };
 
     private string TabHref(Tab tab) => tab == Tab.Overview
-        ? $"routine/{_routine!.Id}{(FromSettings ? "?from=settings" : "")}"
-        : $"routine/{_routine!.Id}?tab={tab.ToString().ToLowerInvariant()}{(FromSettings ? "&from=settings" : "")}";
+        ? $"routine/{_routine!.Id}{(FromLibrary ? "?from=library" : "")}"
+        : $"routine/{_routine!.Id}?tab={tab.ToString().ToLowerInvariant()}{(FromLibrary ? "&from=library" : "")}";
 
     private string TabName(string tab) => TabHref(Enum.Parse<Tab>(tab, ignoreCase: true));
 
@@ -148,8 +148,8 @@ else
     /// </summary>
     private bool BackToOverview => _routine is not null && _tab != Tab.Overview && _changeDate is null;
 
-    private string BackHref() => BackToOverview ? TabHref(Tab.Overview) : FromSettings ? "settings" : "";
+    private string BackHref() => BackToOverview ? TabHref(Tab.Overview) : FromLibrary ? "library" : "";
 
-    private string BackLabel() => BackToOverview ? "Overview" : FromSettings ? "Settings" : "Workout";
+    private string BackLabel() => BackToOverview ? "Overview" : FromLibrary ? "Library" : "Workout";
 
 }

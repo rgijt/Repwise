@@ -1,12 +1,12 @@
-@page "/settings/plans/new"
-@page "/settings/plans/{Id:guid}"
+@page "/library/plans/new"
+@page "/library/plans/{Id:guid}"
 @inject IPlanRepository PlanRepo
 @inject IExerciseRepository ExerciseRepo
 @inject NavigationManager Nav
 
 <PageTitle>Plan · Repwise</PageTitle>
 
-<a href="settings" class="mb-2 inline-flex min-h-10 items-center text-sm text-stone-400">‹ Settings</a>
+<a href="library" class="mb-2 inline-flex min-h-10 items-center text-sm text-stone-400">‹ Library</a>
 <h1 class="mb-4 text-2xl font-bold">@(_existing is null ? "New plan" : _existing.Name)</h1>
 
 @if (Id is not null && _existing is null)
@@ -115,7 +115,7 @@ else if (_loaded)
             ? _existing with { Name = _name, ExerciseIds = _exerciseIds.ToList() }
             : new WorkoutPlan { Id = Guid.NewGuid(), Name = _name, ExerciseIds = _exerciseIds.ToList() };
         await PlanRepo.SaveAsync(plan);
-        Nav.NavigateTo("settings");
+        Nav.NavigateTo("library");
     }
 
     private async Task ToggleArchive()
@@ -135,6 +135,6 @@ else if (_loaded)
             return;
         }
         await PlanRepo.DeleteAsync(_existing.Id);
-        Nav.NavigateTo("settings");
+        Nav.NavigateTo("library");
     }
 }
