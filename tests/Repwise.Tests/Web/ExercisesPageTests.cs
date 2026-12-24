@@ -1,6 +1,7 @@
 using Bunit;
 using Repwise.Core.Domain;
 using Repwise.Tests.Support;
+using Repwise.Web.Components;
 using Repwise.Web.Pages;
 
 namespace Repwise.Tests.Web;
@@ -53,7 +54,7 @@ public class ExercisesPageTests : AppTestContext
         Assert.Equal("2", StatValue(cut, "stat-total-sets"));
     }
 
-    private static List<string> Names(IRenderedComponent<Exercises> cut) =>
+    private static List<string> Names(IRenderedComponent<ExerciseList> cut) =>
         cut.FindAll("[data-testid=exercise-name]").Select(e => e.TextContent.Trim()).ToList();
 
     [Fact]
@@ -63,7 +64,7 @@ public class ExercisesPageTests : AppTestContext
         await Session(1, "Barbell Bench Press", (80, 8));
         var catalog = await Exercises.GetAllAsync();
 
-        var cut = Render<Exercises>();
+        var cut = Render<ExerciseList>();
 
         var names = Names(cut);
         Assert.Equal(catalog.Count, names.Count);
@@ -77,7 +78,7 @@ public class ExercisesPageTests : AppTestContext
     [Fact]
     public async Task ExerciseList_UntrainedRow_SaysNotDoneYet_AndOpensDetail()
     {
-        var cut = Render<Exercises>();
+        var cut = Render<ExerciseList>();
 
         var dip = cut.FindAll("[data-testid=exercise-row]").Single(r => r.QuerySelector("[data-testid=exercise-name]")!.TextContent.Trim() == "Dip");
         Assert.Equal("Not done yet", dip.QuerySelector("[data-testid=exercise-untrained]")!.TextContent.Trim());
@@ -97,7 +98,7 @@ public class ExercisesPageTests : AppTestContext
         await Exercises.SaveAsync(all.Single(e => e.Name == "Barbell Squat") with { IsArchived = true });
         await Exercises.SaveAsync(all.Single(e => e.Name == "Dip") with { IsArchived = true });
 
-        var names = Names(Render<Exercises>());
+        var names = Names(Render<ExerciseList>());
 
         Assert.Contains("Barbell Squat", names);
         Assert.DoesNotContain("Dip", names);
@@ -110,7 +111,7 @@ public class ExercisesPageTests : AppTestContext
         await Session(2, "Barbell Bench Press", (80, 8));
         await Session(1, "Barbell Skull Crusher", (30, 10));
         var catalog = await Exercises.GetAllAsync();
-        var cut = Render<Exercises>();
+        var cut = Render<ExerciseList>();
 
         cut.Find("[data-testid=filter-toggle]").Click();
         cut.Find("[data-testid=filter-arms]").Change(true);
@@ -131,7 +132,7 @@ public class ExercisesPageTests : AppTestContext
     [Fact]
     public void ExerciseList_NoMatch_SaysSo()
     {
-        var cut = Render<Exercises>();
+        var cut = Render<ExerciseList>();
 
         cut.Find("input[type=search]").Input("zzzz");
 
@@ -198,10 +199,12 @@ public class ExercisesPageTests : AppTestContext
     }
 
     [Fact]
-    public void ExerciseDetail_BackLinkGoesToExercises()
+    public void ExerciseDetail_BackLinkGoesToProgression()
     {
         var cut = Render<ExerciseDetail>(p => p.Add(x => x.ExerciseId, ExerciseId("Barbell Squat")));
 
-        Assert.Equal("exercises", cut.Find("[data-testid=exercise-back]").GetAttribute("href"));
+        var back = cut.Find("[data-testid=exercise-back]");
+        Assert.Equal("progression", back.GetAttribute("href"));
+        Assert.Equal("‹ Progression", back.TextContent);
     }
 }

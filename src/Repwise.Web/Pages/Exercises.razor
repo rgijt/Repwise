@@ -1,78 +1,8 @@
 @page "/exercises"
-@inject IWorkoutRepository WorkoutRepo
-@inject IExerciseRepository ExerciseRepo
+@inject NavigationManager Nav
 
-<PageTitle>Exercises · Repwise</PageTitle>
-
-@* Every exercise: trained ones first, most recently trained first, then the rest A–Z. *@
-<h1 class="mb-4 text-2xl font-bold">Exercises</h1>
-
-@if (_list is null)
-{
-    <p class="text-stone-500">Loading…</p>
-}
-else if (_list.Count == 0)
-{
-    <p data-testid="exercises-empty" class="text-stone-400">No exercises yet. Add some in Library.</p>
-}
-else
-{
-    <div class="mb-3 flex gap-2">
-        <input type="search" placeholder="Search exercises" value="@_query" @oninput="e => _query = e.Value?.ToString() ?? string.Empty"
-               class="h-11 min-w-0 flex-1 rounded-xl border border-stone-700 bg-stone-800 px-3 text-base focus:border-accent-400 focus:outline-none" />
-        <MuscleGroupFilter @bind-Selected="_filter" Class="w-40 shrink-0" />
-    </div>
-    var shown = Shown().ToList();
-    @if (shown.Count == 0)
-    {
-        <p data-testid="exercises-none" class="text-stone-400">No exercises match.</p>
-    }
-    <ul class="space-y-2">
-        @foreach (var item in shown)
-        {
-            <li>
-                <a data-testid="exercise-row" href="exercises/@item.Exercise.Id" class="block rounded-2xl bg-stone-900 p-4 active:bg-stone-800">
-                    <span data-testid="exercise-name" class="block font-semibold">@item.Exercise.Name</span>
-                    @if (item.Latest is { } latest)
-                    {
-                        <span class="block text-sm text-stone-400">@latest.Date.ToLocalTime().ToString("d MMM") · @ExerciseDetail.BestText(latest) · @item.Count @(item.Count == 1 ? "session" : "sessions")</span>
-                    }
-                    else
-                    {
-                        <span data-testid="exercise-untrained" class="block text-sm text-stone-500">Not done yet</span>
-                    }
-                </a>
-            </li>
-        }
-    </ul>
-}
+@* The exercise list moved into Progression; old links and bookmarks still arrive here. *@
 
 @code {
-    private sealed record ListItem(Exercise Exercise, SessionProgress? Latest, int Count);
-
-    private List<ListItem>? _list;
-    private string _query = "";
-    /// <summary>Muscle groups to show, by the exercise's primary muscles; empty shows all.</summary>
-    private IReadOnlySet<BodyPart> _filter = new HashSet<BodyPart>();
-
-    private IEnumerable<ListItem> Shown() => _list!
-        .Where(i => string.IsNullOrWhiteSpace(_query) || i.Exercise.Name.Contains(_query.Trim(), StringComparison.CurrentCultureIgnoreCase))
-        .Where(i => _filter.Count == 0 || i.Exercise.Targets.Any(t => t.Factor >= 1.0m && _filter.Contains(MuscleGroups.BodyPartOf(t.Muscle))));
-
-    protected override async Task OnInitializedAsync()
-    {
-        var workouts = await WorkoutRepo.GetAllAsync();
-        var sets = await WorkoutRepo.GetAllSetsAsync();
-        var exercises = await ExerciseRepo.GetAllAsync(includeArchived: true);
-
-        // Archived exercises only show when they have history.
-        _list = exercises
-            .Select(e => (e, sessions: ExerciseProgress.Build(e, workouts, sets)))
-            .Where(x => x.sessions.Count > 0 || !x.e.IsArchived)
-            .Select(x => new ListItem(x.e, x.sessions.Count > 0 ? x.sessions[^1] : null, x.sessions.Count))
-            .OrderBy(i => i.Latest is null)
-            .ThenByDescending(i => i.Latest?.Date)
-            .ThenBy(i => i.Exercise.Name, StringComparer.CurrentCultureIgnoreCase)
-            .ToList();
-    }
+    protected override void OnInitialized() => Nav.NavigateTo("progression?tab=exercises", replace: true);
 }

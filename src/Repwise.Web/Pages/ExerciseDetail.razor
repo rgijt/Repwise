@@ -4,7 +4,7 @@
 
 <PageTitle>@(_exercise?.Name ?? "Exercise") · Repwise</PageTitle>
 
-<a data-testid="exercise-back" href="exercises" class="mb-2 inline-flex min-h-10 items-center text-sm text-stone-400">‹ Exercises</a>
+<a data-testid="exercise-back" href="progression" class="mb-2 inline-flex min-h-10 items-center text-sm text-stone-400">‹ Progression</a>
 
 @if (_exercise is null)
 {
@@ -161,7 +161,7 @@ else
         _ => $"score {v:0.#}",
     };
 
-    /// <summary>The session's best set, e.g. "85×6 (score 102)"; also used by the Exercises list.</summary>
+    /// <summary>The session's best set, e.g. "85×6 (score 102)"; also used by the exercise list.</summary>
     internal static string BestText(SessionProgress s)
     {
         var set = $"{SetFormat.Kg(s.BestSet.WeightKg)}×{s.BestSet.Reps}";

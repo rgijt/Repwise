@@ -1,0 +1,71 @@
+@page "/progression"
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>Progression · Repwise</PageTitle>
+
+<h1 class="mb-4 text-2xl font-bold">Progression</h1>
+
+<div class="mb-4 grid grid-cols-3 gap-1 rounded-xl bg-stone-900 p-1 text-sm">
+    @foreach (var section in Enum.GetValues<Section>())
+    {
+        <button type="button" data-testid="section-@Key(section)" aria-pressed="@(_section == section ? "true" : "false")"
+                @onclick="() => Select(section)"
+                class="min-h-11 rounded-lg px-1 font-medium @(_section == section ? "bg-stone-700 text-white" : "text-stone-400")">@section</button>
+    }
+</div>
+
+@switch (_section)
+{
+    case Section.History:
+        <HistoryList />
+        break;
+    case Section.Exercises:
+        <ExerciseList />
+        break;
+    case Section.Muscles:
+        <MuscleProgress />
+        break;
+}
+
+@code {
+    private enum Section { History, Exercises, Muscles }
+
+    /// <summary>localStorage key of the section last shown. A device preference, so not part of the backup.</summary>
+    private const string StorageKey = "repwise.progressionSection";
+
+    [SupplyParameterFromQuery(Name = "tab")] public string? TabQuery { get; set; }
+
+    private Section? _section;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var section = Parse(TabQuery) ?? Parse(await Remembered()) ?? Section.History;
+        _section = section;
+        await Remember(section);
+    }
+
+    private void Select(Section section) => Nav.NavigateTo($"progression?tab={Key(section)}", replace: true);
+
+    private static string Key(Section section) => section.ToString().ToLowerInvariant();
+
+    private static Section? Parse(string? key)
+    {
+        foreach (var section in Enum.GetValues<Section>())
+            if (Key(section) == key) return section;
+        return null;
+    }
+
+    // Storage can be blocked by the browser; the page then just opens on History.
+    private async Task<string?> Remembered()
+    {
+        try { return await JS.InvokeAsync<string?>("localStorage.getItem", StorageKey); }
+        catch (JSException) { return null; }
+    }
+
+    private async Task Remember(Section section)
+    {
+        try { await JS.InvokeVoidAsync("localStorage.setItem", StorageKey, Key(section)); }
+        catch (JSException) { }
+    }
+}
