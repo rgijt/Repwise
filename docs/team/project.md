@@ -15,7 +15,7 @@ A workout logger used on the phone **during** a workout. It answers three questi
 - **History** (`/history`): past workouts, workout detail and editing.
 - **Progression** (`/progression`): three sections, History (same list as `/history`), Exercises (every exercise with search and muscle filter) and Muscles (sets and strength per muscle group). Swipe sideways or tap to switch. One time filter (all time, this week, last week, past 4 weeks or a custom range) applies to all three and is not stored. The last section is remembered in `localStorage` (not in the backup).
 - **Exercise pages** (`/exercises/{id}`): per-exercise progress chart, best sets and personal records, logging page per exercise. `/exercises` redirects to Progression.
-- **Library** (`/library`): the lists of plans, routines and exercise families, with buttons to add new ones.
+- **Library** (`/library`): three tabs, Routines, Plans and Exercises (exercise families), each with a button to add a new one. Swipe or tap to switch; the last tab is remembered in `localStorage` (not in the backup).
 - **Muscle counts**: sets per muscle in the workout summary, a routine's Muscles view and Progression; compound lifts count toward secondary muscles.
 - **Exercise library** (`/library/exercises`, `/library/families`): seeded catalogue of exercise families with variations, equipment, attachments, single arm.
 - **Backup** (Settings): export and import a JSON backup (schema version 4).

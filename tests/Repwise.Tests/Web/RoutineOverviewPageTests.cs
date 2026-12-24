@@ -115,7 +115,7 @@ public class RoutineOverviewPageTests : AppTestContext
     public void BareRoute_NoRoutine_ShowsNoRoutine()
     {
         var cut = Open();
-        Assert.Equal("library", cut.Find("[data-testid=no-routine] a").GetAttribute("href"));
+        Assert.Equal("library?tab=routines", cut.Find("[data-testid=no-routine] a").GetAttribute("href"));
     }
 
     [Fact]
@@ -126,7 +126,7 @@ public class RoutineOverviewPageTests : AppTestContext
         var cut = Open(routine);
 
         Assert.StartsWith("Routine not found.", Text(cut, "routine-not-found"));
-        Assert.Equal("library", cut.Find("[data-testid=routine-not-found] a").GetAttribute("href"));
+        Assert.Equal("library?tab=routines", cut.Find("[data-testid=routine-not-found] a").GetAttribute("href"));
     }
 
     [Fact]

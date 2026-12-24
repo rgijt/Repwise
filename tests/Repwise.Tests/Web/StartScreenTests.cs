@@ -68,6 +68,6 @@ public class StartScreenTests : AppTestContext
 
         Assert.Empty(cut.FindAll("[data-testid=start-plan]"));
         Assert.Equal("Start workout", cut.Find("[data-testid=start-workout]").TextContent.Trim());
-        Assert.Equal("library", cut.Find("[data-testid=plans-hint] a").GetAttribute("href"));
+        Assert.Equal("library?tab=plans", cut.Find("[data-testid=plans-hint] a").GetAttribute("href"));
     }
 }

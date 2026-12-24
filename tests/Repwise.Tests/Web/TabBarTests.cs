@@ -18,6 +18,7 @@ public class TabBarTests : AppTestContext
 
     [Theory]
     [InlineData("library")]
+    [InlineData("library?tab=plans")]
     [InlineData("library/plans/new")]
     [InlineData("library/routines/new")]
     [InlineData("library/families/new")]
