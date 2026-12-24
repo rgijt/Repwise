@@ -9,7 +9,11 @@ set -euo pipefail
 MAX_ROUNDS=3                # check rounds before the team asks for help
 MAX_TURNS=200               # limit per agent run
 W=.team-run                 # scratch folder, never committed
-SPEC_MARK='<!-- team-spec -->'
+SPEC_MARK='<!-- team-spec -->'       # starts the "spec ready" comment (and old-format spec comments)
+BODY_MARK='<!-- team-spec v'          # first line of an issue description that holds a spec
+ORIG_START='<!-- original-start -->'
+ORIG_END='<!-- original-end -->'
+QUESTIONS_MARK='<!-- team-questions -->'
 BOT='github-actions[bot]'
 STATES='your-review working pr-ready stuck'
 
@@ -46,6 +50,29 @@ owner_comments() { # number
 
 pr_number() {
   gh pr list --repo "$REPO" --head "$BRANCH" --state open --json number --jq '.[0].number // empty'
+}
+
+# ---------- Issue description helpers ----------
+
+original_request() { # body file: the owner's original text, kept verbatim across spec versions
+  if grep -qxF -- "$ORIG_START" "$1"; then
+    awk -v s="$ORIG_START" -v e="$ORIG_END" '$0 == e {f=0} f {print} $0 == s {f=1}' "$1"
+  else cat "$1"; fi
+}
+
+spec_version() { # body file: N from "<!-- team-spec vN -->", else 0
+  local n
+  n=$(head -n 1 "$1" | sed -nE 's/^<!-- team-spec v([0-9]+) -->$/\1/p')
+  echo "${n:-0}"
+}
+
+spec_body() { # spec file, original file, version
+  printf '%s%s -->\n\n' "$BODY_MARK" "$3"
+  cat "$1"
+  printf '\n\n<details><summary>Original request</summary>\n\n%s\n' "$ORIG_START"
+  cat "$2"
+  [ -z "$(tail -c 1 "$2")" ] || echo
+  printf '%s\n\n</details>\n' "$ORIG_END"
 }
 
 # ---------- Agent helper ----------
@@ -301,4 +328,4 @@ failed() {
   if [ "$MODE" = spec ] && [ -n "$(latest_spec created_at)" ]; then set_state your-review; else set_state stuck; fi
 }
 
-"$1"
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then "$1"; fi

@@ -4,11 +4,14 @@ about: Hand a feature or bug to the Repwise team
 labels: team
 ---
 
-**What do you want?**
+**Currently**
+<!-- What happens today? Where in the app, and what goes wrong or is missing? -->
 
 
-**Why, or what goes wrong today?**
+**I want**
+<!-- How should it be instead? -->
 
 
-**Anything it must or must not do?**
+**Examples**
+<!-- Show how it should behave: inputs and the result you expect. A small table works well. -->
 

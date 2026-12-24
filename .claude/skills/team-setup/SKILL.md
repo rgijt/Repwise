@@ -17,5 +17,5 @@ Prepare this project for the Repwise agent team. Do not change application code.
    Mark anything uncertain as "to confirm".
 3. Ask the owner, in one go: who the real users are, what "the next level" means for Repwise (more users, better features, app store release or income), what must not change, and which design direction was chosen. The earlier home screen options were Ember, Cobalt, Violet and Paper. Add the answers to the brief.
 4. Have the `architect` agent review technical health, the `tester` agent review test coverage, and the `key-user` agent review the current experience. Run them in parallel. They report back and write no files in this step.
-5. Pass their findings to the `analyst` agent to write `docs/team/backlog.md`: at most ten items, ordered by value against effort, each with one line of reasoning.
+5. Pass their findings to the `specbot` agent to write `docs/team/backlog.md`: at most ten items, ordered by value against effort, each with one line of reasoning.
 6. Show the owner the top three and recommend one to start with, using `/team-feature`.

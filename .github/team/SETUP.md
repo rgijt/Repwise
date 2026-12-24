@@ -9,6 +9,7 @@ Instructions for Claude Code, running locally in the Repwise repository. The own
 5. **Labels:**
    ```
    gh label create team --color 5319E7 --description "Hand this issue to the Repwise team" --force
+   gh label create team:questions --color 1D76DB --force
    gh label create team:working --color FBCA04 --force
    gh label create team:your-review --color D93F0B --force
    gh label create team:pr-ready --color 0E8A16 --force

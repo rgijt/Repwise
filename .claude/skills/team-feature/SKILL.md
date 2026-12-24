@@ -15,10 +15,10 @@ Agents do not see this conversation or each other's work. In every handoff, give
 
 **Feature:**
 
-1. **Define.** `analyst` writes the spec. `key-user` then challenges it. `analyst` updates the spec with what is worth changing.
-2. **OWNER APPROVAL 1.** Show the scope, the acceptance criteria, the key user's verdict and the open questions. Wait for a clear yes.
-3. **Plan.** `designer` first, if anything visible changes. Then `architect`, who reads the design.
-4. **OWNER APPROVAL 2.** Show the design, the technical approach, the risks and any new dependency or data change. Wait for a clear yes.
+1. **Define.** `specbot` checks completeness and either returns follow-up questions (ask the owner, then run it again with the answers) or writes the spec with its implementation plan and acceptance criteria. `key-user` then challenges it. `specbot` updates the spec with what is worth changing.
+2. **OWNER APPROVAL 1.** Show the spec, the key user's verdict and anything marked needs owner approval. Wait for a clear yes.
+3. **Design.** If anything visible changes, `designer` designs it from the spec.
+4. **OWNER APPROVAL 2.** Only if there is a design: show it and wait for a clear yes.
 5. **Build.** Work on a separate git branch. `developer` implements the plan. Run only one developer at a time unless the work touches completely separate files.
 6. **Check.** `tester` verifies and `reviewer` reviews the code. For visible changes, `designer` reviews the result and `key-user` tries it.
 7. **Fix.** Send blocker and major defects to `developer`, then back to `tester`. After three rounds without a pass, stop and explain the problem to the owner.
