@@ -1,17 +1,22 @@
 #!/usr/bin/env bash
 # Runs the Repwise team on one GitHub issue. Called by .github/workflows/repwise-team.yml.
 #   run.sh route    decide what a label or comment means
-#   run.sh spec     analyst -> architect + developer review -> analyst, then wait for the owner
+#   run.sh spec     SpecBot asks follow-up questions or writes the spec into the issue description
 #   run.sh build    developer -> tester, reviewer, key user -> fixes -> pull request
 #   run.sh failed   tell the owner that a run broke
 set -euo pipefail
 
 MAX_ROUNDS=3                # check rounds before the team asks for help
 MAX_TURNS=200               # limit per agent run
+SPEC_TURNS=40               # limit per SpecBot run
 W=.team-run                 # scratch folder, never committed
-SPEC_MARK='<!-- team-spec -->'
+SPEC_MARK='<!-- team-spec -->'       # starts the "spec ready" comment (and old-format spec comments)
+BODY_MARK='<!-- team-spec v'          # first line of an issue description that holds a spec
+ORIG_START='<!-- original-start -->'
+ORIG_END='<!-- original-end -->'
+QUESTIONS_MARK='<!-- team-questions -->'
 BOT='github-actions[bot]'
-STATES='your-review working pr-ready stuck'
+STATES='questions your-review working pr-ready stuck'
 
 mkdir -p "$W"
 grep -qxF "$W/" .git/info/exclude 2>/dev/null || echo "$W/" >> .git/info/exclude
@@ -35,7 +40,17 @@ set_state() {
   gh api -X POST "repos/$REPO/issues/$ISSUE/labels" -f "labels[]=team:$1" > /dev/null
 }
 
+issue_body() { # the issue description, with CRLF from the web editor made LF
+  gh api "repos/$REPO/issues/$ISSUE" --jq '.body // ""' | tr -d '\r'
+}
+
 latest_spec() { # field: body or created_at
+  if [ "$1" = body ]; then
+    local body
+    body=$(issue_body)
+    if grep -qE '^<!-- team-spec v[0-9]+ -->$' <<< "$body"; then printf '%s\n' "$body"; return; fi
+  fi
+  # created_at, or an issue from before SpecBot: the newest comment that starts with SPEC_MARK
   comments "$ISSUE" ".[] | select(.user.login == \"$BOT\" and (.body | startswith(\"$SPEC_MARK\"))) | .$1 | @base64" \
     | tail -n 1 | base64 -d
 }
@@ -44,8 +59,43 @@ owner_comments() { # number
   comments "$1" ".[] | select(.user.login == \"$APPROVER\") | \"### \(.created_at)\n\(.body)\n\""
 }
 
+last_bot_mark() { # "questions" or "spec": which kind of team comment is newest, empty if none
+  comments "$ISSUE" ".[] | select(.user.login == \"$BOT\") | .body
+    | if startswith(\"$QUESTIONS_MARK\") then \"questions\" elif startswith(\"$SPEC_MARK\") then \"spec\" else empty end" \
+    | tail -n 1
+}
+
+open_questions() { # labels before this run: the newest questions comment, only while that round is open
+  grep -qx 'team:questions' <<< "$1" || return 0
+  comments "$ISSUE" ".[] | select(.user.login == \"$BOT\" and (.body | startswith(\"$QUESTIONS_MARK\"))) | .body | @base64" \
+    | tail -n 1 | base64 -d
+}
+
 pr_number() {
   gh pr list --repo "$REPO" --head "$BRANCH" --state open --json number --jq '.[0].number // empty'
+}
+
+# ---------- Issue description helpers ----------
+
+original_request() { # body file: the owner's original text, kept verbatim across spec versions
+  if grep -qxF -- "$ORIG_START" "$1"; then
+    awk -v s="$ORIG_START" -v e="$ORIG_END" '$0 == e {f=0} f {print} $0 == s {f=1}' "$1"
+  else cat "$1"; fi
+}
+
+spec_version() { # body file: N from "<!-- team-spec vN -->", else 0
+  local n
+  n=$(sed -nE 's/^<!-- team-spec v([0-9]+) -->$/\1/p' "$1" | head -n 1)
+  echo "${n:-0}"
+}
+
+spec_body() { # spec file, original file, version
+  printf '%s%s -->\n\n' "$BODY_MARK" "$3"
+  cat "$1"
+  printf '\n\n<details><summary>Original request</summary>\n\n%s\n' "$ORIG_START"
+  cat "$2"
+  [ -z "$(tail -c 1 "$2")" ] || echo
+  printf '%s\n\n</details>\n' "$ORIG_END"
 }
 
 # ---------- Agent helper ----------
@@ -53,19 +103,31 @@ pr_number() {
 READ='Read,Glob,Grep,Bash(git log:*),Bash(git diff:*),Bash(git show:*)'
 CODE='Read,Glob,Grep,Write,Edit,Bash'
 
-ask() { # agent, allowed tools, report file; prompt on stdin
+caveman_rules() { # the caveman skill, inlined: `claude -p --agent` does not preload frontmatter skills
+  [ -f .claude/skills/caveman/SKILL.md ] || return 0
+  printf '\n## Style: caveman skill (always on)\n'
+  awk 'NR==1 && /^---$/ {f=1; next} f && /^---$/ {f=0; next} !f' .claude/skills/caveman/SKILL.md
+}
+
+ask() { # agent, allowed tools, report file, [max turns]; prompt on stdin
   echo "::group::$1 -> $3"
   { cat; printf '\n%s\n' "You are running unattended in GitHub Actions. Nobody can answer questions during the run.
 If docs/team/project.md exists, read it first. Do not commit, push or call GitHub; the script does that.
-Do not write a report file, whatever your role description says: your final answer IS the report, and it is posted as is. Write it in Markdown, without any introduction."; } > "$W/prompt.md"
+Do not write a report file, whatever your role description says: your final answer IS the report, and it is posted as is. Write it in Markdown, without any introduction."
+    caveman_rules; } > "$W/prompt.md"
   # The agents never get the GitHub token.
-  env -u GH_TOKEN claude -p --agent "$1" --allowedTools "$2" --max-turns "$MAX_TURNS" < "$W/prompt.md" > "$3"
+  env -u GH_TOKEN claude -p --agent "$1" --allowedTools "$2" --max-turns "${4:-$MAX_TURNS}" < "$W/prompt.md" > "$3"
   cat "$3"
   echo "::endgroup::"
   [ -s "$3" ] || { echo "$1 returned nothing"; exit 1; }
 }
 
 first_line() { awk 'NF && !d {print; d=1}' "$1" | tr -d '*#`\r'; }
+
+spec_status() { # report file: QUESTIONS or SPEC from the first line, else fail
+  [[ "$(first_line "$1")" =~ ^[[:space:]]*STATUS:[[:space:]]*(QUESTIONS|SPEC)[[:space:].]*$ ]] || return 1
+  echo "${BASH_REMATCH[1]}"
+}
 
 passed() { # a missing or unclear verdict counts as a fail
   [[ "$(first_line "$1")" =~ ^[[:space:]]*VERDICT:[[:space:]]*PASS[[:space:].]*$ ]]
@@ -102,7 +164,9 @@ route() {
   labels=$(gh api "repos/$REPO/issues/$ISSUE" --jq '.labels[].name')
   text=$(printf '%s' "$COMMENT" | tr '[:upper:]' '[:lower:]' | tr -d '\r' | tr '\n' ' ' | sed -E 's/[.!, ]+$//; s/^[ ]+//')
 
-  if grep -qx 'team:your-review' <<< "$labels" && [ "$IS_PR" = no ]; then
+  if grep -qx 'team:questions' <<< "$labels" && [ "$IS_PR" = no ]; then
+    mode=spec   # answers, partial answers or "agree" all go back to SpecBot
+  elif grep -qx 'team:your-review' <<< "$labels" && [ "$IS_PR" = no ]; then
     case "$text" in
       agree|'i agree'|agreed|approve|/approve|approved|akkoord|lgtm)
         spec_at=$(latest_spec created_at)
@@ -121,47 +185,52 @@ route() {
 }
 
 spec() {
+  local status v labels
+  labels=$(gh api "repos/$REPO/issues/$ISSUE" --jq '.labels[].name')
   set_state working
-  gh api "repos/$REPO/issues/$ISSUE" --jq '"# \(.title)\n\n\(.body // "")"' > "$W/issue.md"
+  issue_body > "$W/body.md"
+  { printf '# %s\n\n' "$(gh api "repos/$REPO/issues/$ISSUE" --jq .title)"; original_request "$W/body.md"; } > "$W/issue.md"
   owner_comments "$ISSUE" > "$W/owner-comments.md"
-  latest_spec body > "$W/previous-spec.md"
+  if [ "$(spec_version "$W/body.md")" -gt 0 ]; then cp "$W/body.md" "$W/previous-spec.md"; else : > "$W/previous-spec.md"; fi
+  open_questions "$labels" > "$W/questions.md"
+  {
+    gh issue list --repo "$REPO" --state all --limit 300 --json number,title,state \
+      --jq ".[] | select(.number != $ISSUE) | \"#\(.number) [issue \(.state)] \(.title)\""
+    gh pr list --repo "$REPO" --state all --limit 100 --json number,title,state,headRefName \
+      --jq '.[] | "#\(.number) [PR \(.state)] \(.title) (\(.headRefName))"'
+  } > "$W/related.md"
 
-  ask analyst "$READ" "$W/draft.md" <<EOF
-Write the spec for GitHub issue #$ISSUE.
-- $W/issue.md: the request
-- $W/owner-comments.md: the owner's comments, oldest first (may be empty)
-- $W/previous-spec.md: the previous spec with its reviews (empty the first time)
-If there is a previous spec, revise it. The owner's newest comments win over everything else. Start with a "Changed in this version" list that answers each point the owner made.
-Keep it under 900 words. Put open questions last, each with your recommended answer, which applies if the owner simply agrees.
+  ask specbot "$READ" "$W/specbot.md" "$SPEC_TURNS" <<EOF
+Work out GitHub issue #$ISSUE.
+- $W/issue.md: the owner's request (Currently / I want / Examples)
+- $W/owner-comments.md: the owner's comments, oldest first; the newest win (may be empty)
+- $W/questions.md: your last follow-up questions (may be empty). If the owner answered "agree", or left a question unanswered, use your recommended answer.
+- $W/previous-spec.md: the current spec, if any. Revise it for the owner's newest comments.
+- $W/related.md: all other issues and PRs, for the duplicate and history check
 EOF
 
-  ask architect "$READ" "$W/architect.md" <<EOF
-Review the draft spec in $W/draft.md for issue #$ISSUE against the code. Request: $W/issue.md. Owner's comments: $W/owner-comments.md.
-Give: 1) what must change in the spec, 2) a short technical plan with files, data changes and ordered steps, 3) the risks, 4) anything needing the owner's explicit approval, such as a new dependency or a change to stored workouts. Keep it under 600 words.
-EOF
+  status=$(spec_status "$W/specbot.md") || { echo "SpecBot answer has no STATUS line"; exit 1; }
+  awk 'NF && !d {d=1; next} d' "$W/specbot.md" > "$W/answer.md"
 
-  ask developer "$READ" "$W/developer.md" <<EOF
-Do not build anything yet. Review the draft spec in $W/draft.md and the architect's plan in $W/architect.md for issue #$ISSUE.
-Check in the code whether it can be built as described. Give: 1) what is unclear or missing, 2) where you disagree with the plan and why, 3) size: small, medium or large, and whether to split it. Keep it under 400 words.
-EOF
+  if [ "$status" = QUESTIONS ]; then
+    {
+      echo "$QUESTIONS_MARK"
+      echo "@$APPROVER, SpecBot needs a few answers before it writes the spec. Answer in one comment; unanswered questions take the recommended answer. Comment **agree** to accept all recommendations."
+      echo
+      cat "$W/answer.md"
+    } > "$W/comment.md"
+    say "$ISSUE" "$W/comment.md"
+    set_state questions
+    return
+  fi
 
-  ask analyst "$READ" "$W/spec.md" <<EOF
-Finish the spec for issue #$ISSUE. Your draft: $W/draft.md. Reviews: $W/architect.md and $W/developer.md. Owner's comments: $W/owner-comments.md.
-Process the review points that improve the spec. Where you do not follow a reviewer, or the reviewers disagree, say so under open questions.
-Return the complete final spec, under 900 words, not a list of edits.
-EOF
-
+  v=$(( $(spec_version "$W/body.md") + 1 ))
+  original_request "$W/body.md" > "$W/original.md"
+  spec_body "$W/answer.md" "$W/original.md" "$v" | head -c 60000 > "$W/new-body.md"
+  gh api -X PATCH "repos/$REPO/issues/$ISSUE" -F "body=@$W/new-body.md" > /dev/null
   {
     echo "$SPEC_MARK"
-    echo "@$APPROVER, the spec is ready for your review."
-    echo
-    echo "- Comment **agree** to start building. The recommended answers to open questions then apply."
-    echo "- Any other comment is treated as a change request, and you get a new version."
-    echo
-    echo "---"
-    head -c 25000 "$W/spec.md"
-    details "Architect: review and technical plan" "$W/architect.md"
-    details "Developer: review" "$W/developer.md"
+    echo "@$APPROVER, spec v$v is in the issue description. Comment **agree** to start building; any other comment asks SpecBot for a revision."
   } > "$W/comment.md"
   say "$ISSUE" "$W/comment.md"
   set_state your-review
@@ -197,7 +266,7 @@ build() {
   } > "$W/owner-comments.md"
 
   ask developer "$CODE" "$W/dev.md" <<EOF
-Build issue #$ISSUE completely. The approved spec, with the architect's plan, is $W/spec.md. The owner's comments, oldest first, are in $W/owner-comments.md; newer ones win over the spec.
+Build issue #$ISSUE completely. The approved spec, with SpecBot's implementation plan and acceptance criteria, is $W/spec.md. The owner's comments, oldest first, are in $W/owner-comments.md; newer ones win over the spec.
 This branch may already contain earlier work: check git log and git diff $BASE...HEAD, then continue from there and handle the newest comments.
 Run the build, lint and tests before you finish.
 If you cannot continue without a decision from the owner, start your answer with the line STATUS: BLOCKED and state the question. Otherwise return a summary for the pull request: what changed for the user, what changed in the code, and the checks you ran with their results.
@@ -290,8 +359,14 @@ failed() {
   if [ "$(git branch --show-current)" = "$BRANCH" ]; then commit_push "Unfinished work for #$ISSUE" || true; fi
   echo "@$APPROVER, this run stopped with an error, for example a usage limit or a failed install. [See the log]($RUN_URL). Comment **retry** to continue." > "$W/m.md"
   say "$ISSUE" "$W/m.md"
-  # A failed revision goes back to your review only through a new spec version.
-  if [ "$MODE" = spec ] && [ -n "$(latest_spec created_at)" ]; then set_state your-review; else set_state stuck; fi
+  # A failed spec run goes back to where it was: open questions, or the last spec version.
+  local mark=''
+  [ "$MODE" != spec ] || mark=$(last_bot_mark)
+  case "$mark" in
+    questions) set_state questions ;;
+    spec) set_state your-review ;;
+    *) set_state stuck ;;
+  esac
 }
 
-"$1"
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then "$1"; fi
