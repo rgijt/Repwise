@@ -345,16 +345,31 @@ public class RoutineOverviewPageTests : AppTestContext
     [Fact]
     public async Task Muscles_Row_ShowsExercisesAndAlso()
     {
-        var cut = Open(await SplitRoutine(), "?tab=muscles");
+        var routine = await SplitRoutine();
+        var cut = Open(routine, "?tab=muscles");
 
         var triceps = MuscleRow(cut, Muscle.Triceps);
         var link = triceps.QuerySelector("[data-testid=primary-exercise]")!;
         Assert.Equal("Barbell Skull Crusher", link.TextContent.Trim());
-        Assert.Equal($"exercises/{ExerciseId("Barbell Skull Crusher")}/log", link.GetAttribute("href"));
+        Assert.Equal($"exercises/{ExerciseId("Barbell Skull Crusher")}?routine={routine.Id}", link.GetAttribute("href"));
         Assert.Equal("Also: Barbell Bench Press, Barbell Incline Bench Press, Dip", In(triceps, "also"));
         var also = triceps.QuerySelectorAll("[data-testid=also-exercise]");
         Assert.Equal(["Barbell Bench Press", "Barbell Incline Bench Press", "Dip"], also.Select(e => e.TextContent.Trim()));
-        Assert.Equal($"exercises/{ExerciseId("Dip")}/log", also[2].GetAttribute("href"));
+        Assert.Equal($"exercises/{ExerciseId("Dip")}?routine={routine.Id}", also[2].GetAttribute("href"));
+    }
+
+    [Fact]
+    public async Task Muscles_FromLibrary_ExerciseLinksKeepIt()
+    {
+        var routine = await SplitRoutine();
+
+        var cut = Open(routine, "?tab=muscles&from=library");
+
+        var triceps = MuscleRow(cut, Muscle.Triceps);
+        Assert.Equal($"exercises/{ExerciseId("Barbell Skull Crusher")}?routine={routine.Id}&from=library",
+            triceps.QuerySelector("[data-testid=primary-exercise]")!.GetAttribute("href"));
+        Assert.Equal($"exercises/{ExerciseId("Dip")}?routine={routine.Id}&from=library",
+            triceps.QuerySelectorAll("[data-testid=also-exercise]")[2].GetAttribute("href"));
     }
 
     [Fact]

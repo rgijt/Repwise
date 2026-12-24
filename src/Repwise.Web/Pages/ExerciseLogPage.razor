@@ -11,7 +11,7 @@
 }
 else
 {
-    <a data-testid="log-back" href="exercises/@ExerciseId" class="mb-2 inline-flex min-h-10 items-center text-sm text-stone-400">‹ @(_exercise?.Name ?? "Exercise")</a>
+    <a data-testid="log-back" href="@($"exercises/{ExerciseId}{ExerciseDetail.RoutineQuery(RoutineId, From)}")" class="mb-2 inline-flex min-h-10 items-center text-sm text-stone-400">‹ @(_exercise?.Name ?? "Exercise")</a>
 }
 
 @if (_exercise is null)
@@ -71,8 +71,12 @@ else
 
 @code {
     [Parameter] public Guid ExerciseId { get; set; }
-    /// <summary>"workout" when opened from the active workout: the back link then returns to it.</summary>
+    /// <summary>"workout" when opened from the active workout: the back link then returns to it. "library" is passed back to the exercise page.</summary>
     [SupplyParameterFromQuery(Name = "from")] public string? From { get; set; }
+    /// <summary>The routine whose Muscles view led here; passed back to the exercise page.</summary>
+    [SupplyParameterFromQuery(Name = "routine")] public string? RoutineQueryValue { get; set; }
+
+    private Guid? RoutineId => Guid.TryParse(RoutineQueryValue, out var id) ? id : null;
 
     private bool FromWorkout => From == "workout";
 

@@ -169,6 +169,20 @@ public class ExerciseLogPageTests : AppTestContext
         Assert.Equal($"exercises/{dip}", cut.Find("[data-testid=log-back]").GetAttribute("href"));
     }
 
+    [Theory]
+    [InlineData("", "")]
+    [InlineData("&from=library", "&from=library")]
+    public void FromMuscles_BackLinkKeepsTheRoutine(string query, string kept)
+    {
+        var dip = ExerciseId("Dip");
+        var routine = Guid.NewGuid();
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"/exercises/{dip}/log?routine={routine}{query}");
+
+        var cut = Render<ExerciseLogPage>(p => p.Add(x => x.ExerciseId, dip));
+
+        Assert.Equal($"exercises/{dip}?routine={routine}{kept}", cut.Find("[data-testid=log-back]").GetAttribute("href"));
+    }
+
     [Fact]
     public void NeverDone_SaysSo()
     {
