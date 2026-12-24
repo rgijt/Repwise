@@ -17,6 +17,7 @@ builder.Services.AddSingleton<IWorkoutRepository, WorkoutRepository>();
 builder.Services.AddSingleton<IPlanRepository, PlanRepository>();
 builder.Services.AddSingleton<IRoutineRepository, RoutineRepository>();
 builder.Services.AddSingleton<IExerciseFamilyRepository, ExerciseFamilyRepository>();
+builder.Services.AddSingleton<IProfileRepository, ProfileRepository>();
 builder.Services.AddSingleton<ExerciseCatalog>();
 builder.Services.AddSingleton<BackupService>();
 builder.Services.AddSingleton<FileDownloader>();

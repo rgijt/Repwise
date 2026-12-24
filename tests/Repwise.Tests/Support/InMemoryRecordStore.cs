@@ -26,7 +26,7 @@ public sealed class InMemoryRecordStore : IRecordStore
         return Task.CompletedTask;
     }
 
-    public Task ReplaceAllAsync(IReadOnlyList<Exercise> exercises, IReadOnlyList<Workout> workouts, IReadOnlyList<WorkoutSet> sets, IReadOnlyList<WorkoutPlan> plans, IReadOnlyList<Routine> routines, IReadOnlyList<ExerciseFamily> families)
+    public Task ReplaceAllAsync(IReadOnlyList<Exercise> exercises, IReadOnlyList<Workout> workouts, IReadOnlyList<WorkoutSet> sets, IReadOnlyList<WorkoutPlan> plans, IReadOnlyList<Routine> routines, IReadOnlyList<ExerciseFamily> families, IReadOnlyList<Profile>? profiles = null)
     {
         _stores[StoreNames.Exercises] = exercises.ToDictionary(e => e.Id, e => (object)e);
         _stores[StoreNames.Workouts] = workouts.ToDictionary(e => e.Id, e => (object)e);
@@ -34,6 +34,7 @@ public sealed class InMemoryRecordStore : IRecordStore
         _stores[StoreNames.Plans] = plans.ToDictionary(e => e.Id, e => (object)e);
         _stores[StoreNames.Routines] = routines.ToDictionary(e => e.Id, e => (object)e);
         _stores[StoreNames.Families] = families.ToDictionary(e => e.Id, e => (object)e);
+        if (profiles is not null) _stores[StoreNames.Profile] = profiles.ToDictionary(e => e.Id, e => (object)e);
         return Task.CompletedTask;
     }
 

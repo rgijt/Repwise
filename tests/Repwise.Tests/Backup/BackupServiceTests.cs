@@ -106,7 +106,7 @@ public class BackupServiceTests
         await SeedData();
         using var doc = JsonDocument.Parse(await Backup.ExportAsync());
 
-        Assert.Equal(4, doc.RootElement.GetProperty("schemaVersion").GetInt32());
+        Assert.Equal(5, doc.RootElement.GetProperty("schemaVersion").GetInt32());
         var routine = Assert.Single(doc.RootElement.GetProperty("routines").EnumerateArray(), r => r.GetProperty("name").GetString() == "PPL");
         Assert.Equal("2026-12-01", routine.GetProperty("startDate").GetString());
         Assert.Equal(2, routine.GetProperty("changes").GetArrayLength());
@@ -123,6 +123,9 @@ public class BackupServiceTests
     [InlineData("""{"schemaVersion":1,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[]}""")]
     [InlineData("""{"schemaVersion":1,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[{"name":"x"}],"workouts":[],"sets":[]}""")]
     [InlineData("""[1,2,3]""")]
+    [InlineData("""{"schemaVersion":5,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[],"routines":[],"families":[]}""")]
+    [InlineData("""{"schemaVersion":5,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[],"routines":[],"families":[],"profiles":[{"username":"x"}]}""")]
+    [InlineData("""{"schemaVersion":5,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[],"routines":[],"families":[],"profiles":[null]}""")]
     [InlineData("""{"schemaVersion":3,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[]}""")]
     [InlineData("""{"schemaVersion":4,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[],"routines":[]}""")]
     [InlineData("""{"schemaVersion":4,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[],"routines":[],"families":[{"name":"x"}]}""")]
@@ -231,8 +234,8 @@ public class BackupServiceTests
     public async Task Import_NewerVersion_SaysWhichVersionsWork()
     {
         var e = await Assert.ThrowsAsync<BackupFormatException>(() => Backup.ImportAsync(
-            """{"schemaVersion":5,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[],"routines":[],"families":[]}"""));
-        Assert.Equal("This backup has version 5; this app can restore versions 1 to 4.", e.Message);
+            """{"schemaVersion":6,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[],"routines":[],"families":[]}"""));
+        Assert.Equal("This backup has version 6; this app can restore versions 1 to 5.", e.Message);
     }
 
     [Fact]
@@ -244,12 +247,12 @@ public class BackupServiceTests
     }
 
     [Fact]
-    public async Task Export_IncludesFamilies_AndSchema4()
+    public async Task Export_IncludesFamilies_AndSchema5()
     {
         await SeedData();
         using var doc = JsonDocument.Parse(await Backup.ExportAsync());
 
-        Assert.Equal(4, doc.RootElement.GetProperty("schemaVersion").GetInt32());
+        Assert.Equal(5, doc.RootElement.GetProperty("schemaVersion").GetInt32());
         Assert.Contains(doc.RootElement.GetProperty("families").EnumerateArray(),
             f => f.GetProperty("name").GetString() == "Bench Press");
     }

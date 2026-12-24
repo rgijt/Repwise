@@ -19,6 +19,8 @@ public abstract class AppTestContext : BunitContext
     protected readonly RoutineRepository Routines;
     protected readonly ExerciseFamilyRepository Families;
 
+    protected readonly ProfileRepository Profiles;
+
     protected AppTestContext()
     {
         Exercises = new ExerciseRepository(Store, Time);
@@ -26,6 +28,7 @@ public abstract class AppTestContext : BunitContext
         Plans = new PlanRepository(Store, Time);
         Routines = new RoutineRepository(Store, Time);
         Families = new ExerciseFamilyRepository(Store, Time);
+        Profiles = new ProfileRepository(Store, Time);
         Services.AddSingleton<TimeProvider>(Time);
         Services.AddSingleton<IRecordStore>(Store);
         Services.AddSingleton<IExerciseRepository>(Exercises);
@@ -33,6 +36,7 @@ public abstract class AppTestContext : BunitContext
         Services.AddSingleton<IPlanRepository>(Plans);
         Services.AddSingleton<IRoutineRepository>(Routines);
         Services.AddSingleton<IExerciseFamilyRepository>(Families);
+        Services.AddSingleton<IProfileRepository>(Profiles);
         Services.AddSingleton(new BackupService(Store, Time));
         Services.AddSingleton<FileDownloader>();
         JSInterop.Mode = JSRuntimeMode.Loose;

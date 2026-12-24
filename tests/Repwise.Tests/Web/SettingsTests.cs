@@ -11,17 +11,19 @@ namespace Repwise.Tests.Web;
 public class SettingsTests : AppTestContext
 {
     private static void Upload(IRenderedComponent<Settings> cut, string text) =>
-        cut.FindComponent<InputFile>().UploadFiles(InputFileContent.CreateFromText(text, "backup.json"));
+        cut.FindComponents<InputFile>()
+            .Single(f => f.Find("input").GetAttribute("data-testid") == "import-file")
+            .UploadFiles(InputFileContent.CreateFromText(text, "backup.json"));
 
     [Fact]
-    public async Task Settings_ShowsBackupAndCredits_NoLists()
+    public async Task Settings_ShowsProfileBackupAndCredits_NoLists()
     {
         await Routines.SaveAsync(new Routine { Id = Guid.NewGuid(), Name = "PPL", Days = [null] });
         await Plans.SaveAsync(new WorkoutPlan { Id = Guid.NewGuid(), Name = "Live" });
 
         var cut = Render<Settings>();
 
-        Assert.Equal(["Backup", "Credits"], cut.FindAll("h2").Select(h => h.TextContent.Trim()));
+        Assert.Equal(["Profile", "Backup", "Credits"], cut.FindAll("h2").Select(h => h.TextContent.Trim()));
         foreach (var id in new[] { "plan-row", "routine-row", "family-row", "new-plan", "new-routine" })
             Assert.Empty(cut.FindAll($"[data-testid={id}]"));
     }
