@@ -23,6 +23,9 @@ public static class Periods
         return new(thisWeek.Start.AddDays(-7), thisWeek.Start.AddDays(-1));
     }
 
+    /// <summary>Every date there is.</summary>
+    public static Period AllTime { get; } = new(DateOnly.MinValue, DateOnly.MaxValue);
+
     /// <summary>The 28 days ending today.</summary>
     public static Period LastFourWeeks(DateOnly today) => new(today.AddDays(-27), today);
 

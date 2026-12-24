@@ -134,4 +134,50 @@ public class MuscleVolumeTests
 
         Assert.Equal(2m, r.AverageSetsPerWeek(Muscle.Chest));
     }
+
+    private void LogBench(DateTimeOffset at, decimal kg)
+    {
+        var w = W(at);
+        _workouts.Add(w);
+        _sets.Add(S(kg, 8, false, w.Id, Ex("Barbell Bench Press").Id, 1));
+    }
+
+    private ExerciseStrength Bench(Period? period = null) =>
+        Assert.Single(Report(period).BodyParts.Single(b => b.BodyPart == BodyPart.Chest).Exercises);
+
+    [Fact]
+    public void Strength_ComparesFirstSessionEver_WithLatestInPeriod()
+    {
+        LogBench(InWeek.AddDays(-30), 60);
+        LogBench(InWeek.AddDays(-1), 65);
+        LogBench(InWeek, 70);
+        LogBench(InWeek.AddDays(14), 90); // after the period
+
+        var bench = Bench();
+
+        Assert.Equal(60m, bench.First.BestSet.WeightKg);
+        Assert.Equal(70m, bench.Latest.BestSet.WeightKg);
+    }
+
+    [Fact]
+    public void Strength_OneSession_IsBothFirstAndLatest()
+    {
+        LogBench(InWeek, 60);
+
+        var bench = Bench();
+
+        Assert.Equal(bench.First.WorkoutId, bench.Latest.WorkoutId);
+    }
+
+    [Fact]
+    public void AllTime_IncludesEveryWorkout()
+    {
+        LogBench(InWeek.AddYears(-5), 60);
+        LogBench(InWeek, 70);
+
+        var report = Report(Periods.AllTime);
+
+        Assert.Equal(2m, report.SetsPerMuscle[Muscle.Chest]);
+        Assert.Equal(70m, Bench(Periods.AllTime).Latest.BestSet.WeightKg);
+    }
 }

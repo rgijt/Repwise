@@ -1,0 +1,140 @@
+using Bunit;
+using Repwise.Tests.Support;
+using Repwise.Web.Components;
+
+namespace Repwise.Tests.Web;
+
+public class MuscleProgressTests : AppTestContext
+{
+    // Time is Fri 2026-12-18 17:00 UTC; this week is Mon 14 – Sun 20 Dec.
+    private async Task Log(int daysAgo, string exercise, int sets, decimal kg = 80, int reps = 8, bool warmup = false)
+    {
+        var w = await Workouts.CreatePastAsync(Time.GetUtcNow().AddDays(-daysAgo));
+        if (warmup) await Workouts.AddSetAsync(w.Id, ExerciseId(exercise), 20, 10, true);
+        for (var i = 0; i < sets; i++) await Workouts.AddSetAsync(w.Id, ExerciseId(exercise), kg, reps, false);
+    }
+
+    private static AngleSharp.Dom.IElement Card(IRenderedComponent<MuscleProgress> cut, string bodyPart) =>
+        cut.FindAll("[data-testid=bodypart-card]").Single(c => c.QuerySelector("button")!.TextContent.Contains(bodyPart));
+
+    private static List<string> Strengths(IRenderedComponent<MuscleProgress> cut, string bodyPart) =>
+        Card(cut, bodyPart).QuerySelectorAll("[data-testid=muscle-strength]").Select(e => e.TextContent.Trim()).ToList();
+
+    [Fact]
+    public void Periods_AreOffered_WithAllTimeSelected_AndSixGroups()
+    {
+        var cut = Render<MuscleProgress>();
+
+        var buttons = cut.FindAll("[data-testid^=period-]");
+        Assert.Equal(["All time", "This week", "Last week", "Past 4 weeks", "Custom"], buttons.Select(b => b.TextContent));
+        Assert.Contains("bg-stone-700", buttons[0].ClassName);
+        Assert.Equal(6, cut.FindAll("[data-testid=bodypart-card]").Count);
+        Assert.Contains("Not trained yet:", cut.Find("[data-testid=untrained]").TextContent);
+    }
+
+    [Fact]
+    public async Task BenchPress_CountsSets_AndIsListedUnderChestOnly()
+    {
+        await Log(1, "Barbell Bench Press", 3, warmup: true);
+
+        var cut = Render<MuscleProgress>();
+
+        Assert.Contains("3 sets", Card(cut, "Chest").TextContent);
+        Assert.Contains($"{1.5m:0.#} sets", Card(cut, "Arms").TextContent);
+        Assert.Contains($"{1.5m:0.#} sets", Card(cut, "Shoulders").TextContent);
+        var row = Assert.Single(cut.FindAll("[data-testid=muscle-exercise]"));
+        Assert.Contains("Barbell Bench Press", row.TextContent);
+        Assert.Contains("Barbell Bench Press", Card(cut, "Chest").TextContent);
+        Assert.Equal($"exercises/{ExerciseId("Barbell Bench Press")}", row.GetAttribute("href"));
+    }
+
+    [Fact]
+    public async Task Row_ShowsFirstAndLatestBestSet()
+    {
+        await Log(40, "Barbell Bench Press", 1, 60);
+        await Log(1, "Barbell Bench Press", 1, 70);
+
+        var cut = Render<MuscleProgress>();
+
+        Assert.Equal(["60×8 → 70×8"], Strengths(cut, "Chest"));
+        cut.Find("[data-testid=period-this]").Click();
+        Assert.Equal(["60×8 → 70×8"], Strengths(cut, "Chest"));
+    }
+
+    [Fact]
+    public async Task Row_WithOneSession_HasNoArrow()
+    {
+        await Log(1, "Barbell Bench Press", 2, 60);
+
+        Assert.Equal(["60×8"], Strengths(Render<MuscleProgress>(), "Chest"));
+    }
+
+    [Fact]
+    public async Task Row_ForBodyweightExercise_SaysBodyweight()
+    {
+        using var _ = new CultureScope("en-US");
+        await Log(1, "Pull-Up", 1, 0, 5);
+
+        Assert.Equal(["BW × 5"], Strengths(Render<MuscleProgress>(), "Back"));
+    }
+
+    [Theory]
+    [InlineData("period-all", 4)]
+    [InlineData("period-this", 1)]
+    [InlineData("period-last", 1)]
+    [InlineData("period-4w", 3)]
+    public async Task Period_LimitsSetCounts(string button, int chestSets)
+    {
+        await Log(4, "Barbell Bench Press", 1);  // Mon 14 Dec: this week
+        await Log(5, "Barbell Bench Press", 1);  // Sun 13 Dec: last week
+        await Log(27, "Barbell Bench Press", 1); // first day of the past 4 weeks
+        await Log(28, "Barbell Bench Press", 1); // just outside
+
+        var cut = Render<MuscleProgress>();
+        cut.Find($"[data-testid={button}]").Click();
+
+        Assert.Contains($"{chestSets} sets", Card(cut, "Chest").TextContent);
+    }
+
+    [Fact]
+    public async Task Period_WithoutTheExercise_DoesNotListIt()
+    {
+        await Log(30, "Barbell Bench Press", 3);
+
+        var cut = Render<MuscleProgress>();
+        cut.Find("[data-testid=period-this]").Click();
+
+        Assert.Empty(cut.FindAll("[data-testid=muscle-exercise]"));
+    }
+
+    [Fact]
+    public async Task CustomRange_IncludesBothDates()
+    {
+        await Log(30, "Barbell Deadlift", 2);
+        await Log(20, "Barbell Deadlift", 1);
+
+        var cut = Render<MuscleProgress>();
+        cut.Find("[data-testid=period-custom]").Click();
+        string Date(int daysAgo) => Time.GetUtcNow().AddDays(-daysAgo).ToString("yyyy-MM-dd");
+        cut.Find("[data-testid=custom-from]").Change(Date(30));
+        cut.Find("[data-testid=custom-to]").Change(Date(20));
+
+        Assert.Contains("3 sets", Card(cut, "Back").TextContent);
+    }
+
+    [Fact]
+    public async Task Group_Tapped_ShowsMuscles_WithAverageOnlyForLongerBoundedPeriods()
+    {
+        await Log(1, "Barbell Bench Press", 4);
+        await Log(15, "Barbell Bench Press", 4);
+
+        var cut = Render<MuscleProgress>();
+        Card(cut, "Chest").QuerySelector("button")!.Click();
+        string Row() => Assert.Single(cut.FindAll("[data-testid=muscle-row]")).TextContent;
+
+        Assert.Contains("8 sets", Row());
+        Assert.DoesNotContain("/wk", Row());
+        cut.Find("[data-testid=period-4w]").Click();
+        Assert.Contains("2/wk", Row());
+    }
+}

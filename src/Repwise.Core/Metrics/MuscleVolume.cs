@@ -2,12 +2,19 @@ using Repwise.Core.Domain;
 
 namespace Repwise.Core.Metrics;
 
-/// <param name="ExerciseNames">Exercises with a primary target in this body part, in order first performed.</param>
+/// <param name="First">The first session ever, also when it is before the period.</param>
+/// <param name="Latest">The latest session in the period; the same session as <paramref name="First"/> when there is nothing to compare.</param>
+public sealed record ExerciseStrength(Exercise Exercise, SessionProgress First, SessionProgress Latest);
+
+/// <param name="Exercises">Exercises with a primary target in this body part, in order first performed in the period.</param>
 public sealed record BodyPartSummary(
     BodyPart BodyPart,
     decimal Sets,
-    IReadOnlyList<string> ExerciseNames,
-    IReadOnlyDictionary<Muscle, decimal> SetsPerMuscle);
+    IReadOnlyList<ExerciseStrength> Exercises,
+    IReadOnlyDictionary<Muscle, decimal> SetsPerMuscle)
+{
+    public IReadOnlyList<string> ExerciseNames => Exercises.Select(e => e.Exercise.Name).Distinct().ToList();
+}
 
 public sealed record MuscleReport(
     Period Period,
@@ -41,6 +48,12 @@ public static class MuscleVolume
         foreach (var target in performed.SelectMany(e => e.Targets))
             perMuscle[target.Muscle] += target.Factor;
 
+        var strength = performed.DistinctBy(e => e.Id).ToDictionary(e => e.Id, e =>
+        {
+            var sessions = ExerciseProgress.Build(e, workouts, sets);
+            return new ExerciseStrength(e, sessions[0], sessions.Last(x => inPeriod.ContainsKey(x.WorkoutId)));
+        });
+
         var bodyParts = Enum.GetValues<BodyPart>().Select(part =>
         {
             var muscles = MuscleGroups.MusclesOf(part).ToDictionary(m => m, m => perMuscle[m]);
@@ -50,12 +63,12 @@ public static class MuscleVolume
                 .Select(t => t.Factor)
                 .DefaultIfEmpty(0m)
                 .Max());
-            var names = performed
+            var primary = performed
                 .Where(e => e.Targets.Any(t => t.Factor >= 1.0m && MuscleGroups.BodyPartOf(t.Muscle) == part))
-                .Select(e => e.Name)
-                .Distinct()
+                .DistinctBy(e => e.Id)
+                .Select(e => strength[e.Id])
                 .ToList();
-            return new BodyPartSummary(part, partSets, names, muscles);
+            return new BodyPartSummary(part, partSets, primary, muscles);
         }).ToList();
 
         return new MuscleReport(
