@@ -48,9 +48,9 @@ public sealed class GatedRecordStore(IRecordStore inner) : IRecordStore
         await inner.ClearAsync(store);
     }
 
-    public async Task ReplaceAllAsync(IReadOnlyList<Exercise> exercises, IReadOnlyList<Workout> workouts, IReadOnlyList<WorkoutSet> sets, IReadOnlyList<WorkoutPlan> plans, IReadOnlyList<Routine> routines, IReadOnlyList<ExerciseFamily> families)
+    public async Task ReplaceAllAsync(IReadOnlyList<Exercise> exercises, IReadOnlyList<Workout> workouts, IReadOnlyList<WorkoutSet> sets, IReadOnlyList<WorkoutPlan> plans, IReadOnlyList<Routine> routines, IReadOnlyList<ExerciseFamily> families, IReadOnlyList<Profile>? profiles = null)
     {
         await Wait();
-        await inner.ReplaceAllAsync(exercises, workouts, sets, plans, routines, families);
+        await inner.ReplaceAllAsync(exercises, workouts, sets, plans, routines, families, profiles);
     }
 }

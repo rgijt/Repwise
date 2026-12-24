@@ -1,8 +1,8 @@
 // IndexedDB access for Repwise. Every write resolves only after its transaction completes,
 // so a logged set is durable when the C# call returns.
 const DB_NAME = "repwise";
-const DB_VERSION = 4; // 2: adds "plans", 3: adds "routines", 4: adds "families"
-const STORES = ["exercises", "workouts", "sets", "plans", "routines", "families"];
+const DB_VERSION = 5; // 2: adds "plans", 3: adds "routines", 4: adds "families", 5: adds "profile"
+const STORES = ["exercises", "workouts", "sets", "plans", "routines", "families", "profile"];
 
 let dbPromise;
 
@@ -95,11 +95,13 @@ export async function clear(store) {
 
 // Replaces all stores in ONE transaction: if anything fails (or the app is killed),
 // IndexedDB rolls back and the old data stays.
-export async function replaceAll(exercises, workouts, sets, plans, routines, families) {
+// A null list (the profile, for backups older than it) leaves that store untouched.
+export async function replaceAll(exercises, workouts, sets, plans, routines, families, profile) {
     const db = await openDb();
     const tx = db.transaction(STORES, "readwrite");
-    const data = { exercises, workouts, sets, plans, routines, families };
+    const data = { exercises, workouts, sets, plans, routines, families, profile };
     for (const name of STORES) {
+        if (!data[name]) continue;
         const os = tx.objectStore(name);
         os.clear();
         for (const obj of data[name]) os.put(obj);

@@ -9,6 +9,9 @@
 
 <InstallHint />
 
+@* The key makes the section read the profile again after a backup is restored. *@
+<ProfileSection @key="_restores" />
+
 <section class="mb-6 space-y-3 rounded-2xl bg-stone-900 p-4">
     <h2 class="text-lg font-semibold">Backup</h2>
     <p class="text-sm text-stone-400">Your workouts are stored only on this phone. Export a backup now and then, and keep it somewhere safe.</p>
@@ -58,6 +61,7 @@
     private string? _pendingJson;
     private string? _importError;
     private string? _importDone;
+    private int _restores;
 
     private async Task Export()
     {
@@ -95,6 +99,7 @@
         {
             await Backup.ImportAsync(_pendingJson);
             _importDone = "Backup restored.";
+            _restores++;
         }
         catch (BackupFormatException ex)
         {

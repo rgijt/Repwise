@@ -18,7 +18,8 @@ A workout logger used on the phone **during** a workout. It answers three questi
 - **Library** (`/library`): three tabs, Routines, Plans and Exercises (exercise families), each with a button to add a new one. Swipe or tap to switch; the last tab is remembered in `localStorage` (not in the backup).
 - **Muscle counts**: sets per muscle in the workout summary, a routine's Muscles view and Progression; compound lifts count toward secondary muscles.
 - **Exercise library** (`/library/exercises`, `/library/families`): seeded catalogue of exercise families with variations, equipment, attachments, single arm.
-- **Backup** (Settings): export and import a JSON backup (schema version 4).
+- **Profile** (Settings): optional picture, username, height, email and date of birth, stored on the device.
+- **Backup** (Settings): export and import a JSON backup (schema version 5).
 
 ## Stack and folders
 
@@ -26,7 +27,7 @@ A workout logger used on the phone **during** a workout. It answers three questi
 - `src/Repwise.Core`: domain (`Domain/`), storage repositories and interfaces (`Storage/`), metrics (`Metrics/`), logging helpers (`Logging/`), backup (`Backup/`). Pure C#, all logic worth testing lives here.
 - `src/Repwise.Web`: pages (`Pages/`), components (`Components/`), layout and tab bar (`Layout/`), services (`Services/`), styles (`Styles/app.css`, generates the gitignored `wwwroot/css/app.css`).
 - `tests/Repwise.Tests`: xUnit, bUnit for components, `FakeTimeProvider` for time.
-- **Workout data** is stored on the device in **IndexedDB** through `wwwroot/js/db.js` and `Services/IndexedDbRecordStore.cs`, behind `IRecordStore`. Stores: exercises, workouts, sets, plans, routines, families. All entities have a client `Guid` Id, `CreatedAt`, `UpdatedAt` and soft delete `DeletedAt` (sync-ready, never hard-delete). Older data is migrated on load (see `LegacySeed*`, `ExerciseCatalog`).
+- **Workout data** is stored on the device in **IndexedDB** through `wwwroot/js/db.js` and `Services/IndexedDbRecordStore.cs`, behind `IRecordStore`. Stores: exercises, workouts, sets, plans, routines, families, profile. All entities have a client `Guid` Id, `CreatedAt`, `UpdatedAt` and soft delete `DeletedAt` (sync-ready, never hard-delete). Older data is migrated on load (see `LegacySeed*`, `ExerciseCatalog`).
 - Deployed to GitHub Pages by `.github/workflows/deploy.yml` on every push to `main`.
 
 ## Commands (run from the repository root, all tried)
