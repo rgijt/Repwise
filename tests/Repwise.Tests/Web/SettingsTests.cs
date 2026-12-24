@@ -60,6 +60,7 @@ public class SettingsTests : AppTestContext
         var json = await Services.GetRequiredService<BackupService>().ExportAsync();
         await Plans.SaveAsync(new Repwise.Core.Domain.WorkoutPlan { Id = Guid.NewGuid(), Name = "Made after export" });
         var cut = Render<Settings>();
+        Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().NavigateTo("library?tab=plans");
         Assert.Single(Render<Library>().FindAll("[data-testid=plan-row]"));
 
         Upload(cut, json);

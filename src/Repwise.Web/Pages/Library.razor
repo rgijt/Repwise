@@ -4,82 +4,118 @@
 @inject IExerciseFamilyRepository FamilyRepo
 @inject IExerciseRepository ExerciseRepo
 @inject TimeProvider Time
+@inject NavigationManager Nav
+@inject IJSRuntime JS
 
 <PageTitle>Library · Repwise</PageTitle>
 
-<h1 class="mb-4 text-2xl font-bold">Library</h1>
+@* The swipe area: the whole page, down to the tab bar, also when the list is short. *@
+<div data-testid="swipe-area" class="-mx-4 min-h-[calc(100dvh-7rem-max(1rem,env(safe-area-inset-top)))] px-4"
+     @ontouchstart="TouchStart" @ontouchend="TouchEnd" @ontouchcancel="TouchCancel">
+    <h1 class="mb-4 text-2xl font-bold">Library</h1>
 
-<section class="mb-6 space-y-2">
-    <div class="flex items-center justify-between">
-        <h2 class="text-lg font-semibold">Plans</h2>
-        <a data-testid="new-plan" href="library/plans/new" class="flex min-h-12 items-center rounded-xl border border-stone-700 px-4 text-sm font-semibold">+ New plan</a>
+    <div class="mb-4 grid grid-cols-3 gap-1 rounded-xl bg-stone-900 p-1 text-sm">
+        @foreach (var section in Enum.GetValues<Section>())
+        {
+            <button type="button" data-testid="section-@Key(section)" aria-pressed="@(_section == section ? "true" : "false")"
+                    @onclick="() => Select(section)"
+                    class="min-h-11 rounded-lg px-1 font-medium @(_section == section ? "bg-stone-700 text-white" : "text-stone-400")">@section</button>
+        }
     </div>
-    @if (_plans.All(p => p.IsArchived))
-    {
-        <p class="text-sm text-stone-500">No plans yet. A plan is a list of exercises you can start a workout from.</p>
-    }
-    else
-    {
-        <ItemList Divided TItem="WorkoutPlan" Items="_plans.Where(p => !p.IsArchived).ToList()" Label="p => p.Name">
-            @PlanRow(context.Item)
-        </ItemList>
-    }
-    @if (_plans.Any(p => p.IsArchived))
-    {
-        <details data-testid="archived-plans" class="rounded-2xl bg-stone-900">
-            <summary class="flex min-h-12 cursor-pointer items-center px-4 text-sm text-stone-400">Archived (@_plans.Count(p => p.IsArchived))</summary>
-            <div class="border-t border-stone-800">
-                <ItemList Divided TItem="WorkoutPlan" Items="_plans.Where(p => p.IsArchived).ToList()" Label="p => p.Name">
-                    @PlanRow(context.Item)
-                </ItemList>
-            </div>
-        </details>
-    }
-</section>
 
-<section class="mb-6 space-y-2">
-    <div class="flex items-center justify-between">
-        <h2 class="text-lg font-semibold">Routines</h2>
-        <a data-testid="new-routine" href="library/routines/new" class="flex min-h-12 items-center rounded-xl border border-stone-700 px-4 text-sm font-semibold">+ New routine</a>
-    </div>
-    @if (_routines.Count == 0)
+    @if (_section is { } shown)
     {
-        <p class="text-sm text-stone-500">No routines yet. A routine puts your plans and rest days in a repeating order, so the Workout tab shows what's on today.</p>
+        <div @key="shown" class="@_slide">
+            @switch (shown)
+            {
+                case Section.Routines:
+                    <section class="space-y-2">
+                        <div class="flex justify-end">
+                            <a data-testid="new-routine" href="library/routines/new" class="flex min-h-12 items-center rounded-xl border border-stone-700 px-4 text-sm font-semibold">+ New routine</a>
+                        </div>
+                        @if (_routines.Count == 0)
+                        {
+                            <p class="text-sm text-stone-500">No routines yet. A routine puts your plans and rest days in a repeating order, so the Workout tab shows what's on today.</p>
+                        }
+                        else
+                        {
+                            <ItemList Divided TItem="Routine" Items="_routines.ToList()" Label="r => r.Name">
+                                @{ var routine = context.Item; }
+                                <a data-testid="routine-row" href="routine/@routine.Id?from=library" class="flex h-full min-w-0 flex-1 items-center justify-between gap-2">
+                                    <span class="min-w-0 truncate">@routine.Name</span>
+                                    <span class="shrink-0 text-xs @(RoutineSchedule.Status(routine, _today) == RoutineStatus.Active ? "font-semibold text-accent-300" : "text-stone-400")">@StatusText(routine)</span>
+                                </a>
+                            </ItemList>
+                        }
+                    </section>
+                    break;
+                case Section.Plans:
+                    <section class="space-y-2">
+                        <div class="flex justify-end">
+                            <a data-testid="new-plan" href="library/plans/new" class="flex min-h-12 items-center rounded-xl border border-stone-700 px-4 text-sm font-semibold">+ New plan</a>
+                        </div>
+                        @if (_plans.All(p => p.IsArchived))
+                        {
+                            <p class="text-sm text-stone-500">No plans yet. A plan is a list of exercises you can start a workout from.</p>
+                        }
+                        else
+                        {
+                            <ItemList Divided TItem="WorkoutPlan" Items="_plans.Where(p => !p.IsArchived).ToList()" Label="p => p.Name">
+                                @PlanRow(context.Item)
+                            </ItemList>
+                        }
+                        @if (_plans.Any(p => p.IsArchived))
+                        {
+                            <details data-testid="archived-plans" class="rounded-2xl bg-stone-900">
+                                <summary class="flex min-h-12 cursor-pointer items-center px-4 text-sm text-stone-400">Archived (@_plans.Count(p => p.IsArchived))</summary>
+                                <div class="border-t border-stone-800">
+                                    <ItemList Divided TItem="WorkoutPlan" Items="_plans.Where(p => p.IsArchived).ToList()" Label="p => p.Name">
+                                        @PlanRow(context.Item)
+                                    </ItemList>
+                                </div>
+                            </details>
+                        }
+                    </section>
+                    break;
+                case Section.Exercises:
+                    <section class="space-y-2">
+                        <div class="flex justify-end">
+                            <a href="library/families/new" class="flex min-h-12 items-center rounded-xl border border-stone-700 px-4 text-sm font-semibold">+ New exercise</a>
+                        </div>
+                        <ItemList Divided TItem="ExerciseFamily" Items="_families.Where(f => !IsRemoved(f)).ToList()" Label="f => f.Name">
+                            @FamilyRow(context.Item, DisplayNames.Count(ActiveVariations(context.Item), "variation"))
+                        </ItemList>
+                        @if (_families.Any(IsRemoved))
+                        {
+                            <details data-testid="removed-families" class="rounded-2xl bg-stone-900">
+                                <summary class="flex min-h-12 cursor-pointer items-center px-4 text-sm text-stone-400">Removed exercises (@_families.Count(IsRemoved))</summary>
+                                <div class="border-t border-stone-800">
+                                    <ItemList Divided TItem="ExerciseFamily" Items="_families.Where(f => IsRemoved(f)).ToList()" Label="f => f.Name">
+                                        @FamilyRow(context.Item, $"{ArchivedVariations(context.Item)} archived")
+                                    </ItemList>
+                                </div>
+                            </details>
+                        }
+                    </section>
+                    break;
+            }
+        </div>
     }
-    else
-    {
-        <ItemList Divided TItem="Routine" Items="_routines.ToList()" Label="r => r.Name">
-            @{ var routine = context.Item; }
-            <a data-testid="routine-row" href="routine/@routine.Id?from=library" class="flex h-full min-w-0 flex-1 items-center justify-between gap-2">
-                <span class="min-w-0 truncate">@routine.Name</span>
-                <span class="shrink-0 text-xs @(RoutineSchedule.Status(routine, _today) == RoutineStatus.Active ? "font-semibold text-accent-300" : "text-stone-400")">@StatusText(routine)</span>
-            </a>
-        </ItemList>
-    }
-</section>
-
-<section class="space-y-2">
-    <div class="flex items-center justify-between">
-        <h2 class="text-lg font-semibold">Exercises</h2>
-        <a href="library/families/new" class="flex min-h-12 items-center rounded-xl border border-stone-700 px-4 text-sm font-semibold">+ New exercise</a>
-    </div>
-    <ItemList Divided TItem="ExerciseFamily" Items="_families.Where(f => !IsRemoved(f)).ToList()" Label="f => f.Name">
-        @FamilyRow(context.Item, DisplayNames.Count(ActiveVariations(context.Item), "variation"))
-    </ItemList>
-    @if (_families.Any(IsRemoved))
-    {
-        <details data-testid="removed-families" class="rounded-2xl bg-stone-900">
-            <summary class="flex min-h-12 cursor-pointer items-center px-4 text-sm text-stone-400">Removed exercises (@_families.Count(IsRemoved))</summary>
-            <div class="border-t border-stone-800">
-                <ItemList Divided TItem="ExerciseFamily" Items="_families.Where(f => IsRemoved(f)).ToList()" Label="f => f.Name">
-                    @FamilyRow(context.Item, $"{ArchivedVariations(context.Item)} archived")
-                </ItemList>
-            </div>
-        </details>
-    }
-</section>
+</div>
 
 @code {
+    private enum Section { Routines, Plans, Exercises }
+
+    /// <summary>localStorage key of the section last shown. A device preference, so not part of the backup.</summary>
+    private const string StorageKey = "repwise.librarySection";
+
+    [SupplyParameterFromQuery(Name = "tab")] public string? TabQuery { get; set; }
+
+    private Section? _section;
+    private string _slide = "", _nextSlide = "";
+    private double _touchX, _touchY;
+    private bool _touching;
+
     private IReadOnlyList<ExerciseFamily> _families = [];
     private IReadOnlyList<Exercise> _exercises = [];
 
@@ -123,5 +159,60 @@
         _routines = await RoutineRepo.GetAllAsync();
         _families = await FamilyRepo.GetAllAsync();
         _exercises = await ExerciseRepo.GetAllAsync(includeArchived: true);
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var section = Parse(TabQuery) ?? Parse(await Remembered()) ?? Section.Routines;
+        // Only a swipe slides; applied together with the new section so the old one stays still.
+        if (section != _section) (_slide, _nextSlide) = (_nextSlide, "");
+        _section = section;
+        await Remember(section);
+    }
+
+    private void Select(Section section) => Nav.NavigateTo($"library?tab={Key(section)}", replace: true);
+
+    private void TouchStart(TouchEventArgs e)
+    {
+        if (e.Touches.Length == 0) return;
+        _touching = true;
+        _touchX = e.Touches[0].ClientX;
+        _touchY = e.Touches[0].ClientY;
+    }
+
+    // The browser cancels a touch it turns into a scroll.
+    private void TouchCancel() => _touching = false;
+
+    private void TouchEnd(TouchEventArgs e)
+    {
+        if (!_touching || e.ChangedTouches.Length == 0 || _section is not { } section) return;
+        _touching = false;
+        var next = (Section)WorkoutFocus.Swipe((int)section, Enum.GetValues<Section>().Length,
+            e.ChangedTouches[0].ClientX - _touchX, e.ChangedTouches[0].ClientY - _touchY);
+        if (next == section) return;
+        _nextSlide = next > section ? "animate-slide-from-right" : "animate-slide-from-left";
+        Select(next);
+    }
+
+    private static string Key(Section section) => section.ToString().ToLowerInvariant();
+
+    private static Section? Parse(string? key)
+    {
+        foreach (var section in Enum.GetValues<Section>())
+            if (Key(section) == key) return section;
+        return null;
+    }
+
+    // Storage can be blocked by the browser; the page then just opens on Routines.
+    private async Task<string?> Remembered()
+    {
+        try { return await JS.InvokeAsync<string?>("localStorage.getItem", StorageKey); }
+        catch (JSException) { return null; }
+    }
+
+    private async Task Remember(Section section)
+    {
+        try { await JS.InvokeVoidAsync("localStorage.setItem", StorageKey, Key(section)); }
+        catch (JSException) { }
     }
 }

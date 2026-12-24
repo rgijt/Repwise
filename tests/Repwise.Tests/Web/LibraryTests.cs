@@ -1,4 +1,9 @@
 using Bunit;
+using Bunit.TestDoubles;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.JSInterop;
 using Repwise.Core.Domain;
 using Repwise.Web.Pages;
 
@@ -6,6 +11,28 @@ namespace Repwise.Tests.Web;
 
 public class LibraryTests : AppTestContext
 {
+    private const string Key = "repwise.librarySection";
+
+    private NavigationManager Nav => Services.GetRequiredService<NavigationManager>();
+
+    private void Stored(string value) =>
+        JSInterop.Setup<string?>("localStorage.getItem", Key).SetResult(value);
+
+    private IRenderedComponent<Library> Open(string? tab = null)
+    {
+        Nav.NavigateTo(tab is null ? "library" : $"library?tab={tab}");
+        return Render<Library>();
+    }
+
+    private static string Selected(IRenderedComponent<Library> cut) =>
+        cut.Find("[aria-pressed=true]").TextContent;
+
+    private static void Swipe(IRenderedComponent<Library> cut, double dx, double dy = 0)
+    {
+        cut.Find("[data-testid=swipe-area]").TouchStart(new TouchEventArgs { Touches = [new TouchPoint { ClientX = 300, ClientY = 300 }] });
+        cut.Find("[data-testid=swipe-area]").TouchEnd(new TouchEventArgs { ChangedTouches = [new TouchPoint { ClientX = 300 + dx, ClientY = 300 + dy }] });
+    }
+
     [Fact]
     public async Task Library_ListsFamilies_WithVariationCount()
     {
@@ -15,7 +42,7 @@ public class LibraryTests : AppTestContext
         var hammerId = ExerciseId("Dumbbell Hammer Curl");
         await Exercises.SaveAsync((await Exercises.GetAsync(hammerId))! with { IsArchived = true });
 
-        var cut = Render<Library>();
+        var cut = Open("exercises");
 
         var rows = cut.FindAll("[data-testid=family-row]");
         Assert.Equal((await Families.GetAllAsync()).Count, rows.Count);
@@ -36,7 +63,7 @@ public class LibraryTests : AppTestContext
         var twist = (await Families.GetAllAsync()).Single(f => f.Name == "Russian Twist");
         await Families.RemoveAsync(twist.Id);
 
-        var cut = Render<Library>();
+        var cut = Open("exercises");
 
         var removed = cut.Find("[data-testid=removed-families]");
         Assert.Equal("Removed exercises (1)", removed.QuerySelector("summary")!.TextContent.Trim());
@@ -58,7 +85,7 @@ public class LibraryTests : AppTestContext
         var archivedCount = (await Exercises.GetAllAsync(includeArchived: true)).Count(e => e.FamilyId == hammer.Id && e.IsArchived);
         Assert.Equal(1, archivedCount);
 
-        var cut = Render<Library>();
+        var cut = Open("exercises");
 
         var row = cut.Find("[data-testid=removed-families] [data-testid=family-row]");
         Assert.Contains($"{archivedCount} archived", row.TextContent);
@@ -73,7 +100,7 @@ public class LibraryTests : AppTestContext
         var w = await Workouts.StartAsync();
         await Workouts.AddSetAsync(w.Id, used, 10, 8, false);
         await Families.RemoveAsync(hammer.Id);
-        var cut = Render<Library>();
+        var cut = Open("exercises");
         Assert.Single(cut.FindAll("[data-testid=removed-families] [data-testid=family-row]"));
         var href = cut.Find("[data-testid=removed-families] [data-testid=family-row]").GetAttribute("href")!;
         Assert.EndsWith($"library/families/{hammer.Id}", href);
@@ -85,54 +112,59 @@ public class LibraryTests : AppTestContext
 
         var restored = await Exercises.GetAsync(used);
         Assert.False(restored!.IsArchived);
-        var again = Render<Library>();
+        var again = Open("exercises");
         Assert.Empty(again.FindAll("[data-testid=removed-families]"));
         Assert.Contains(again.FindAll("[data-testid=family-row]"), r => r.TextContent.Contains("Hammer Curl"));
     }
 
-    private async Task<IRenderedComponent<Library>> RenderWithEverything()
+    private async Task SaveEverything()
     {
         await Routines.SaveAsync(new Routine { Id = Guid.NewGuid(), Name = "PPL", Days = [null] });
         var exId = ExerciseId("Barbell Bench Press");
         await Plans.SaveAsync(new WorkoutPlan { Id = Guid.NewGuid(), Name = "Live", ExerciseIds = [exId] });
         await Plans.SaveAsync(new WorkoutPlan { Id = Guid.NewGuid(), Name = "Old", ExerciseIds = [exId], IsArchived = true });
-        return Render<Library>();
     }
+
+    private static readonly (string Tab, string Row)[] Lists = [("plans", "plan-row"), ("routines", "routine-row"), ("exercises", "family-row")];
 
     [Fact]
     public async Task Library_Lists_HaveNoHandleNoRemove()
     {
-        var cut = await RenderWithEverything();
+        await SaveEverything();
 
-        foreach (var id in new[] { "plan-row", "routine-row", "family-row" })
+        foreach (var (tab, id) in Lists)
+        {
+            var cut = Open(tab);
             Assert.NotEmpty(cut.FindAll($"[data-testid={id}]"));
-        Assert.Single(cut.FindAll("[data-testid=archived-plans] [data-testid=plan-row]"));
-        Assert.Empty(cut.FindAll("[data-testid=drag-handle]"));
-        Assert.Empty(cut.FindAll("[data-testid=remove-item]"));
-        Assert.Empty(cut.FindAll("button[aria-label=Remove]"));
+            Assert.Empty(cut.FindAll("[data-testid=drag-handle]"));
+            Assert.Empty(cut.FindAll("[data-testid=remove-item]"));
+            Assert.Empty(cut.FindAll("button[aria-label=Remove]"));
+        }
+        Assert.Single(Open("plans").FindAll("[data-testid=archived-plans] [data-testid=plan-row]"));
     }
 
     [Fact]
     public async Task Library_Lists_UseSharedLook()
     {
-        var cut = await RenderWithEverything();
+        await SaveEverything();
 
-        foreach (var id in new[] { "plan-row", "routine-row", "family-row" })
-            foreach (var link in cut.FindAll($"[data-testid={id}]"))
+        foreach (var (tab, id) in Lists)
+            foreach (var link in Open(tab).FindAll($"[data-testid={id}]"))
             {
                 Assert.Contains("h-14", link.ParentElement!.ClassName);
                 Assert.Contains("rounded-2xl bg-stone-900", link.ParentElement.ParentElement!.ClassName);
             }
-        Assert.Contains(cut.FindAll("[data-testid=archived-plans] ol"), o => o.ClassName!.Contains("rounded-2xl bg-stone-900"));
+        Assert.Contains(Open("plans").FindAll("[data-testid=archived-plans] ol"), o => o.ClassName!.Contains("rounded-2xl bg-stone-900"));
     }
 
     [Fact]
     public async Task Library_Lists_HaveDividerLines()
     {
-        var cut = await RenderWithEverything();
+        await SaveEverything();
 
-        foreach (var id in new[] { "plan-row", "routine-row", "family-row" })
+        foreach (var (tab, id) in Lists)
         {
+            var cut = Open(tab);
             var rows = cut.FindAll($"[data-testid={id}]");
             Assert.NotEmpty(rows);
             foreach (var link in rows)
@@ -142,7 +174,7 @@ public class LibraryTests : AppTestContext
                 Assert.Contains("px-4", link.ParentElement.ParentElement.ClassName);
             }
         }
-        Assert.All(cut.FindAll("[data-testid=archived-plans] ol"), o => Assert.Contains("divide-y divide-stone-800", o.ClassName));
+        Assert.All(Open("plans").FindAll("[data-testid=archived-plans] ol"), o => Assert.Contains("divide-y divide-stone-800", o.ClassName));
     }
 
     [Fact]
@@ -156,7 +188,7 @@ public class LibraryTests : AppTestContext
         await Save("Now", new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31));
         await Save("Past", new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30));
 
-        var cut = Render<Library>();
+        var cut = Open("routines");
 
         var rows = cut.FindAll("[data-testid=routine-row]").Select(r => r.TextContent.Trim()).ToList();
         Assert.Equal(4, rows.Count);
@@ -172,8 +204,112 @@ public class LibraryTests : AppTestContext
     {
         var routine = await Routines.SaveAsync(new Routine { Id = Guid.NewGuid(), Name = "PPL", Days = [null] });
 
-        var cut = Render<Library>();
+        var cut = Open("routines");
 
         Assert.Equal($"routine/{routine.Id}?from=library", cut.Find("[data-testid=routine-row]").GetAttribute("href"));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("nonsense")]
+    public async Task NoRememberedTab_ShowsOnlyRoutines(string? stored)
+    {
+        await SaveEverything();
+        if (stored is not null) Stored(stored);
+
+        var cut = Open();
+
+        Assert.Equal(["Routines", "Plans", "Exercises"], cut.FindAll("[aria-pressed]").Select(b => b.TextContent));
+        Assert.Equal("Routines", Selected(cut));
+        cut.Find("[data-testid=new-routine]");
+        Assert.NotEmpty(cut.FindAll("[data-testid=routine-row]"));
+        Assert.Empty(cut.FindAll("[data-testid=new-plan], [data-testid=plan-row], [data-testid=archived-plans], [data-testid=family-row], a[href='library/families/new']"));
+    }
+
+    [Fact]
+    public async Task TappingTabs_ShowsOnlyThatList_AndRemembersIt()
+    {
+        await SaveEverything();
+        var cut = Open();
+
+        cut.Find("[data-testid=section-plans]").Click();
+
+        cut.WaitForAssertion(() => Assert.Equal("Plans", Selected(cut)));
+        cut.Find("[data-testid=new-plan]");
+        cut.Find("[data-testid=archived-plans]");
+        Assert.Empty(cut.FindAll("[data-testid=new-routine], [data-testid=routine-row], [data-testid=family-row]"));
+        Assert.EndsWith("library?tab=plans", Nav.Uri);
+        Assert.Equal([Key, "plans"], JSInterop.Invocations["localStorage.setItem"].Last().Arguments);
+
+        cut.Find("[data-testid=section-exercises]").Click();
+
+        cut.WaitForAssertion(() => Assert.Equal("Exercises", Selected(cut)));
+        cut.Find("a[href='library/families/new']");
+        Assert.NotEmpty(cut.FindAll("[data-testid=family-row]"));
+        Assert.Empty(cut.FindAll("[data-testid=new-routine], [data-testid=new-plan], [data-testid=plan-row], [data-testid=routine-row]"));
+        // Tapping does not slide, and each switch replaces the history entry (back leaves Library).
+        Assert.DoesNotContain("animate-slide", cut.Markup);
+        var entry = Assert.Single(((BunitNavigationManager)Nav).History);
+        Assert.True(entry.Options.ReplaceHistoryEntry);
+    }
+
+    [Fact]
+    public void Swipe_MovesBetweenTabs_WithSlide()
+    {
+        var cut = Open();
+
+        Swipe(cut, -100);
+        cut.WaitForAssertion(() => Assert.Equal("Plans", Selected(cut)));
+        cut.Find(".animate-slide-from-right [data-testid=new-plan]");
+
+        Swipe(cut, 100);
+        cut.WaitForAssertion(() => Assert.Equal("Routines", Selected(cut)));
+        cut.Find(".animate-slide-from-left [data-testid=new-routine]");
+    }
+
+    [Theory]
+    [InlineData("routines", "Routines", 100, 0)]
+    [InlineData("exercises", "Exercises", -100, 0)]
+    [InlineData("plans", "Plans", -49, 0)]
+    [InlineData("plans", "Plans", -100, 150)]
+    public void Swipe_PastEnd_TooShort_OrVertical_KeepsTab(string tab, string expected, double dx, double dy)
+    {
+        var cut = Open(tab);
+
+        Swipe(cut, dx, dy);
+
+        Assert.Equal(expected, Selected(cut));
+        Assert.EndsWith($"library?tab={tab}", Nav.Uri);
+    }
+
+    [Fact]
+    public void RememberedTab_IsSelected()
+    {
+        Stored("exercises");
+
+        Assert.Equal("Exercises", Selected(Open()));
+    }
+
+    [Theory]
+    [InlineData("exercises", "plans", "Plans")]
+    [InlineData("plans", "routines", "Routines")]
+    public void TabInAddress_WinsOverRememberedTab(string stored, string tab, string expected)
+    {
+        Stored(stored);
+
+        Assert.Equal(expected, Selected(Open(tab)));
+    }
+
+    [Fact]
+    public void BlockedStorage_ShowsRoutines_AndTabsStillSwitch()
+    {
+        JSInterop.Setup<string?>("localStorage.getItem", Key).SetException(new JSException("blocked"));
+        JSInterop.SetupVoid("localStorage.setItem", _ => true).SetException(new JSException("blocked"));
+        var cut = Open();
+        Assert.Equal("Routines", Selected(cut));
+
+        cut.Find("[data-testid=section-plans]").Click();
+
+        cut.WaitForAssertion(() => Assert.Equal("Plans", Selected(cut)));
     }
 }

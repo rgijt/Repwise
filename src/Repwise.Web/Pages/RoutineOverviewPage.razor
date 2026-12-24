@@ -19,14 +19,14 @@ else if (_routine is null && Id is not null)
 {
     <h1 class="mb-4 text-2xl font-bold">Routine</h1>
     <p data-testid="routine-not-found" class="text-stone-400">
-        Routine not found. See your routines in <a href="library" class="font-semibold text-accent-300 underline">Library</a>.
+        Routine not found. See your routines in <a href="library?tab=routines" class="font-semibold text-accent-300 underline">Library</a>.
     </p>
 }
 else if (_routine is null)
 {
     <h1 class="mb-4 text-2xl font-bold">Routine</h1>
     <p data-testid="no-routine" class="text-stone-400">
-        No routine is running. Create one in <a href="library" class="font-semibold text-accent-300 underline">Library</a>.
+        No routine is running. Create one in <a href="library?tab=routines" class="font-semibold text-accent-300 underline">Library</a>.
     </p>
 }
 else

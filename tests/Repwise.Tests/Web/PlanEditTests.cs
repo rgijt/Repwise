@@ -147,6 +147,7 @@ public class PlanEditTests : AppTestContext
         var active = await Saved("Chest day", "Dumbbell Fly", "Cable Chest Press");
         var old = await Plans.SaveAsync((await Saved("Old split", "Barbell Squat")) with { IsArchived = true });
 
+        Services.GetRequiredService<NavigationManager>().NavigateTo("library?tab=plans");
         var cut = Render<Library>();
 
         var rows = cut.FindAll("[data-testid=plan-row]");
