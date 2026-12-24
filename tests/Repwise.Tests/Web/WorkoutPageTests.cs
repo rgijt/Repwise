@@ -1,5 +1,6 @@
 using Bunit;
 using Repwise.Core.Storage;
+using Repwise.Web.Components;
 using Repwise.Web.Pages;
 
 namespace Repwise.Tests.Web;
@@ -128,13 +129,14 @@ public class WorkoutPageTests : AppTestContext
     }
 
     [Fact]
-    public void FirstSessionOfExercise_ShowsNoPrBadges()
+    public void FirstSessionOfExercise_BadgesOnlyASetThatBeatsTheFirst()
     {
         var cut = StartAndAdd("Barbell Bench Press");
         LogSet(cut, "60", "8");
+        Assert.Empty(cut.FindAll("[data-testid=pr-badge]"));
         LogSet(cut, "65", "8");
 
-        Assert.Empty(cut.FindAll("[data-testid=pr-badge]"));
+        Assert.Equal(["65 kg × 8"], PrSets(cut));
     }
 
     [Fact]
@@ -149,6 +151,67 @@ public class WorkoutPageTests : AppTestContext
         Assert.Single(cut.FindAll("[data-testid=pr-badge]"));
         cut.Find("[data-testid=finish-workout]").Click();
         Assert.Contains("Barbell Bench Press", cut.Find("[data-testid=summary]").TextContent);
+    }
+
+    /// <summary>The weight and reps text of each set that has a PR label.</summary>
+    private static List<string> PrSets<T>(IRenderedComponent<T> cut) where T : Microsoft.AspNetCore.Components.IComponent =>
+        cut.FindAll("[data-testid=logged-set]")
+            .Where(e => e.QuerySelector("[data-testid=pr-badge]") is not null)
+            .Select(e => e.QuerySelector("span.tabular-nums")!.TextContent.Trim())
+            .ToList();
+
+    private async Task<Guid> LogPast(int daysAgo, decimal kg, int reps)
+    {
+        var past = await Workouts.CreatePastAsync(Time.GetUtcNow().AddDays(-daysAgo));
+        await Workouts.AddSetAsync(past.Id, ExerciseId("Barbell Bench Press"), kg, reps, false);
+        return past.Id;
+    }
+
+    [Fact]
+    public async Task PrBadge_MovesToTheNewestRecord_AndReturnsWhenItIsRemoved()
+    {
+        await LogPast(3, 23, 6);
+        var cut = StartAndAdd("Barbell Bench Press");
+
+        LogSet(cut, "26", "6");
+        Assert.Equal(["26 kg × 6"], PrSets(cut));
+        LogSet(cut, "26", "8");
+        Assert.Equal(["26 kg × 8"], PrSets(cut));
+
+        cut.FindAll("[data-testid=set-menu]")[^1].Click();
+        cut.Find("[data-testid=set-remove]").Click();
+
+        Assert.Equal(["26 kg × 6"], PrSets(cut));
+    }
+
+    [Fact]
+    public async Task HeavierSetWithLowerScore_HasNoPrBadge()
+    {
+        await LogPast(3, 28, 8);
+        var cut = StartAndAdd("Barbell Bench Press");
+
+        LogSet(cut, "29", "6");
+
+        Assert.Empty(cut.FindAll("[data-testid=pr-badge]"));
+    }
+
+    [Fact]
+    public async Task IssueExample_EachWorkoutShowsTheBadgeItEarned()
+    {
+        // Oldest first; the dates only need to keep the issue's order.
+        var history = new (decimal Kg, int Reps, bool Pr)[]
+        {
+            (23, 6, false), (26, 6, true), (11, 8, false), (26, 8, true),
+            (26, 6, false), (26, 8, false), (28, 8, true), (32, 8, true),
+        };
+        var ids = new List<Guid>();
+        for (var i = 0; i < history.Length; i++)
+            ids.Add(await LogPast(history.Length - i, history[i].Kg, history[i].Reps));
+
+        var badges = ids.Select(id => Render<WorkoutEditor>(p => p.Add(x => x.WorkoutId, id))
+            .FindAll("[data-testid=pr-badge]").Count);
+
+        Assert.Equal(history.Select(h => h.Pr ? 1 : 0), badges);
     }
 
     [Fact]

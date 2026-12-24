@@ -54,7 +54,7 @@
             {
                 var set = Sets[i];
                 var number = i + 1;
-                var isPr = _prSets.Contains(set.Id);
+                var isPr = set.Id == _prSetId;
                 <li @key="set.Id">
                     @if (_editingId == set.Id)
                     {
@@ -143,15 +143,12 @@
 
     private Guid? _editingId;
     private Guid? _menuId;
-    private HashSet<Guid> _prSets = [];
+    private Guid? _prSetId;
 
     protected override void OnParametersSet()
     {
-        // Same rule as ExerciseProgress (summary, Progress page): a set is a PR when it beats
-        // earlier workouts. Sets from today don't count against each other.
-        _prSets = Sets.Where(set => PersonalRecords.Detect(Exercise.ProgressionType, EarlierWorkingSets, set) != PrKind.None)
-            .Select(set => set.Id)
-            .ToHashSet();
+        // At most one badge, on the newest record; same rule as the routine overview.
+        _prSetId = PersonalRecords.NewestRecord(Exercise.ProgressionType, EarlierWorkingSets, Sets)?.Id;
     }
 
     private async Task Update(WorkoutSet set, LoggedValues v)

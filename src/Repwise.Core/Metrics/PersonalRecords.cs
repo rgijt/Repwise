@@ -40,6 +40,46 @@ public static class PersonalRecords
         };
     }
 
+    /// <summary>
+    /// The one set to label as PR, on the workout screen and in the routine overview: the newest of
+    /// <paramref name="orderedSets"/> (oldest first, one exercise) that is strictly better than every set before it,
+    /// both <paramref name="earlierSets"/> and the ones preceding it in <paramref name="orderedSets"/>.
+    /// Warm-ups and deleted sets are ignored; a set with nothing to compare against is not a record.
+    /// Null when none qualifies.
+    /// </summary>
+    public static WorkoutSet? NewestRecord(ProgressionType type, IEnumerable<WorkoutSet> earlierSets, IEnumerable<WorkoutSet> orderedSets)
+    {
+        var previous = earlierSets.Where(Comparable).ToList();
+        WorkoutSet? record = null;
+        foreach (var set in orderedSets.Where(Comparable))
+        {
+            if (BeatsAll(type, previous, set)) record = set;
+            previous.Add(set);
+        }
+        return record;
+
+        static bool Comparable(WorkoutSet s) => !s.IsWarmup && s.DeletedAt is null;
+    }
+
+    /// <summary>
+    /// Weighted: higher set score. Assisted: less assistance, or the same with more reps.
+    /// Bodyweight: unweighted sets by reps and weighted sets by score, each only against its own kind.
+    /// </summary>
+    private static bool BeatsAll(ProgressionType type, List<WorkoutSet> previous, WorkoutSet c)
+    {
+        var rivals = type == ProgressionType.Bodyweight
+            ? previous.Where(s => (s.WeightKg == 0) == (c.WeightKg == 0)).ToList()
+            : previous;
+        if (rivals.Count == 0) return false;
+
+        return type switch
+        {
+            ProgressionType.Assisted => rivals.All(s => c.WeightKg < s.WeightKg || (c.WeightKg == s.WeightKg && c.Reps > s.Reps)),
+            ProgressionType.Bodyweight when c.WeightKg == 0 => rivals.All(s => c.Reps > s.Reps),
+            _ => rivals.All(s => SetScore.Calculate(c.WeightKg, c.Reps) > SetScore.Calculate(s.WeightKg, s.Reps)),
+        };
+    }
+
     private static PrKind Weighted(List<WorkoutSet> earlier, WorkoutSet c)
     {
         if (earlier.Count == 0) return PrKind.None;
