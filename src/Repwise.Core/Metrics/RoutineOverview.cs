@@ -8,8 +8,8 @@ namespace Repwise.Core.Metrics;
 public sealed record RoutineWorkout(Workout Workout, int WorkingSets, IReadOnlyList<string> ExerciseNames, RoutineDay? Day, bool IsOffPlan);
 
 /// <summary>
-/// A working set during a routine. <see cref="IsPr"/> marks the exercise's best set within the routine,
-/// when it beats the best set from before the routine started.
+/// A working set during a routine. <see cref="IsPr"/> marks the exercise's newest record within the routine
+/// (see <see cref="PersonalRecords.NewestRecord"/>).
 /// </summary>
 public sealed record RoutineSet(WorkoutSet Set, DateOnly Date, bool IsPr);
 
@@ -84,8 +84,8 @@ public static class RoutineOverview
     }
 
     /// <summary>
-    /// Working sets per exercise, newest first. The routine's best set (ties: earliest) is the PR when it is strictly
-    /// better than the best working set from before the start date; no earlier set means no PR.
+    /// Working sets per exercise, newest first. The PR is the newest set within the routine that beat every set
+    /// before it, including those from before the start date.
     /// </summary>
     private static List<RoutineExercise> ExercisesOf(Period? range, IReadOnlyList<Workout> allWorkouts, List<Workout> inRoutine,
         ILookup<Guid, WorkoutSet> setsByWorkout, IReadOnlyDictionary<Guid, Exercise> exercises, TimeZoneInfo timeZone)
@@ -110,30 +110,13 @@ public static class RoutineOverview
             .Select(g =>
             {
                 var exercise = exercises[g.Key];
-                var pr = PrOf(exercise.ProgressionType, earlierByExercise[g.Key].ToList(), g.Select(x => x.Set).ToList());
+                var pr = PersonalRecords.NewestRecord(exercise.ProgressionType, earlierByExercise[g.Key], g.Select(x => x.Set));
                 var newestFirst = g.Reverse().Select(x => new RoutineSet(x.Set, x.Date, ReferenceEquals(x.Set, pr))).ToList();
                 return (Exercise: new RoutineExercise(exercise, newestFirst), LastIndex: chronological.FindLastIndex(x => x.Set.ExerciseId == g.Key));
             })
             .OrderByDescending(x => x.LastIndex)
             .Select(x => x.Exercise)
             .ToList();
-    }
-
-    /// <summary>
-    /// The routine's PR set: its best set when strictly better than the earlier best; null without earlier sets.
-    /// Bodyweight sets are only compared like for like (with or without added weight), so an unweighted set
-    /// never "beats" a weighted one or the other way round.
-    /// </summary>
-    private static WorkoutSet? PrOf(ProgressionType type, List<WorkoutSet> earlier, List<WorkoutSet> inRoutine)
-    {
-        if (earlier.Count == 0) return null;
-        var earlierBest = BestSet.Pick(type, earlier);
-        var candidates = type == ProgressionType.Bodyweight
-            ? inRoutine.Where(s => (s.WeightKg == 0) == (earlierBest.WeightKg == 0)).ToList()
-            : inRoutine;
-        if (candidates.Count == 0) return null;
-        var best = BestSet.Pick(type, candidates);
-        return ReferenceEquals(BestSet.Pick(type, [earlierBest, best]), best) ? best : null;
     }
 
     /// <summary>

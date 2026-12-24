@@ -2,7 +2,7 @@ using Repwise.Core.Domain;
 
 namespace Repwise.Core.Metrics;
 
-/// <summary>Which working set is the best one, per progression type. Shared by the Progress tab and the routine overview.</summary>
+/// <summary>Which working set is the best one, per progression type. Used for exercise progress.</summary>
 public static class BestSet
 {
     /// <summary>

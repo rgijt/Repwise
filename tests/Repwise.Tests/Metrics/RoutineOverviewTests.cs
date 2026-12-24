@@ -267,16 +267,16 @@ public class RoutineOverviewTests
     }
 
     [Fact]
-    public void Pr_SetJustAfterMidnightOnStartDate_IsNotEarlier()
+    public void Pr_SetJustAfterMidnightOnStartDate_IsBaselineForLaterRecord()
     {
         Log(Cet(12, 14, 0, 30), sets: [("Barbell Bench Press", 80, 8, false)]);
         Log(At(D(12, 15)), sets: [("Barbell Bench Press", 80, 9, false)]);
 
-        Assert.Null(Build(Ppl()).Exercises.Single().Pr);
+        Assert.Equal("80x9", Kg(Build(Ppl()).Exercises.Single().Pr!));
     }
 
     [Fact]
-    public void Pr_Tie_EarliestRoutineSetIsCandidate()
+    public void Pr_Tie_EarliestRoutineSetIsTheRecord()
     {
         Log(At(D(12, 1)), sets: [("Barbell Bench Press", 70, 8, false)]);
         Log(At(D(12, 14)), sets: [("Barbell Bench Press", 80, 8, false)]);
@@ -322,6 +322,43 @@ public class RoutineOverviewTests
         Log(At(D(12, 15)), sets: [("Pull-Up", 0, 12, false), ("Pull-Up", 25, 8, false)]);
 
         Assert.Equal("25x8", Kg(Build(Ppl()).Exercises.Single().Pr!));
+    }
+
+    /// <summary>Issue #8: the routine runs 1 Jan - 1 Mar 2026, today is 2 Mar, one workout per set.</summary>
+    [Fact]
+    public void Pr_IssueExample_OnlyNewestRecordInRoutineIsMarked()
+    {
+        foreach (var (date, kg, reps) in new[]
+        {
+            (new DateOnly(2025, 12, 26), 23, 6), (new DateOnly(2026, 1, 28), 26, 6), (new DateOnly(2026, 2, 2), 11, 8),
+            (new DateOnly(2026, 2, 3), 26, 8), (new DateOnly(2026, 2, 7), 26, 6), (new DateOnly(2026, 2, 13), 26, 8),
+            (new DateOnly(2026, 2, 19), 28, 8), (new DateOnly(2026, 3, 2), 32, 8),
+        })
+            Log(At(date), sets: [("Barbell Bench Press", kg, reps, false)]);
+        var routine = Ppl(start: new DateOnly(2026, 1, 1), end: new DateOnly(2026, 3, 1));
+
+        var report = RoutineOverview.Build(routine, Plans, _workouts, _sets, Exercises, new DateOnly(2026, 3, 2), Amsterdam);
+
+        var pr = report.Exercises.Single().Pr!;
+        Assert.Equal(("28x8", new DateOnly(2026, 2, 19)), (Kg(pr), pr.Date));
+    }
+
+    [Fact]
+    public void Pr_ExerciseFirstDoneDuringRoutine_LaterRecordCounts()
+    {
+        Log(At(D(12, 15)), sets: [("Barbell Bench Press", 26, 6, false)]);
+        Log(At(D(12, 16)), sets: [("Barbell Bench Press", 26, 8, false)]);
+
+        Assert.Equal("26x8", Kg(Build(Ppl()).Exercises.Single().Pr!));
+    }
+
+    [Fact]
+    public void Pr_RecordsOnTwoExercises_BothCounted()
+    {
+        Log(At(D(12, 15)), sets: [("Barbell Bench Press", 80, 8, false), ("Barbell Squat", 100, 5, false)]);
+        Log(At(D(12, 16)), sets: [("Barbell Bench Press", 85, 8, false), ("Barbell Squat", 110, 5, false)]);
+
+        Assert.Equal(2, Build(Ppl()).Exercises.Count(e => e.Pr is not null));
     }
 
     [Fact]

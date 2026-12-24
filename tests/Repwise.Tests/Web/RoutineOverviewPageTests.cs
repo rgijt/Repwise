@@ -273,7 +273,7 @@ public class RoutineOverviewPageTests : AppTestContext
         var routine = await Routine();
         await Log(D(12, 10), _chest, ("Barbell Bench Press", 80, 8));
         await Log(D(12, 17), _chest, ("Barbell Bench Press", 80, 8), ("Barbell Bench Press", 85, 8), ("Barbell Squat", 100, 5));
-        await Log(D(12, 18), _legs, ("Barbell Squat", 110, 5), ("Barbell Squat", 100, 5));
+        await Log(D(12, 18), _legs, ("Barbell Squat", 90, 5), ("Barbell Squat", 100, 5));
 
         var cut = Open(routine, "?tab=exercises");
         Assert.Equal(5, cut.FindAll("[data-testid=routine-set]").Count);
@@ -493,12 +493,33 @@ public class RoutineOverviewPageTests : AppTestContext
     }
 
     [Fact]
-    public async Task Exercises_NoEarlierBest_NoBadge()
+    public async Task Exercises_FirstDoneInRoutine_BadgesOnlyTheLaterRecord()
     {
         var routine = await Routine();
         await Log(D(12, 17), _chest, ("Barbell Bench Press", 80, 8), ("Barbell Bench Press", 85, 8));
 
-        Assert.Empty(Open(routine, "?tab=exercises").FindAll("[data-testid=pr-badge]"));
+        var sets = Open(routine, "?tab=exercises").FindAll("[data-testid=routine-set]");
+
+        Assert.Equal([true, false], sets.Select(e => e.QuerySelector("[data-testid=pr-badge]") is not null));
+        Assert.Contains("85 kg × 8", sets[0].TextContent);
+    }
+
+    [Fact]
+    public async Task IssueExample_CountsOnePr_AndListsOnlyThatSet()
+    {
+        using var _ = new CultureScope("en-GB");
+        // The clock cannot go back to 2 Mar; the routine has ended by "today", so the range is the same.
+        var routine = await Routine(start: D(1, 1), end: D(3, 1));
+        foreach (var (date, kg, reps) in new (DateOnly, decimal, int)[]
+        {
+            (D(12, 26, 2025), 23, 6), (D(1, 28), 26, 6), (D(2, 2), 11, 8), (D(2, 3), 26, 8),
+            (D(2, 7), 26, 6), (D(2, 13), 26, 8), (D(2, 19), 28, 8), (D(3, 2), 32, 8),
+        })
+            await Log(date, _chest, ("Barbell Bench Press", kg, reps));
+
+        Assert.Equal("1", Open(routine).Find("[data-testid=count-prs] [data-testid=count]").TextContent.Trim());
+        var set = Assert.Single(Open(routine, "?tab=exercises&view=prs").FindAll("[data-testid=routine-set]"));
+        Assert.Equal("Thu 19 Feb · 28 kg × 8", set.QuerySelector("[data-testid=set-text]")!.TextContent.Trim());
     }
 
     [Fact]
