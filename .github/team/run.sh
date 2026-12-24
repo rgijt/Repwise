@@ -40,11 +40,15 @@ set_state() {
   gh api -X POST "repos/$REPO/issues/$ISSUE/labels" -f "labels[]=team:$1" > /dev/null
 }
 
+issue_body() { # the issue description, with CRLF from the web editor made LF
+  gh api "repos/$REPO/issues/$ISSUE" --jq '.body // ""' | tr -d '\r'
+}
+
 latest_spec() { # field: body or created_at
   if [ "$1" = body ]; then
     local body
-    body=$(gh api "repos/$REPO/issues/$ISSUE" --jq '.body // ""')
-    if [[ "$body" == "$BODY_MARK"* ]]; then printf '%s\n' "$body"; return; fi
+    body=$(issue_body)
+    if grep -qE '^<!-- team-spec v[0-9]+ -->$' <<< "$body"; then printf '%s\n' "$body"; return; fi
   fi
   # created_at, or an issue from before SpecBot: the newest comment that starts with SPEC_MARK
   comments "$ISSUE" ".[] | select(.user.login == \"$BOT\" and (.body | startswith(\"$SPEC_MARK\"))) | .$1 | @base64" \
@@ -53,6 +57,18 @@ latest_spec() { # field: body or created_at
 
 owner_comments() { # number
   comments "$1" ".[] | select(.user.login == \"$APPROVER\") | \"### \(.created_at)\n\(.body)\n\""
+}
+
+last_bot_mark() { # "questions" or "spec": which kind of team comment is newest, empty if none
+  comments "$ISSUE" ".[] | select(.user.login == \"$BOT\") | .body
+    | if startswith(\"$QUESTIONS_MARK\") then \"questions\" elif startswith(\"$SPEC_MARK\") then \"spec\" else empty end" \
+    | tail -n 1
+}
+
+open_questions() { # labels before this run: the newest questions comment, only while that round is open
+  grep -qx 'team:questions' <<< "$1" || return 0
+  comments "$ISSUE" ".[] | select(.user.login == \"$BOT\" and (.body | startswith(\"$QUESTIONS_MARK\"))) | .body | @base64" \
+    | tail -n 1 | base64 -d
 }
 
 pr_number() {
@@ -69,7 +85,7 @@ original_request() { # body file: the owner's original text, kept verbatim acros
 
 spec_version() { # body file: N from "<!-- team-spec vN -->", else 0
   local n
-  n=$(head -n 1 "$1" | sed -nE 's/^<!-- team-spec v([0-9]+) -->$/\1/p')
+  n=$(sed -nE 's/^<!-- team-spec v([0-9]+) -->$/\1/p' "$1" | head -n 1)
   echo "${n:-0}"
 }
 
@@ -169,14 +185,14 @@ route() {
 }
 
 spec() {
-  local status v
+  local status v labels
+  labels=$(gh api "repos/$REPO/issues/$ISSUE" --jq '.labels[].name')
   set_state working
-  gh api "repos/$REPO/issues/$ISSUE" --jq '.body // ""' > "$W/body.md"
+  issue_body > "$W/body.md"
   { printf '# %s\n\n' "$(gh api "repos/$REPO/issues/$ISSUE" --jq .title)"; original_request "$W/body.md"; } > "$W/issue.md"
   owner_comments "$ISSUE" > "$W/owner-comments.md"
   if [ "$(spec_version "$W/body.md")" -gt 0 ]; then cp "$W/body.md" "$W/previous-spec.md"; else : > "$W/previous-spec.md"; fi
-  comments "$ISSUE" ".[] | select(.user.login == \"$BOT\" and (.body | startswith(\"$QUESTIONS_MARK\"))) | .body | @base64" \
-    | tail -n 1 | base64 -d > "$W/questions.md"
+  open_questions "$labels" > "$W/questions.md"
   {
     gh issue list --repo "$REPO" --state all --limit 300 --json number,title,state \
       --jq ".[] | select(.number != $ISSUE) | \"#\(.number) [issue \(.state)] \(.title)\""
@@ -343,8 +359,14 @@ failed() {
   if [ "$(git branch --show-current)" = "$BRANCH" ]; then commit_push "Unfinished work for #$ISSUE" || true; fi
   echo "@$APPROVER, this run stopped with an error, for example a usage limit or a failed install. [See the log]($RUN_URL). Comment **retry** to continue." > "$W/m.md"
   say "$ISSUE" "$W/m.md"
-  # A failed revision goes back to your review only through a new spec version.
-  if [ "$MODE" = spec ] && [ -n "$(latest_spec created_at)" ]; then set_state your-review; else set_state stuck; fi
+  # A failed spec run goes back to where it was: open questions, or the last spec version.
+  local mark=''
+  [ "$MODE" != spec ] || mark=$(last_bot_mark)
+  case "$mark" in
+    questions) set_state questions ;;
+    spec) set_state your-review ;;
+    *) set_state stuck ;;
+  esac
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then "$1"; fi

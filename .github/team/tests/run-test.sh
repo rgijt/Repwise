@@ -56,6 +56,7 @@ gh() {
   local path='' filter='.' a prev=''
   if [ "$1" = issue ] && [ "$2" = comment ]; then echo "comment" >> said.log; return 0; fi
   for a in "$@"; do
+    [[ "$a" == 'labels[]='* ]] && echo "${a#labels[]=}" >> labels.log
     [[ "$a" == repos/* ]] && path=$a
     [ "$prev" = --jq ] && filter=$a
     prev=$a
@@ -124,6 +125,51 @@ printf '**STATUS: SPEC**\n## 1.\n' > s1.md; printf '\nSTATUS: QUESTIONS\n1. x\n'
 check "spec_status: SPEC in bold" "SPEC" "$(spec_status s1.md)"
 check "spec_status: QUESTIONS after blank line" "QUESTIONS" "$(spec_status s2.md)"
 spec_status s3.md > /dev/null; check "spec_status: no status fails" "1" "$?"
+
+# ---------- review fixes ----------
+
+# CRLF from the GitHub web editor
+issue_json "team" "$(printf '<!-- team-spec v3 -->\r\n\r\n## 1. x\r\n\r\n<details><summary>Original request</summary>\r\n\r\n%s\r\nkeep me\r\n%s\r\n\r\n</details>' "$ORIG_START" "$ORIG_END")"
+issue_body > crlf.md
+check "issue_body: CRLF stripped, version kept" "3" "$(spec_version crlf.md)"
+check "issue_body: CRLF stripped, original kept" "keep me" "$(original_request crlf.md)"
+
+# owner added a note above the marker
+issue_json "team" "Note from owner
+<!-- team-spec v2 -->
+
+## 1. x"
+comments_json "$BOT" 2026-12-24T10:00:00Z "$SPEC_MARK
+@owner, spec v2 is in the issue description."
+check "latest_spec body: marker not on first line" "Note from owner
+<!-- team-spec v2 -->
+
+## 1. x" "$(latest_spec body)"
+issue_body > note.md
+check "spec_version: marker not on first line" "2" "$(spec_version note.md)"
+
+# a failed questions round goes back to questions, not to your-review
+MODE=spec RUN_URL=u
+comments_json "$BOT" 2026-12-24T10:00:00Z "$SPEC_MARK
+spec v1 ready" "$BOT" 2026-12-24T11:00:00Z "$QUESTIONS_MARK
+1. Which?"
+rm -f labels.log; failed > /dev/null 2>&1
+check "failed: during questions round keeps questions" "team:questions" "$(cat labels.log)"
+comments_json "$BOT" 2026-12-24T10:00:00Z "$QUESTIONS_MARK
+1. Which?" "$BOT" 2026-12-24T11:00:00Z "$SPEC_MARK
+spec v1 ready"
+rm -f labels.log; failed > /dev/null 2>&1
+check "failed: revision after spec goes to your-review" "team:your-review" "$(cat labels.log)"
+comments_json
+rm -f labels.log; failed > /dev/null 2>&1
+check "failed: first spec run goes to stuck" "team:stuck" "$(cat labels.log)"
+
+# old questions are only passed while they are open
+comments_json "$BOT" 2026-12-24T11:00:00Z "$QUESTIONS_MARK
+1. Which?"
+check "open_questions: open while labelled" "$QUESTIONS_MARK
+1. Which?" "$(open_questions "team:questions")"
+check "open_questions: closed round passes nothing" "" "$(open_questions "team:your-review")"
 
 echo
 if [ "$FAILS" -eq 0 ]; then echo "All tests passed"; else echo "$FAILS failed"; exit 1; fi
