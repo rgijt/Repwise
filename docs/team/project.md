@@ -13,7 +13,7 @@ A workout logger used on the phone **during** a workout. It answers three questi
 - **Workout** (`/`): today's card from the active routine, start a workout, log sets with prefilled values, focus view, workout timer, edit or remove exercises, summary.
 - **Routines and plans** (`/routine`, `/library/routines`, `/library/plans`): weekly routine with day strip and upcoming days, routine overview with Exercises, Muscles and History tabs.
 - **History** (`/history`): past workouts, workout detail and editing.
-- **Progression** (`/progression`): three sections, History (same list as `/history`), Exercises (every exercise with search and muscle filter) and Muscles (sets and strength per muscle group for all time, this week, last week, past 4 weeks or a custom range). The last section is remembered in `localStorage` (not in the backup).
+- **Progression** (`/progression`): three sections, History (same list as `/history`), Exercises (every exercise with search and muscle filter) and Muscles (sets and strength per muscle group). Swipe sideways or tap to switch. One time filter (all time, this week, last week, past 4 weeks or a custom range) applies to all three and is not stored. The last section is remembered in `localStorage` (not in the backup).
 - **Exercise pages** (`/exercises/{id}`): per-exercise progress chart, best sets and personal records, logging page per exercise. `/exercises` redirects to Progression.
 - **Library** (`/library`): the lists of plans, routines and exercise families, with buttons to add new ones.
 - **Muscle counts**: sets per muscle in the workout summary, a routine's Muscles view and Progression; compound lifts count toward secondary muscles.

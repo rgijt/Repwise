@@ -8,8 +8,21 @@ public sealed record Period(DateOnly Start, DateOnly End)
     public bool Contains(DateOnly date) => date >= Start && date <= End;
 }
 
+/// <summary>The time filters offered on Progression.</summary>
+public enum PeriodChoice { AllTime, ThisWeek, LastWeek, FourWeeks, Custom }
+
 public static class Periods
 {
+    /// <summary>The dates of <paramref name="choice"/>. The custom dates only count for Custom, in either order.</summary>
+    public static Period For(PeriodChoice choice, DateOnly today, DateOnly customFrom, DateOnly customTo) => choice switch
+    {
+        PeriodChoice.ThisWeek => ThisWeek(today),
+        PeriodChoice.LastWeek => LastWeek(today),
+        PeriodChoice.FourWeeks => LastFourWeeks(today),
+        PeriodChoice.Custom => customFrom <= customTo ? new(customFrom, customTo) : new(customTo, customFrom),
+        _ => AllTime,
+    };
+
     /// <summary>Monday..Sunday containing <paramref name="today"/>.</summary>
     public static Period ThisWeek(DateOnly today)
     {

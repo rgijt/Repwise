@@ -18,7 +18,7 @@
     <section class="mb-4 space-y-3 rounded-2xl bg-stone-900 p-4">
         <label class="block">
             <span class="text-xs font-medium uppercase tracking-wide text-stone-400">When was it?</span>
-            <input data-testid="past-date" type="datetime-local" @bind="_pastDate"
+            <input data-testid="past-date" type="datetime-local" @bind="_pastDate" @ontouchstart:stopPropagation="true"
                    class="mt-1 h-12 w-full rounded-xl border border-stone-700 bg-stone-800 px-3 text-base [color-scheme:dark]" />
         </label>
         <div class="flex gap-2">
@@ -38,10 +38,14 @@ else if (_rows.Count == 0)
 {
     <p class="text-stone-400">No workouts yet. Start one on the Workout tab.</p>
 }
+else if (!Shown().Any())
+{
+    <p data-testid="history-none" class="text-stone-400">No workouts in this period.</p>
+}
 else
 {
     <ul class="space-y-2">
-        @foreach (var row in _rows)
+        @foreach (var row in Shown())
         {
             <li>
                 <a data-testid="history-row" href="history/@row.Workout.Id"
@@ -68,11 +72,17 @@ else
     /// <summary>Page heading; null inside another page, which has its own.</summary>
     [Parameter] public string? Title { get; set; }
 
+    /// <summary>Only workouts started on these local dates; null shows all.</summary>
+    [Parameter] public Period? Period { get; set; }
+
     private sealed record Row(Workout Workout, int SetCount, List<string> Names);
 
     private List<Row>? _rows;
     private bool _addingPast;
     private DateTime _pastDate;
+
+    private IEnumerable<Row> Shown() => _rows!
+        .Where(r => Period is null || Period.Contains(Periods.LocalDate(r.Workout.StartedAt, TimeZoneInfo.Local)));
 
     protected override async Task OnInitializedAsync()
     {
