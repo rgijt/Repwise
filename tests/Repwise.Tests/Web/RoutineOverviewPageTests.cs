@@ -66,7 +66,7 @@ public class RoutineOverviewPageTests : AppTestContext
 
         Assert.Equal("PPL", cut.Find("h1").TextContent.Trim());
         Assert.Equal("Active · Day 2 of 3", Text(cut, "routine-status"));
-        Assert.Equal($"settings/routines/{routine.Id}?from=overview", cut.Find("[data-testid=routine-edit]").GetAttribute("href"));
+        Assert.Equal($"library/routines/{routine.Id}?from=overview", cut.Find("[data-testid=routine-edit]").GetAttribute("href"));
     }
 
     [Fact]
@@ -115,7 +115,7 @@ public class RoutineOverviewPageTests : AppTestContext
     public void BareRoute_NoRoutine_ShowsNoRoutine()
     {
         var cut = Open();
-        Assert.Equal("settings", cut.Find("[data-testid=no-routine] a").GetAttribute("href"));
+        Assert.Equal("library", cut.Find("[data-testid=no-routine] a").GetAttribute("href"));
     }
 
     [Fact]
@@ -126,7 +126,7 @@ public class RoutineOverviewPageTests : AppTestContext
         var cut = Open(routine);
 
         Assert.StartsWith("Routine not found.", Text(cut, "routine-not-found"));
-        Assert.Equal("settings", cut.Find("[data-testid=routine-not-found] a").GetAttribute("href"));
+        Assert.Equal("library", cut.Find("[data-testid=routine-not-found] a").GetAttribute("href"));
     }
 
     [Fact]
@@ -469,16 +469,16 @@ public class RoutineOverviewPageTests : AppTestContext
     }
 
     [Fact]
-    public async Task BackLink_FromSettings_GoesToSettings_AndTabsKeepIt()
+    public async Task BackLink_FromLibrary_GoesToLibrary_AndTabsKeepIt()
     {
         var routine = await Routine();
 
-        var cut = Open(routine, "?from=settings");
+        var cut = Open(routine, "?from=library");
 
         var back = cut.Find("[data-testid=overview-back]");
-        Assert.Equal("settings", back.GetAttribute("href"));
-        Assert.Equal("‹ Settings", back.TextContent.Trim());
-        Assert.All(cut.FindAll("[data-testid=home-link]"), a => Assert.Contains("&from=settings", a.GetAttribute("href")));
+        Assert.Equal("library", back.GetAttribute("href"));
+        Assert.Equal("‹ Library", back.TextContent.Trim());
+        Assert.All(cut.FindAll("[data-testid=home-link]"), a => Assert.Contains("&from=library", a.GetAttribute("href")));
     }
 
     [Fact]
@@ -585,8 +585,8 @@ public class RoutineOverviewPageTests : AppTestContext
         Assert.Equal("‹ Overview", back.TextContent.Trim());
         Assert.Equal($"routine/{routine.Id}", back.GetAttribute("href"));
 
-        var fromSettings = Open(routine, "?tab=history&from=settings");
-        Assert.Equal($"routine/{routine.Id}?from=settings", fromSettings.Find("[data-testid=overview-back]").GetAttribute("href"));
+        var fromLibrary = Open(routine, "?tab=history&from=library");
+        Assert.Equal($"routine/{routine.Id}?from=library", fromLibrary.Find("[data-testid=overview-back]").GetAttribute("href"));
     }
 
     [Fact]
@@ -749,8 +749,8 @@ public class RoutineOverviewPageTests : AppTestContext
         var routine = await Routine();
 
         Assert.Equal($"routine/{routine.Id}?tab=upcoming", Open(routine).Find("[data-testid=next-days]").GetAttribute("href"));
-        Assert.Equal($"routine/{routine.Id}?tab=upcoming&from=settings",
-            Open(routine, "?from=settings").Find("[data-testid=next-days]").GetAttribute("href"));
+        Assert.Equal($"routine/{routine.Id}?tab=upcoming&from=library",
+            Open(routine, "?from=library").Find("[data-testid=next-days]").GetAttribute("href"));
     }
 
     [Fact]

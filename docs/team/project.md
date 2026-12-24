@@ -11,11 +11,12 @@ A workout logger used on the phone **during** a workout. It answers three questi
 ## Features that work today
 
 - **Workout** (`/`): today's card from the active routine, start a workout, log sets with prefilled values, focus view, workout timer, edit or remove exercises, summary.
-- **Routines and plans** (`/routine`, `/settings/routines`, `/settings/plans`): weekly routine with day strip and upcoming days, routine overview with Exercises, Muscles and History tabs.
+- **Routines and plans** (`/routine`, `/library/routines`, `/library/plans`): weekly routine with day strip and upcoming days, routine overview with Exercises, Muscles and History tabs.
 - **History** (`/history`): past workouts, workout detail and editing.
 - **Exercises** (`/exercises`): per-exercise progress chart, best sets and personal records, logging page per exercise.
-- **Muscles** (`/muscles`): sets per muscle per period, body figure, untrained muscles flagged; compound lifts count toward secondary muscles.
-- **Exercise library** (`/settings/exercises`, `/settings/families`): seeded catalogue of exercise families with variations, equipment, attachments, single arm.
+- **Library** (`/library`): the lists of plans, routines and exercise families, with buttons to add new ones.
+- **Muscle counts**: sets per muscle in the workout summary and a routine's Muscles view; compound lifts count toward secondary muscles.
+- **Exercise library** (`/library/exercises`, `/library/families`): seeded catalogue of exercise families with variations, equipment, attachments, single arm.
 - **Backup** (Settings): export and import a JSON backup (schema version 4).
 
 ## Stack and folders
@@ -38,10 +39,10 @@ A workout logger used on the phone **during** a workout. It answers three questi
 
 ## Visual direction
 
-- Dark UI on Tailwind `stone` greys (e.g. `bg-stone-900`, `text-stone-400`), bottom tab bar with five tabs: Workout, History, Exercises, Muscles, Settings.
+- Dark UI on Tailwind `stone` greys (e.g. `bg-stone-900`, `text-stone-400`), bottom tab bar with five tabs: Workout, History, Exercises, Library, Settings.
 - Accent colour **Ember** (orange): `accent-200` to `accent-500`, defined in `Styles/app.css` under `@theme`. Text on `accent-400` uses `stone-950`.
 - System font stack (Tailwind default). Short slide animations (`animate-slide-*`).
-- Shared components to reuse: `ItemList` (lists in plans, routines, variations, settings), `ExercisePicker`, `SetLogger`, `RoutineDayStrip`, `LineChart`, `BodyFigure`, `MuscleGroupFilter`.
+- Shared components to reuse: `ItemList` (lists in plans, routines, variations, library), `ExercisePicker`, `SetLogger`, `RoutineDayStrip`, `LineChart`, `BodyFigure`, `MuscleGroupFilter`.
 - Touch targets at least 44 px, one-handed use mid-workout.
 
 ## Conventions

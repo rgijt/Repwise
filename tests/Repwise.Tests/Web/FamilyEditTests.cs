@@ -56,7 +56,7 @@ public class FamilyEditTests : AppTestContext
         MuscleTarget[] expected = [new(Muscle.Biceps, 1.0m), new(Muscle.Forearms, 0.5m)];
         Assert.Equal(expected, family.Targets);
         Assert.All(vars, v => Assert.Equal(expected, v.Targets));
-        Assert.EndsWith("settings", Uri);
+        Assert.EndsWith("library", Uri);
     }
 
     [Fact]
@@ -83,7 +83,7 @@ public class FamilyEditTests : AppTestContext
         Assert.Equal("Hanging Knee Raise", only.Name);
         Assert.Equal(Equipment.Bodyweight, only.Equipment);
         Assert.Equal(ProgressionType.Bodyweight, only.ProgressionType);
-        Assert.EndsWith("settings", Uri);
+        Assert.EndsWith("library", Uri);
     }
 
     [Fact]
@@ -281,7 +281,7 @@ public class FamilyEditTests : AppTestContext
 
         Assert.Equal("Pick at least one primary muscle.", cut.Find("[data-testid=fam-error]").TextContent);
         Assert.DoesNotContain(await Families.GetAllAsync(), f => f.Name == "Half Thing");
-        Assert.DoesNotContain("settings", Uri.Replace("http://localhost/", ""));
+        Assert.DoesNotContain("library", Uri.Replace("http://localhost/", ""));
     }
 
     [Fact]
@@ -316,7 +316,7 @@ public class FamilyEditTests : AppTestContext
         Assert.All(before, id => Assert.Contains(after, v => v.Id == id));
         Assert.Contains(after, v => v.Name == "Kettlebell Hammer Curl" && v.Equipment == Equipment.Kettlebell);
         Assert.False((await Families.GetAsync(fam.Id))!.IsCustom);
-        Assert.EndsWith("settings", Uri);
+        Assert.EndsWith("library", Uri);
     }
 
     [Fact]
@@ -355,7 +355,7 @@ public class FamilyEditTests : AppTestContext
     }
 
     [Fact]
-    public async Task RemoveFamily_NeedsTwoTaps_ThenReturnsToSettings()
+    public async Task RemoveFamily_NeedsTwoTaps_ThenReturnsToLibrary()
     {
         var fam = await Hammer();
         var cut = Render<FamilyEdit>(p => p.Add(x => x.Id, fam.Id));
@@ -368,7 +368,7 @@ public class FamilyEditTests : AppTestContext
         cut.Find("[data-testid=remove-family]").Click();
 
         Assert.Null(await Families.GetAsync(fam.Id));
-        Assert.EndsWith("settings", Uri);
+        Assert.EndsWith("library", Uri);
     }
 
     [Fact]
@@ -480,14 +480,14 @@ public class FamilyEditTests : AppTestContext
 
         Render<ExerciseEdit>(p => p.Add(x => x.Id, id));
 
-        Assert.EndsWith($"settings/families/{fam.Id}", Uri);
+        Assert.EndsWith($"library/families/{fam.Id}", Uri);
     }
 
     [Fact]
     public void OldRoute_New_RedirectsToNewFamily()
     {
         Render<ExerciseEdit>();
-        Assert.EndsWith("settings/families/new", Uri);
+        Assert.EndsWith("library/families/new", Uri);
     }
 
     [Fact]

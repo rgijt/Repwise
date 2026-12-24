@@ -1,0 +1,127 @@
+@page "/library"
+@inject IPlanRepository PlanRepo
+@inject IRoutineRepository RoutineRepo
+@inject IExerciseFamilyRepository FamilyRepo
+@inject IExerciseRepository ExerciseRepo
+@inject TimeProvider Time
+
+<PageTitle>Library · Repwise</PageTitle>
+
+<h1 class="mb-4 text-2xl font-bold">Library</h1>
+
+<section class="mb-6 space-y-2">
+    <div class="flex items-center justify-between">
+        <h2 class="text-lg font-semibold">Plans</h2>
+        <a data-testid="new-plan" href="library/plans/new" class="flex min-h-12 items-center rounded-xl border border-stone-700 px-4 text-sm font-semibold">+ New plan</a>
+    </div>
+    @if (_plans.All(p => p.IsArchived))
+    {
+        <p class="text-sm text-stone-500">No plans yet. A plan is a list of exercises you can start a workout from.</p>
+    }
+    else
+    {
+        <ItemList Divided TItem="WorkoutPlan" Items="_plans.Where(p => !p.IsArchived).ToList()" Label="p => p.Name">
+            @PlanRow(context.Item)
+        </ItemList>
+    }
+    @if (_plans.Any(p => p.IsArchived))
+    {
+        <details data-testid="archived-plans" class="rounded-2xl bg-stone-900">
+            <summary class="flex min-h-12 cursor-pointer items-center px-4 text-sm text-stone-400">Archived (@_plans.Count(p => p.IsArchived))</summary>
+            <div class="border-t border-stone-800">
+                <ItemList Divided TItem="WorkoutPlan" Items="_plans.Where(p => p.IsArchived).ToList()" Label="p => p.Name">
+                    @PlanRow(context.Item)
+                </ItemList>
+            </div>
+        </details>
+    }
+</section>
+
+<section class="mb-6 space-y-2">
+    <div class="flex items-center justify-between">
+        <h2 class="text-lg font-semibold">Routines</h2>
+        <a data-testid="new-routine" href="library/routines/new" class="flex min-h-12 items-center rounded-xl border border-stone-700 px-4 text-sm font-semibold">+ New routine</a>
+    </div>
+    @if (_routines.Count == 0)
+    {
+        <p class="text-sm text-stone-500">No routines yet. A routine puts your plans and rest days in a repeating order, so the Workout tab shows what's on today.</p>
+    }
+    else
+    {
+        <ItemList Divided TItem="Routine" Items="_routines.ToList()" Label="r => r.Name">
+            @{ var routine = context.Item; }
+            <a data-testid="routine-row" href="routine/@routine.Id?from=library" class="flex h-full min-w-0 flex-1 items-center justify-between gap-2">
+                <span class="min-w-0 truncate">@routine.Name</span>
+                <span class="shrink-0 text-xs @(RoutineSchedule.Status(routine, _today) == RoutineStatus.Active ? "font-semibold text-accent-300" : "text-stone-400")">@StatusText(routine)</span>
+            </a>
+        </ItemList>
+    }
+</section>
+
+<section class="space-y-2">
+    <div class="flex items-center justify-between">
+        <h2 class="text-lg font-semibold">Exercises</h2>
+        <a href="library/families/new" class="flex min-h-12 items-center rounded-xl border border-stone-700 px-4 text-sm font-semibold">+ New exercise</a>
+    </div>
+    <ItemList Divided TItem="ExerciseFamily" Items="_families.Where(f => !IsRemoved(f)).ToList()" Label="f => f.Name">
+        @FamilyRow(context.Item, DisplayNames.Count(ActiveVariations(context.Item), "variation"))
+    </ItemList>
+    @if (_families.Any(IsRemoved))
+    {
+        <details data-testid="removed-families" class="rounded-2xl bg-stone-900">
+            <summary class="flex min-h-12 cursor-pointer items-center px-4 text-sm text-stone-400">Removed exercises (@_families.Count(IsRemoved))</summary>
+            <div class="border-t border-stone-800">
+                <ItemList Divided TItem="ExerciseFamily" Items="_families.Where(f => IsRemoved(f)).ToList()" Label="f => f.Name">
+                    @FamilyRow(context.Item, $"{ArchivedVariations(context.Item)} archived")
+                </ItemList>
+            </div>
+        </details>
+    }
+</section>
+
+@code {
+    private IReadOnlyList<ExerciseFamily> _families = [];
+    private IReadOnlyList<Exercise> _exercises = [];
+
+    /// <summary>Removed from the library: it still has variations (kept for history), but every one is archived.</summary>
+    private bool IsRemoved(ExerciseFamily f) =>
+        _exercises.Any(e => e.FamilyId == f.Id) && _exercises.Where(e => e.FamilyId == f.Id).All(e => e.IsArchived);
+
+    private int ActiveVariations(ExerciseFamily f) => _exercises.Count(e => e.FamilyId == f.Id && !e.IsArchived);
+    private int ArchivedVariations(ExerciseFamily f) => _exercises.Count(e => e.FamilyId == f.Id && e.IsArchived);
+
+    private RenderFragment FamilyRow(ExerciseFamily f, string countText) =>
+        @<a data-testid="family-row" href="library/families/@f.Id" class="flex h-full min-w-0 flex-1 items-center justify-between gap-2">
+            <span class="min-w-0 truncate">@f.Name</span>
+            <span class="flex shrink-0 gap-1 text-xs">
+                @if (f.IsCustom) { <span class="rounded bg-sky-400/15 px-1.5 text-sky-300">custom</span> }
+                <span class="text-stone-400">@countText</span>
+            </span>
+        </a>;
+    private IReadOnlyList<WorkoutPlan> _plans = [];
+    private IReadOnlyList<Routine> _routines = [];
+    private DateOnly _today;
+
+    private string StatusText(Routine r) => RoutineSchedule.Status(r, _today) switch
+    {
+        RoutineStatus.Draft => "Not scheduled",
+        RoutineStatus.Upcoming => $"Starts {r.StartDate:d MMM yyyy}",
+        RoutineStatus.Ended => $"Ended {r.EndDate:d MMM yyyy}",
+        _ => "Active",
+    };
+
+    private RenderFragment PlanRow(WorkoutPlan plan) =>
+        @<a data-testid="plan-row" href="library/plans/@plan.Id" class="flex h-full min-w-0 flex-1 items-center justify-between gap-2">
+            <span class="min-w-0 truncate @(plan.IsArchived ? "text-stone-500" : "")">@plan.Name</span>
+            <span class="shrink-0 text-xs text-stone-400">@plan.ExerciseIds.Count @(plan.ExerciseIds.Count == 1 ? "exercise" : "exercises")</span>
+        </a>;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _today = DateOnly.FromDateTime(Time.GetLocalNow().DateTime);
+        _plans = await PlanRepo.GetAllAsync(includeArchived: true);
+        _routines = await RoutineRepo.GetAllAsync();
+        _families = await FamilyRepo.GetAllAsync();
+        _exercises = await ExerciseRepo.GetAllAsync(includeArchived: true);
+    }
+}
