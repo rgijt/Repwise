@@ -111,6 +111,37 @@ public class ExerciseProgressTests
     }
 
     [Fact]
+    public void CurrentPr_IsBestSetOfAllSessions_NotTheNewestRecord()
+    {
+        var ex = Ex();
+        var (workouts, sets) = History(ex, [S(82.5m, 8)], [S(85, 6)]);
+
+        var pr = ExerciseProgress.CurrentPr(ex.ProgressionType, ExerciseProgress.Build(ex, workouts, sets));
+
+        Assert.Equal(sets[0].Id, pr!.Id);
+    }
+
+    [Fact]
+    public void CurrentPr_Tie_GoesToSetLoggedFirst()
+    {
+        var ex = Ex();
+        var (workouts, sets) = History(ex, [S(80, 8), S(80, 8)], [S(80, 8)]);
+
+        var pr = ExerciseProgress.CurrentPr(ex.ProgressionType, ExerciseProgress.Build(ex, workouts, sets));
+
+        Assert.Equal(sets[0].Id, pr!.Id);
+    }
+
+    [Fact]
+    public void CurrentPr_NoWorkingSets_IsNull()
+    {
+        var ex = Ex();
+        var (workouts, sets) = History(ex, [S(100, 8, warmup: true)]);
+
+        Assert.Null(ExerciseProgress.CurrentPr(ex.ProgressionType, ExerciseProgress.Build(ex, workouts, sets)));
+    }
+
+    [Fact]
     public void OtherExercisesSets_AreIgnored()
     {
         var ex = Ex();

@@ -173,7 +173,7 @@ else
     {
         var type = _exercise!.ProgressionType;
         var last = _sessions.Count > 0 ? _sessions[^1] : null;
-        var pr = _sessions.Count > 0 ? BestSet.Pick(type, _sessions.Select(s => s.BestSet).ToList()) : null;
+        var pr = ExerciseProgress.CurrentPr(type, _sessions);
         var prSession = pr is null ? null : _sessions.First(s => s.WorkingSets.Contains(pr));
         var total = _sessions.Sum(s => s.WorkingSets.Count);
 

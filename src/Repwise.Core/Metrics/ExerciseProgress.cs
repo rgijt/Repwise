@@ -31,6 +31,13 @@ public static class ExerciseProgress
         return result;
     }
 
+    /// <summary>
+    /// The set that holds the current record: the best of the sessions' best sets, ties going to the earliest.
+    /// Null when there are no sessions. <paramref name="sessions"/> are those returned by <see cref="Build"/>.
+    /// </summary>
+    public static WorkoutSet? CurrentPr(ProgressionType type, IReadOnlyList<SessionProgress> sessions) =>
+        sessions.Count > 0 ? BestSet.Pick(type, sessions.Select(s => s.BestSet).ToList()) : null;
+
     private static SessionProgress Summarize(ProgressionType type, Workout workout, List<WorkoutSet> working, List<WorkoutSet> earlier)
     {
         var hasPr = working.Any(s => PersonalRecords.Detect(type, earlier, s) != PrKind.None);
