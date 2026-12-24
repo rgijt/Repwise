@@ -1,3 +1,5 @@
+@using Repwise.Web.Pages
+
 @if (Rows.All(r => r.Primary.Count == 0 && r.Secondary.Count == 0))
 {
     <p data-testid="muscles-empty" class="text-stone-400">Add plan days to see which exercises train which muscles.</p>
@@ -31,7 +33,7 @@ else
                         {
                             var use = row.Primary[i];
                             @if (i > 0) { <span class="text-stone-500"> · </span> }
-                            <a data-testid="primary-exercise" href="exercises/@use.Exercise.Id/log" class="underline decoration-stone-600 underline-offset-2">@use.Exercise.Name</a>@Times(use)
+                            <a data-testid="primary-exercise" href="@ExerciseHref(use)" class="underline decoration-stone-600 underline-offset-2">@use.Exercise.Name</a>@Times(use)
                         }
                     </p>
                 }
@@ -40,7 +42,7 @@ else
                     <p data-testid="also" class="mt-1 text-xs text-stone-500">Also:&#32;@for (var i = 0; i < row.Secondary.Count; i++)
                         {
                             var use = row.Secondary[i];
-                            <a data-testid="also-exercise" href="exercises/@use.Exercise.Id/log" class="underline decoration-stone-700 underline-offset-2">@use.Exercise.Name</a>@Times(use)@(i < row.Secondary.Count - 1 ? ", " : "")
+                            <a data-testid="also-exercise" href="@ExerciseHref(use)" class="underline decoration-stone-700 underline-offset-2">@use.Exercise.Name</a>@Times(use)@(i < row.Secondary.Count - 1 ? ", " : "")
                         }
                     </p>
                 }
@@ -53,6 +55,12 @@ else
     private enum Sort { Count, Least, AZ, ZA }
 
     [Parameter, EditorRequired] public IReadOnlyList<MuscleExercises> Rows { get; set; } = [];
+    /// <summary>The routine shown; the exercise page's back link returns to its Muscles view.</summary>
+    [Parameter, EditorRequired] public Guid RoutineId { get; set; }
+    [Parameter] public bool FromLibrary { get; set; }
+
+    private string ExerciseHref(ExerciseUse use) =>
+        $"exercises/{use.Exercise.Id}{ExerciseDetail.RoutineQuery(RoutineId, FromLibrary ? "library" : null)}";
 
     private Sort _sort = Sort.Count;
     /// <summary>The body parts shown; empty shows every muscle.</summary>

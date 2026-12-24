@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.Components;
 using Bunit;
 using Repwise.Core.Domain;
 using Repwise.Tests.Support;
@@ -206,5 +208,24 @@ public class ExercisesPageTests : AppTestContext
         var back = cut.Find("[data-testid=exercise-back]");
         Assert.Equal("progression", back.GetAttribute("href"));
         Assert.Equal("‹ Progression", back.TextContent);
+    }
+
+    [Theory]
+    [InlineData("", "")]
+    [InlineData("&from=library", "&from=library")]
+    public async Task ExerciseDetail_FromMuscles_BackAndAllLogsKeepTheRoutine(string query, string kept)
+    {
+        var bench = ExerciseId("Barbell Bench Press");
+        var workout = await Workouts.CreatePastAsync(Time.GetUtcNow().AddDays(-3));
+        await Workouts.AddSetAsync(workout.Id, bench, 80, 8, false);
+        var routine = Guid.NewGuid();
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"/exercises/{bench}?routine={routine}{query}");
+
+        var cut = Render<ExerciseDetail>(p => p.Add(x => x.ExerciseId, bench));
+
+        var back = cut.Find("[data-testid=exercise-back]");
+        Assert.Equal("‹ Muscles", back.TextContent.Trim());
+        Assert.Equal($"routine/{routine}?tab=muscles{kept}", back.GetAttribute("href"));
+        Assert.Equal($"exercises/{bench}/log?routine={routine}{kept}", cut.Find("[data-testid=all-logs]").GetAttribute("href"));
     }
 }

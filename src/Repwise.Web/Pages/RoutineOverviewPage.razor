@@ -57,7 +57,7 @@ else
             <RoutineExercisesTab Exercises="_report!.Exercises" Planned="_report.PlannedExercises" StartView="@ViewQuery" />
             break;
         case Tab.Muscles:
-            <RoutineMusclesTab Rows="_report!.MuscleExercises" />
+            <RoutineMusclesTab Rows="_report!.MuscleExercises" RoutineId="_routine.Id" FromLibrary="FromLibrary" />
             break;
         case Tab.Upcoming:
             <RoutineUpcomingList Routine="_routine" Plans="_plans" Today="_today" OpenMenuFor="_changeDate" OnChanged="OnRoutineChanged" />

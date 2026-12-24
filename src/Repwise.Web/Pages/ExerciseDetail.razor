@@ -4,7 +4,7 @@
 
 <PageTitle>@(_exercise?.Name ?? "Exercise") · Repwise</PageTitle>
 
-<a data-testid="exercise-back" href="progression" class="mb-2 inline-flex min-h-10 items-center text-sm text-stone-400">‹ Progression</a>
+<a data-testid="exercise-back" href="@BackHref()" class="mb-2 inline-flex min-h-10 items-center text-sm text-stone-400">‹ @(RoutineId is null ? "Progression" : "Muscles")</a>
 
 @if (_exercise is null)
 {
@@ -47,7 +47,7 @@ else
 
         <div class="mb-2 mt-6 flex items-center justify-between gap-2">
             <h2 class="text-xs font-semibold uppercase tracking-wide text-stone-500">Sessions</h2>
-            <a data-testid="all-logs" href="exercises/@_exercise.Id/log" class="-my-2 inline-flex min-h-11 items-center px-1 text-sm font-semibold text-accent-300">All logs ›</a>
+            <a data-testid="all-logs" href="exercises/@_exercise.Id/log@(RoutineQuery(RoutineId, From))" class="-my-2 inline-flex min-h-11 items-center px-1 text-sm font-semibold text-accent-300">All logs ›</a>
         </div>
         <ul class="space-y-2">
             @foreach (var s in Enumerable.Reverse(_sessions))
@@ -73,6 +73,20 @@ else
 
 @code {
     [Parameter] public Guid ExerciseId { get; set; }
+    /// <summary>Set when opened from a routine's Muscles view: the back link then returns there.</summary>
+    [SupplyParameterFromQuery(Name = "routine")] public string? RoutineQueryValue { get; set; }
+    /// <summary>"library" when that routine was opened from Library.</summary>
+    [SupplyParameterFromQuery(Name = "from")] public string? From { get; set; }
+
+    private Guid? RoutineId => Guid.TryParse(RoutineQueryValue, out var id) ? id : null;
+
+    private string BackHref() => RoutineId is { } id
+        ? $"routine/{id}?tab=muscles{(From == "library" ? "&from=library" : "")}"
+        : "progression";
+
+    /// <summary>The query that keeps the way back to a routine across the exercise and log pages; empty without a routine.</summary>
+    internal static string RoutineQuery(Guid? routineId, string? from) =>
+        routineId is { } id ? $"?routine={id}{(from == "library" ? "&from=library" : "")}" : "";
 
     private enum ChartMetric { Score, Heaviest, Volume, MaxReps, TotalReps, AddedScore, Assistance }
     private Exercise? _exercise;
