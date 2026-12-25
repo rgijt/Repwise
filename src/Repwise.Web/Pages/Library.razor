@@ -9,17 +9,19 @@
 
 <PageTitle>Library · Repwise</PageTitle>
 
-@* The swipe area: the whole page, down to the tab bar, also when the list is short. *@
-<div data-testid="swipe-area" class="-mx-4 min-h-[calc(100dvh-7rem-max(1rem,env(safe-area-inset-top)))] px-4"
+@* The swipe area: the whole page, down to the tab bar, also when the list is short.
+   The bottom padding lets the last row scroll clear of the floating add button. *@
+<div data-testid="swipe-area" class="-mx-4 min-h-[calc(100dvh-7rem-max(1rem,env(safe-area-inset-top)))] px-4 pb-[calc(2rem+env(safe-area-inset-bottom))]"
      @ontouchstart="TouchStart" @ontouchend="TouchEnd" @ontouchcancel="TouchCancel">
     <div class="mb-4 flex items-center gap-3">
         <h1 class="shrink-0 text-2xl font-bold">Library</h1>
-        <div data-testid="section-tabs" class="grid min-w-0 flex-1 grid-cols-3 gap-1 rounded-xl bg-stone-900 p-1 text-xs">
+        @* The box and pill look small; each button overflows the box to keep a 44 px touch area. *@
+        <div data-testid="section-tabs" class="ml-auto flex h-8 items-center rounded-lg bg-stone-900 px-0.5 text-xs">
             @foreach (var section in Enum.GetValues<Section>())
             {
                 <button type="button" data-testid="section-@Key(section)" aria-pressed="@(_section == section ? "true" : "false")"
                         @onclick="() => Select(section)"
-                        class="min-h-11 rounded-lg px-1 font-medium @(_section == section ? "bg-stone-700 text-white" : "text-stone-400")">@section</button>
+                        class="flex min-h-11 min-w-11 items-center font-medium"><span class="flex h-7 w-full items-center justify-center rounded-md px-2 @(_section == section ? "bg-stone-800 text-stone-100" : "text-stone-400")">@section</span></button>
             }
         </div>
     </div>
@@ -35,9 +37,7 @@
                         {
                             <CurrentRoutineCard Routine="current" Plans="_plans" Today="_today" />
                         }
-                        <div class="flex justify-end">
-                            <a data-testid="new-routine" href="library/routines/new" class="flex min-h-12 items-center rounded-xl border border-stone-700 px-4 text-sm font-semibold">+ New routine</a>
-                        </div>
+                        <h2 class="text-sm font-semibold text-stone-400">My Routines</h2>
                         @if (_routines.Count == 0)
                         {
                             <p class="text-sm text-stone-500">No routines yet. A routine puts your plans and rest days in a repeating order, so the Workout tab shows what's on today.</p>
@@ -56,9 +56,6 @@
                     break;
                 case Section.Plans:
                     <section class="space-y-2">
-                        <div class="flex justify-end">
-                            <a data-testid="new-plan" href="library/plans/new" class="flex min-h-12 items-center rounded-xl border border-stone-700 px-4 text-sm font-semibold">+ New plan</a>
-                        </div>
                         @if (_plans.All(p => p.IsArchived))
                         {
                             <p class="text-sm text-stone-500">No plans yet. A plan is a list of exercises you can start a workout from.</p>
@@ -84,9 +81,6 @@
                     break;
                 case Section.Exercises:
                     <section class="space-y-2">
-                        <div class="flex justify-end">
-                            <a href="library/families/new" class="flex min-h-12 items-center rounded-xl border border-stone-700 px-4 text-sm font-semibold">+ New exercise</a>
-                        </div>
                         <ItemList Divided TItem="ExerciseFamily" Items="_families.Where(f => !IsRemoved(f)).ToList()" Label="f => f.Name">
                             @FamilyRow(context.Item, DisplayNames.Count(ActiveVariations(context.Item), "variation"))
                         </ItemList>
@@ -105,6 +99,14 @@
                     break;
             }
         </div>
+
+        @* Outside the sliding wrapper, so it stays put. 4.5rem + 1px = tab bar (3.5rem + border) + 1rem. *@
+        var (kind, href) = AddTarget(shown);
+        <a data-testid="new-@kind" href="@href" aria-label="New @kind"
+           class="fixed right-4 bottom-[calc(4.5rem+1px+env(safe-area-inset-bottom))] z-30 flex size-14 items-center justify-center rounded-full bg-accent-400 text-stone-950 shadow-lg">
+            <svg class="size-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                 stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </a>
     }
 </div>
 
@@ -198,6 +200,13 @@
         _nextSlide = next > section ? "animate-slide-from-right" : "animate-slide-from-left";
         Select(next);
     }
+
+    private static (string Kind, string Href) AddTarget(Section section) => section switch
+    {
+        Section.Routines => ("routine", "library/routines/new"),
+        Section.Plans => ("plan", "library/plans/new"),
+        _ => ("exercise", "library/families/new"),
+    };
 
     private static string Key(Section section) => section.ToString().ToLowerInvariant();
 
