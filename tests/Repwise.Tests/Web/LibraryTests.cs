@@ -312,4 +312,122 @@ public class LibraryTests : AppTestContext
 
         cut.WaitForAssertion(() => Assert.Equal("Plans", Selected(cut)));
     }
+
+    private static readonly DateOnly Christmas = new(2026, 12, 25);
+
+    /// <summary>"PPL" with the days Push, Pull, Rest, Legs; today is 25 Dec 2026.</summary>
+    private async Task<(Routine Routine, WorkoutPlan Pull)> SavePpl(DateOnly? start)
+    {
+        Time.SetUtcNow(new DateTimeOffset(2026, 12, 25, 12, 0, 0, TimeSpan.Zero));
+        Task<WorkoutPlan> Plan(string name) =>
+            Plans.SaveAsync(new WorkoutPlan { Id = Guid.NewGuid(), Name = name, ExerciseIds = [ExerciseId("Barbell Bench Press")] });
+        var push = await Plan("Push");
+        var pull = await Plan("Pull");
+        var legs = await Plan("Legs");
+        var routine = await Routines.SaveAsync(new Routine
+        {
+            Id = Guid.NewGuid(), Name = "PPL", StartDate = start, Days = [push.Id, pull.Id, null, legs.Id],
+        });
+        return (routine, pull);
+    }
+
+    private static string CardText(IRenderedComponent<Library> cut, string part) =>
+        cut.Find($"[data-testid=current-routine-{part}]").TextContent.Trim();
+
+    [Fact]
+    public void Tabs_ShareTheTitleRow_AndKeepTapHeight()
+    {
+        var cut = Open();
+
+        var tabs = cut.Find("[data-testid=section-tabs]");
+        Assert.Equal("Library", tabs.ParentElement!.QuerySelector("h1")!.TextContent);
+        Assert.Contains("flex", tabs.ParentElement.ClassList);
+        Assert.Contains("text-xs", tabs.ClassList);
+        Assert.All(tabs.QuerySelectorAll("button"), b => Assert.Contains("min-h-11", b.ClassList));
+    }
+
+    [Theory]
+    [InlineData(24, "Active · Day 2 of 4", "Pull")]
+    [InlineData(23, "Active · Day 3 of 4", "Rest day")]
+    [InlineData(21, "Active · Day 1 of 4", "Push")]
+    public async Task CurrentRoutineCard_ShowsDayAndTodaysEntry(int startDay, string status, string entry)
+    {
+        var (routine, _) = await SavePpl(new DateOnly(2026, 12, startDay));
+
+        var cut = Open("routines");
+
+        Assert.Equal("PPL", CardText(cut, "name"));
+        Assert.Equal(status, CardText(cut, "status"));
+        Assert.Equal(entry, CardText(cut, "today"));
+        var card = cut.Find("[data-testid=current-routine]");
+        Assert.Equal($"routine/{routine.Id}?from=library", card.GetAttribute("href"));
+        Assert.Empty(card.QuerySelectorAll("button, a"));
+        Assert.True(cut.Markup.IndexOf("current-routine", StringComparison.Ordinal) < cut.Markup.IndexOf("new-routine", StringComparison.Ordinal));
+        var row = cut.Find("[data-testid=routine-row]");
+        Assert.Contains("PPL", row.TextContent);
+        Assert.Contains("Active", row.TextContent);
+    }
+
+    [Fact]
+    public async Task CurrentRoutineCard_SkippedToday()
+    {
+        var (routine, _) = await SavePpl(new DateOnly(2026, 12, 24));
+        await Routines.SkipAsync(routine.Id, Christmas);
+
+        Assert.Equal("Skipped", CardText(Open("routines"), "today"));
+    }
+
+    [Fact]
+    public async Task CurrentRoutineCard_DeletedPlan()
+    {
+        var (_, pull) = await SavePpl(new DateOnly(2026, 12, 24));
+        await Plans.DeleteAsync(pull.Id);
+
+        Assert.Equal("Plan removed", CardText(Open("routines"), "today"));
+    }
+
+    [Fact]
+    public async Task CurrentRoutineCard_NoneActive_ShowsNextUpcoming()
+    {
+        using var _ = new Repwise.Tests.Support.CultureScope("en-GB");
+        await SavePpl(new DateOnly(2027, 2, 1));
+        await Routines.SaveAsync(new Routine { Id = Guid.NewGuid(), Name = "Next", StartDate = new DateOnly(2027, 1, 5), EndDate = new DateOnly(2027, 1, 31), Days = [null] });
+
+        var cut = Open("routines");
+
+        Assert.Equal("Next", CardText(cut, "name"));
+        Assert.Equal("Starts 5 Jan 2027", CardText(cut, "status"));
+        Assert.Empty(cut.FindAll("[data-testid=current-routine-today]"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CurrentRoutineCard_NotShown_ForUnscheduledEndedOrNoRoutines(bool saved)
+    {
+        if (saved)
+        {
+            await Routines.SaveAsync(new Routine { Id = Guid.NewGuid(), Name = "Draft", Days = [null] });
+            await Routines.SaveAsync(new Routine
+            {
+                Id = Guid.NewGuid(), Name = "Past", StartDate = new DateOnly(2026, 11, 1), EndDate = new DateOnly(2026, 11, 30), Days = [null],
+            });
+        }
+
+        var cut = Open("routines");
+
+        Assert.Empty(cut.FindAll("[data-testid=current-routine]"));
+        Assert.Equal(saved ? 2 : 0, cut.FindAll("[data-testid=routine-row]").Count);
+        Assert.Equal(!saved, cut.Markup.Contains("No routines yet."));
+    }
+
+    [Theory]
+    [InlineData("plans")]
+    [InlineData("exercises")]
+    public async Task CurrentRoutineCard_OnlyOnRoutinesTab(string tab)
+    {
+        await SavePpl(new DateOnly(2026, 12, 24));
+
+        Assert.Empty(Open(tab).FindAll("[data-testid=current-routine]"));
+    }
 }

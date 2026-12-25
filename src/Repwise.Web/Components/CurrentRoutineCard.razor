@@ -1,0 +1,33 @@
+@* The active routine, or else the next upcoming one, above the routine list in Library. *@
+<a data-testid="current-routine" href="routine/@Routine.Id?from=library" class="block rounded-2xl border border-stone-700 bg-stone-900 p-4">
+    <span data-testid="current-routine-name" class="block truncate text-lg font-semibold">@Routine.Name</span>
+    @if (_day is { } day)
+    {
+        <span data-testid="current-routine-status" class="block text-sm font-semibold text-accent-300">Active · Day @day.DayNumber of @Routine.Days.Count</span>
+        <span data-testid="current-routine-today" class="mt-2 block truncate">@Entry(day)</span>
+    }
+    else
+    {
+        <span data-testid="current-routine-status" class="block text-sm text-stone-400">@($"Starts {Routine.StartDate:d MMM yyyy}")</span>
+    }
+</a>
+
+@code {
+    /// <summary>A routine from <see cref="RoutineSchedule.Current"/>: active or upcoming.</summary>
+    [Parameter, EditorRequired] public Routine Routine { get; set; } = default!;
+    /// <summary>Plans that are not deleted (archived included).</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<WorkoutPlan> Plans { get; set; } = [];
+    [Parameter, EditorRequired] public DateOnly Today { get; set; }
+
+    /// <summary>Today's day of the routine; null while it is upcoming.</summary>
+    private RoutineDay? _day;
+
+    protected override void OnParametersSet() => _day = RoutineSchedule.Resolve(Routine, Today);
+
+    private string Entry(RoutineDay day) => day.Kind switch
+    {
+        RoutineDayKind.Skipped => "Skipped",
+        RoutineDayKind.Rest => "Rest day",
+        _ => Plans.FirstOrDefault(p => p.Id == day.PlanId)?.Name ?? "Plan removed",
+    };
+}
