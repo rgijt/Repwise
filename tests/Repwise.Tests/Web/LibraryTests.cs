@@ -260,11 +260,13 @@ public class LibraryTests : AppTestContext
 
         Swipe(cut, -100);
         cut.WaitForAssertion(() => Assert.Equal("Plans", Selected(cut)));
-        cut.Find(".animate-slide-from-right [data-testid=new-plan]");
+        Assert.Contains("No plans yet.", cut.Find(".animate-slide-from-right").TextContent);
+        cut.Find("[data-testid=new-plan]");
 
         Swipe(cut, 100);
         cut.WaitForAssertion(() => Assert.Equal("Routines", Selected(cut)));
-        cut.Find(".animate-slide-from-left [data-testid=new-routine]");
+        Assert.Contains("My Routines", cut.Find(".animate-slide-from-left").TextContent);
+        cut.Find("[data-testid=new-routine]");
     }
 
     [Theory]
@@ -347,6 +349,66 @@ public class LibraryTests : AppTestContext
     }
 
     [Theory]
+    [InlineData("routines", "Routines")]
+    [InlineData("plans", "Plans")]
+    [InlineData("exercises", "Exercises")]
+    public void Tabs_AreSmall_RightAligned_WithFullTouchArea(string tab, string selected)
+    {
+        var tabs = Open(tab).Find("[data-testid=section-tabs]");
+
+        Assert.Contains("h-8", tabs.ClassList);
+        Assert.Contains("ml-auto", tabs.ClassList);
+        Assert.DoesNotContain("flex-1", tabs.ClassList);
+        Assert.All(tabs.QuerySelectorAll("button"), b =>
+        {
+            Assert.Contains("min-h-11", b.ClassList);
+            Assert.Contains("min-w-11", b.ClassList);
+            Assert.Contains("h-7", b.QuerySelector("span")!.ClassList);
+        });
+        var pill = tabs.QuerySelector("[aria-pressed=true] span")!;
+        Assert.Equal(selected, pill.TextContent);
+        Assert.Contains("bg-stone-800", pill.ClassList);
+        Assert.Contains("text-stone-100", pill.ClassList);
+        Assert.All(tabs.QuerySelectorAll("[aria-pressed=false] span"), s => Assert.Contains("text-stone-400", s.ClassList));
+    }
+
+    [Theory]
+    [InlineData("routines", "New routine", "library/routines/new")]
+    [InlineData("plans", "New plan", "library/plans/new")]
+    [InlineData("exercises", "New exercise", "library/families/new")]
+    public async Task EachTab_HasOneFloatingAddButton(string tab, string label, string href)
+    {
+        await SaveEverything();
+
+        var cut = Open(tab);
+
+        var add = Assert.Single(cut.FindAll($"a[href$='/new']"));
+        Assert.Equal(href, add.GetAttribute("href"));
+        Assert.Equal(label, add.GetAttribute("aria-label"));
+        Assert.All(["fixed", "right-4", "size-14", "rounded-full", "bg-accent-400", "text-stone-950", "z-30"],
+            c => Assert.Contains(c, add.ClassList));
+        Assert.DoesNotContain("+ New", cut.Markup);
+        // Not inside the sliding wrapper: the button's parent is the page itself.
+        Assert.Equal("swipe-area", add.ParentElement!.GetAttribute("data-testid"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MyRoutinesHeading_AboveList_OrEmptyMessage(bool saved)
+    {
+        if (saved) await SavePpl(new DateOnly(2026, 12, 24));
+
+        var cut = Open("routines");
+
+        Assert.Equal("My Routines", cut.Find("h2").TextContent);
+        var heading = cut.Markup.IndexOf("My Routines", StringComparison.Ordinal);
+        var below = cut.Markup.IndexOf(saved ? "data-testid=\"routine-row\"" : "No routines yet.", StringComparison.Ordinal);
+        Assert.True(heading < below);
+        if (saved) Assert.True(cut.Markup.IndexOf("current-routine", StringComparison.Ordinal) < heading);
+    }
+
+    [Theory]
     [InlineData(24, "Active · Day 2 of 4", "Pull")]
     [InlineData(23, "Active · Day 3 of 4", "Rest day")]
     [InlineData(21, "Active · Day 1 of 4", "Push")]
@@ -362,7 +424,7 @@ public class LibraryTests : AppTestContext
         var card = cut.Find("[data-testid=current-routine]");
         Assert.Equal($"routine/{routine.Id}?from=library", card.GetAttribute("href"));
         Assert.Empty(card.QuerySelectorAll("button, a"));
-        Assert.True(cut.Markup.IndexOf("current-routine", StringComparison.Ordinal) < cut.Markup.IndexOf("new-routine", StringComparison.Ordinal));
+        Assert.True(cut.Markup.IndexOf("current-routine", StringComparison.Ordinal) < cut.Markup.IndexOf("My Routines", StringComparison.Ordinal));
         var row = cut.Find("[data-testid=routine-row]");
         Assert.Contains("PPL", row.TextContent);
         Assert.Contains("Active", row.TextContent);
