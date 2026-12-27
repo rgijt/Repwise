@@ -19,6 +19,35 @@ public class ExerciseFamilyRepositoryTests
     private static Exercise Var(Equipment equipment, Attachment? attachment = null, bool singleArm = false, Guid? id = null) =>
         new() { Id = id ?? Guid.NewGuid(), Name = "x", Equipment = equipment, Attachment = attachment, SingleArm = singleArm };
 
+    [Fact]
+    public async Task SaveAsync_SeatedAndDirection_AreSeparateVariations()
+    {
+        var family = Family("Curl");
+
+        var (_, vars) = await Repo.SaveAsync(family,
+        [
+            Var(Equipment.Dumbbell),
+            Var(Equipment.Dumbbell) with { Seated = true },
+            Var(Equipment.Dumbbell) with { Direction = Direction.Incline },
+            Var(Equipment.Dumbbell) with { Direction = Direction.Decline },
+        ]);
+
+        Assert.Equal(["Dumbbell Curl", "Seated Dumbbell Curl", "Incline Dumbbell Curl", "Decline Dumbbell Curl"], vars.Select(v => v.Name));
+        var stored = await Repo.GetVariationsAsync(family.Id);
+        Assert.Single(stored, v => v.Seated);
+        Assert.Equal(2, stored.Count(v => v.Direction is not null));
+    }
+
+    [Fact]
+    public async Task SaveAsync_SameSeatedDirectionTwice_Throws()
+    {
+        var variation = Var(Equipment.Dumbbell) with { Seated = true, Direction = Direction.Incline };
+
+        Assert.Equal("“Seated Incline Dumbbell Curl” is listed twice.",
+            await Error(Family("Curl"), variation, variation with { Id = Guid.NewGuid() }));
+        await AssertStoreEmpty();
+    }
+
     private async Task<string> Error(ExerciseFamily f, params Exercise[] v) =>
         (await Assert.ThrowsAsync<FamilyValidationException>(() => Repo.SaveAsync(f, v))).Message;
 

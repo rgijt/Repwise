@@ -8,9 +8,10 @@ namespace Repwise.Core.Backup;
 /// <summary>Exports all data (soft-deleted records included) to one JSON file and restores it.</summary>
 public sealed class BackupService(IRecordStore store, TimeProvider time)
 {
-    /// <summary>2 adds plans, 3 adds routines, 4 adds exercise families, 5 adds the profile.
+    /// <summary>2 adds plans, 3 adds routines, 4 adds exercise families, 5 adds the profile,
+    /// 6 adds seated and direction to exercises.
     /// Older files are still restored (without what they lack); they leave the profile on the phone as it is.</summary>
-    public const int SchemaVersion = 5;
+    public const int SchemaVersion = 6;
 
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
     {

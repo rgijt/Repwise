@@ -76,8 +76,10 @@ public sealed class ExerciseCatalog(IRecordStore store, TimeProvider time)
                 Equipment = seed.Equipment,
                 Attachment = seed.Attachment,
                 SingleArm = seed.SingleArm,
+                Seated = seed.Seated,
+                Direction = seed.Direction,
                 LowerIsBetter = seed.LowerIsBetter,
-                Name = VariationName.For(family.Name, family.Targets, seed.Equipment, seed.Attachment, seed.SingleArm),
+                Name = VariationName.For(family.Name, family.Targets, seed.Equipment, seed.Attachment, seed.SingleArm, seed.Seated, seed.Direction),
                 Targets = family.Targets,
                 UpdatedAt = now,
             });
@@ -92,6 +94,8 @@ public sealed class ExerciseCatalog(IRecordStore store, TimeProvider time)
                 Equipment = exercise.LowerIsBetter ? Equipment.AssistedMachine : exercise.Equipment,
                 Attachment = null,
                 SingleArm = false,
+                Seated = false,
+                Direction = null,
                 Name = customNames[exercise.Id],
                 UpdatedAt = now,
             });
@@ -103,7 +107,7 @@ public sealed class ExerciseCatalog(IRecordStore store, TimeProvider time)
             var family = families[seed.FamilyId!.Value];
             exerciseWrites.Add(seed with
             {
-                Name = VariationName.For(family.Name, family.Targets, seed.Equipment, seed.Attachment, seed.SingleArm),
+                Name = VariationName.For(family.Name, family.Targets, seed.Equipment, seed.Attachment, seed.SingleArm, seed.Seated, seed.Direction),
                 Targets = family.Targets,
                 CreatedAt = now,
                 UpdatedAt = now,

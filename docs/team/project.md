@@ -19,7 +19,7 @@ A workout logger used on the phone **during** a workout. It answers three questi
 - **Muscle counts**: sets per muscle in the workout summary, a routine's Muscles view and Progression; compound lifts count toward secondary muscles.
 - **Exercise library** (`/library/exercises`, `/library/families`): seeded catalogue of exercise families with variations, equipment, attachments, single arm.
 - **Profile** (Settings): optional picture, username, height, email and date of birth, stored on the device.
-- **Backup** (Settings): export and import a JSON backup (schema version 5).
+- **Backup** (Settings): export and import a JSON backup (schema version 6).
 
 ## Stack and folders
 

@@ -1,14 +1,16 @@
 namespace Repwise.Core.Domain;
 
-/// <summary>Builds "[Single Arm] [Attachment] [Equipment] [Family]" names.</summary>
+/// <summary>Builds "[Single Arm] [Seated] [Direction] [Attachment] [Equipment] [Family]" names.</summary>
 public static class VariationName
 {
     public static string For(string familyName, IReadOnlyList<MuscleTarget> familyTargets,
-        Equipment equipment, Attachment? attachment, bool singleArm)
+        Equipment equipment, Attachment? attachment, bool singleArm, bool seated, Direction? direction)
     {
         string?[] parts =
         [
             singleArm ? UnilateralLabel(familyTargets) : null,
+            seated ? "Seated" : null,
+            direction?.ToString(),
             EquipmentInfo.NameWord(attachment),
             EquipmentInfo.NameWord(equipment),
             familyName.Trim(),

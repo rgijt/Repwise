@@ -22,6 +22,9 @@ public enum Equipment
 /// <summary>What is clipped to a cable. Only valid with <see cref="Equipment.Cable"/>; none = plain handle.</summary>
 public enum Attachment { Rope, StraightBar, EzBar, VBar, LatBar, Cuff, Other }
 
+/// <summary>Bench or body angle of a variation; none = not set. Stored as numbers: existing values never change, new ones are appended.</summary>
+public enum Direction { Incline, Decline }
+
 /// <summary>How progress is measured for an exercise.</summary>
 public enum ProgressionType
 {
