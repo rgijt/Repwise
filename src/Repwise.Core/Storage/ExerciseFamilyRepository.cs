@@ -41,11 +41,11 @@ public sealed class ExerciseFamilyRepository(IRecordStore store, TimeProvider ti
                 if (v.SingleArm && !EquipmentInfo.AllowsSingleArm(v.Equipment)) Fail($"{EquipmentInfo.Label(v.Equipment)} can't be single arm.");
             }
 
-            var names = live.Select(v => VariationName.For(name, targets, v.Equipment, v.Attachment, v.SingleArm)).ToList();
-            var seen = new HashSet<(Equipment, Attachment?, bool)>();
+            var names = live.Select(v => VariationName.For(name, targets, v.Equipment, v.Attachment, v.SingleArm, v.Seated, v.Direction)).ToList();
+            var seen = new HashSet<(Equipment, Attachment?, bool, bool, Direction?)>();
             var seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (var i = 0; i < live.Count; i++)
-                if (!seen.Add((live[i].Equipment, live[i].Attachment, live[i].SingleArm)) || !seenNames.Add(names[i]))
+                if (!seen.Add((live[i].Equipment, live[i].Attachment, live[i].SingleArm, live[i].Seated, live[i].Direction)) || !seenNames.Add(names[i]))
                     Fail($"“{names[i]}” is listed twice.");
 
             if ((await Live()).Any(f => f.Id != family.Id && string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase)))
@@ -75,7 +75,7 @@ public sealed class ExerciseFamilyRepository(IRecordStore store, TimeProvider ti
                 {
                     FamilyId = family.Id,
                     Targets = targets,
-                    Name = VariationName.For(name, targets, v.Equipment, v.Attachment, v.SingleArm),
+                    Name = VariationName.For(name, targets, v.Equipment, v.Attachment, v.SingleArm, v.Seated, v.Direction),
                     LowerIsBetter = v.Equipment == Equipment.AssistedMachine,
                     CreatedAt = v.CreatedAt == default ? now : v.CreatedAt,
                     UpdatedAt = now,

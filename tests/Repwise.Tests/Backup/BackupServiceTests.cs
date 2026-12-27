@@ -106,7 +106,7 @@ public class BackupServiceTests
         await SeedData();
         using var doc = JsonDocument.Parse(await Backup.ExportAsync());
 
-        Assert.Equal(5, doc.RootElement.GetProperty("schemaVersion").GetInt32());
+        Assert.Equal(6, doc.RootElement.GetProperty("schemaVersion").GetInt32());
         var routine = Assert.Single(doc.RootElement.GetProperty("routines").EnumerateArray(), r => r.GetProperty("name").GetString() == "PPL");
         Assert.Equal("2026-12-01", routine.GetProperty("startDate").GetString());
         Assert.Equal(2, routine.GetProperty("changes").GetArrayLength());
@@ -123,6 +123,7 @@ public class BackupServiceTests
     [InlineData("""{"schemaVersion":1,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[]}""")]
     [InlineData("""{"schemaVersion":1,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[{"name":"x"}],"workouts":[],"sets":[]}""")]
     [InlineData("""[1,2,3]""")]
+    [InlineData("""{"schemaVersion":6,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[],"routines":[],"families":[]}""")]
     [InlineData("""{"schemaVersion":5,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[],"routines":[],"families":[]}""")]
     [InlineData("""{"schemaVersion":5,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[],"routines":[],"families":[],"profiles":[{"username":"x"}]}""")]
     [InlineData("""{"schemaVersion":5,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[],"routines":[],"families":[],"profiles":[null]}""")]
@@ -234,8 +235,8 @@ public class BackupServiceTests
     public async Task Import_NewerVersion_SaysWhichVersionsWork()
     {
         var e = await Assert.ThrowsAsync<BackupFormatException>(() => Backup.ImportAsync(
-            """{"schemaVersion":6,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[],"routines":[],"families":[]}"""));
-        Assert.Equal("This backup has version 6; this app can restore versions 1 to 5.", e.Message);
+            """{"schemaVersion":7,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[],"routines":[],"families":[]}"""));
+        Assert.Equal("This backup has version 7; this app can restore versions 1 to 6.", e.Message);
     }
 
     [Fact]
@@ -247,12 +248,12 @@ public class BackupServiceTests
     }
 
     [Fact]
-    public async Task Export_IncludesFamilies_AndSchema5()
+    public async Task Export_IncludesFamilies_AndSchema6()
     {
         await SeedData();
         using var doc = JsonDocument.Parse(await Backup.ExportAsync());
 
-        Assert.Equal(5, doc.RootElement.GetProperty("schemaVersion").GetInt32());
+        Assert.Equal(6, doc.RootElement.GetProperty("schemaVersion").GetInt32());
         Assert.Contains(doc.RootElement.GetProperty("families").EnumerateArray(),
             f => f.GetProperty("name").GetString() == "Bench Press");
     }
@@ -270,6 +271,53 @@ public class BackupServiceTests
         var exercises = await _store.GetAllAsync<Exercise>(StoreNames.Exercises);
         Assert.NotEmpty(await _store.GetAllAsync<ExerciseFamily>(StoreNames.Families));
         Assert.All(exercises, e => Assert.NotNull(e.FamilyId));
+    }
+
+    [Fact]
+    public async Task RoundTrip_v6_KeepsSeatedAndDirection()
+    {
+        var family = new ExerciseFamily { Id = Guid.NewGuid(), Name = "Curl", Targets = [new(Muscle.Biceps, 1.0m)], IsCustom = true };
+        var variation = new Exercise { Id = Guid.NewGuid(), Name = "x", Equipment = Equipment.Dumbbell, Seated = true, Direction = Direction.Incline };
+        await new ExerciseFamilyRepository(_store, _time).SaveAsync(family, [variation]);
+        var json = await Backup.ExportAsync();
+        await ClearAll();
+
+        await Backup.ImportAsync(json);
+
+        var restored = Assert.Single(await _store.GetAllAsync<Exercise>(StoreNames.Exercises), e => e.Id == variation.Id);
+        Assert.True(restored.Seated);
+        Assert.Equal(Direction.Incline, restored.Direction);
+        Assert.Equal("Seated Incline Dumbbell Curl", restored.Name);
+    }
+
+    [Fact]
+    public async Task Import_v5File_KeepsNamesAndSets()
+    {
+        var familyId = "6a2b6a50-0000-4000-8000-00000000000a";
+        var exerciseId = "6a2b6a50-0000-4000-8000-00000000000b";
+        var v5 = $$"""
+        {"schemaVersion":5,"exportedAt":"2026-12-18T10:00:00+00:00",
+         "exercises":[{"id":"{{exerciseId}}","createdAt":"2026-01-01T00:00:00+00:00","updatedAt":"2026-01-01T00:00:00+00:00","deletedAt":null,
+           "name":"Cable Seated Row","equipment":"Cable","targets":[{"muscle":"UpperBack","factor":1.0}],"lowerIsBetter":false,
+           "familyId":"{{familyId}}","attachment":null,"singleArm":false,"isCustom":true,"isArchived":false}],
+         "workouts":[{"id":"6a2b6a50-0000-4000-8000-000000000001","createdAt":"2026-12-01T10:00:00+00:00","updatedAt":"2026-12-01T10:00:00+00:00","deletedAt":null,
+           "startedAt":"2026-12-01T10:00:00+00:00","endedAt":null,"notes":null}],
+         "sets":[{"id":"6a2b6a50-0000-4000-8000-000000000002","createdAt":"2026-12-01T10:00:00+00:00","updatedAt":"2026-12-01T10:00:00+00:00","deletedAt":null,
+           "workoutId":"6a2b6a50-0000-4000-8000-000000000001","exerciseId":"{{exerciseId}}","weightKg":62.5,"reps":8,"isWarmup":false}],
+         "plans":[],"routines":[],
+         "families":[{"id":"{{familyId}}","createdAt":"2026-01-01T00:00:00+00:00","updatedAt":"2026-01-01T00:00:00+00:00","deletedAt":null,
+           "name":"Seated Row","targets":[{"muscle":"UpperBack","factor":1.0}],"isCustom":true}],
+         "profiles":[]}
+        """;
+
+        await Backup.ImportAsync(v5);
+
+        var row = Assert.Single(await _store.GetAllAsync<Exercise>(StoreNames.Exercises), e => e.Id == Guid.Parse(exerciseId));
+        Assert.Equal("Cable Seated Row", row.Name);
+        Assert.False(row.Seated);
+        Assert.Null(row.Direction);
+        var set = Assert.Single(await _store.GetAllAsync<WorkoutSet>(StoreNames.Sets));
+        Assert.Equal((row.Id, 62.5m, 8), (set.ExerciseId, set.WeightKg, set.Reps));
     }
 
     [Fact]

@@ -203,7 +203,7 @@ public static class SeedCatalog
         {
             Id = Guid.Parse(v.Id),
             FamilyId = family.Id,
-            Name = VariationName.For(name, targets, v.Equipment, v.Attachment, v.SingleArm),
+            Name = VariationName.For(name, targets, v.Equipment, v.Attachment, v.SingleArm, seated: false, direction: null),
             Equipment = v.Equipment,
             Attachment = v.Attachment,
             SingleArm = v.SingleArm,

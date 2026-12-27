@@ -16,6 +16,8 @@ public sealed record Exercise : Entity
     public Guid? FamilyId { get; init; }
     public Attachment? Attachment { get; init; }
     public bool SingleArm { get; init; }
+    public bool Seated { get; init; }
+    public Direction? Direction { get; init; }
     public bool IsCustom { get; init; }
     public bool IsArchived { get; init; }
 

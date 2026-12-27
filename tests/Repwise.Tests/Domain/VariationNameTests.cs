@@ -18,19 +18,33 @@ public class VariationNameTests
     [InlineData(Equipment.Cable, Attachment.Other, false, "Cable Hammer Curl")]
     [InlineData(Equipment.Other, null, false, "Hammer Curl")]
     public void For_HammerCurl(Equipment eq, Attachment? att, bool single, string expected) =>
-        Assert.Equal(expected, VariationName.For("Hammer Curl", HammerCurl, eq, att, single));
+        Assert.Equal(expected, VariationName.For("Hammer Curl", HammerCurl, eq, att, single, false, null));
 
     [Fact]
     public void For_Bodyweight_LeavesEquipmentOut() =>
-        Assert.Equal("Pull-Up", VariationName.For("Pull-Up", Lats, Equipment.Bodyweight, null, false));
+        Assert.Equal("Pull-Up", VariationName.For("Pull-Up", Lats, Equipment.Bodyweight, null, false, false, null));
 
     [Fact]
     public void For_AssistedMachine_SaysAssisted() =>
-        Assert.Equal("Assisted Pull-Up", VariationName.For("Pull-Up", Lats, Equipment.AssistedMachine, null, false));
+        Assert.Equal("Assisted Pull-Up", VariationName.For("Pull-Up", Lats, Equipment.AssistedMachine, null, false, false, null));
 
     [Fact]
     public void For_LegFamily_SaysSingleLeg() =>
-        Assert.Equal("Single Leg Machine Leg Press", VariationName.For("Leg Press", Quads, Equipment.Machine, null, true));
+        Assert.Equal("Single Leg Machine Leg Press", VariationName.For("Leg Press", Quads, Equipment.Machine, null, true, false, null));
+
+    [Theory]
+    [InlineData(Equipment.Cable, Attachment.Rope, true, true, Direction.Incline, "Single Arm Seated Incline Rope Cable Curl")]
+    [InlineData(Equipment.Dumbbell, null, false, false, Direction.Decline, "Decline Dumbbell Curl")]
+    [InlineData(Equipment.Dumbbell, null, false, true, null, "Seated Dumbbell Curl")]
+    [InlineData(Equipment.Barbell, null, false, true, Direction.Incline, "Seated Incline Barbell Curl")]
+    [InlineData(Equipment.Bodyweight, null, false, true, Direction.Decline, "Seated Decline Curl")]
+    public void For_SeatedAndDirection(Equipment eq, Attachment? att, bool single, bool seated, Direction? direction, string expected) =>
+        Assert.Equal(expected, VariationName.For("Curl", HammerCurl, eq, att, single, seated, direction));
+
+    [Fact]
+    public void For_LegFamily_SingleLegSeated() =>
+        Assert.Equal("Single Leg Seated Machine Extension",
+            VariationName.For("Extension", Quads, Equipment.Machine, null, true, true, null));
 
     [Fact]
     public void Labels()

@@ -32,7 +32,7 @@ public class SeedCatalogTests
     [Fact]
     public void Variations_AreUniqueWithinFamily()
     {
-        var keys = SeedCatalog.Exercises.Select(e => (e.FamilyId, e.Equipment, e.Attachment, e.SingleArm)).ToList();
+        var keys = SeedCatalog.Exercises.Select(e => (e.FamilyId, e.Equipment, e.Attachment, e.SingleArm, e.Seated, e.Direction)).ToList();
         Assert.Equal(keys.Count, keys.Distinct().Count());
     }
 

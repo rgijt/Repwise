@@ -57,6 +57,21 @@ public class ExerciseCatalogTests
     }
 
     [Fact]
+    public async Task EnsureAsync_KeepsNamesThatAlreadySayInclineOrSeated()
+    {
+        await Catalog.EnsureAsync();
+        var before = (await Exercises()).Where(e => e.Name is "Barbell Incline Bench Press" or "Cable Seated Row").ToList();
+        Assert.Equal(2, before.Count);
+
+        _time.Advance(TimeSpan.FromHours(1));
+        await Catalog.EnsureAsync();
+
+        Assert.All(before, b => Assert.False(b.Seated));
+        Assert.All(before, b => Assert.Null(b.Direction));
+        foreach (var exercise in before) Assert.Equal(exercise, await Exercise(exercise.Id));
+    }
+
+    [Fact]
     public async Task EnsureAsync_SecondRun_WritesNothing()
     {
         await Legacy(

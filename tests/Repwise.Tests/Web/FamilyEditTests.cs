@@ -145,10 +145,124 @@ public class FamilyEditTests : AppTestContext
         var cut = Render<FamilyEdit>();
         cut.Find("[data-testid=var-equipment]").Change(nameof(Equipment.Barbell));
 
-        var order = cut.FindAll("[data-testid=var-single], [data-testid=var-attachment], [data-testid=var-equipment], [data-testid=add-variation]")
+        var order = cut.FindAll("[data-testid=var-single], [data-testid=var-seated], [data-testid=var-direction], [data-testid=var-attachment], [data-testid=var-equipment], [data-testid=add-variation]")
             .Select(e => e.GetAttribute("data-testid")).ToArray();
-        Assert.Equal(new string?[] { "var-attachment", "var-equipment", "var-single", "add-variation" }, order);
+        Assert.Equal(new string?[] { "var-direction", "var-attachment", "var-equipment", "var-single", "var-seated", "add-variation" }, order);
         Assert.Equal("Handle / none", cut.Find("[data-testid=var-attachment] option").TextContent);
+    }
+
+    [Fact]
+    public void Adder_DirectionDefaultsToNone_SeatedUnticked()
+    {
+        var cut = Render<FamilyEdit>();
+
+        Assert.Equal(["None", "Incline", "Decline"], cut.FindAll("[data-testid=var-direction] option").Select(o => o.TextContent));
+        Assert.Equal("", cut.Find("[data-testid=var-direction]").GetAttribute("value"));
+        Assert.False(cut.Find("[data-testid=var-seated]").HasAttribute("checked"));
+    }
+
+    [Fact]
+    public void Adder_SingleArmAndSeated_ShareOneRow()
+    {
+        var cut = Render<FamilyEdit>();
+
+        var single = cut.Find("[data-testid=var-single]").ParentElement!;
+        var seated = cut.Find("[data-testid=var-seated]").ParentElement!;
+
+        Assert.Equal(single.ParentElement, seated.ParentElement);
+        Assert.Equal("flex gap-3", single.ParentElement!.ClassName);
+        Assert.Contains("min-h-12", seated.ClassName);
+    }
+
+    [Fact]
+    public void SeatedAndIncline_KeepBarbell_AndNameTheVariation()
+    {
+        var cut = Render<FamilyEdit>();
+        cut.Find("[data-testid=fam-name]").Input("Curl");
+        cut.Find("[data-testid=var-equipment]").Change(nameof(Equipment.Barbell));
+
+        cut.Find("[data-testid=var-seated]").Change(true);
+        cut.Find("[data-testid=var-direction]").Change(nameof(Direction.Incline));
+
+        Assert.Equal(nameof(Equipment.Barbell), cut.Find("[data-testid=var-equipment]").GetAttribute("value"));
+        cut.Find("[data-testid=add-variation]").Click();
+        Assert.Equal(["Seated Incline Barbell Curl"], RowTexts(cut));
+    }
+
+    [Fact]
+    public void SeatedAndIncline_ListedSeparately_DuplicateRefused()
+    {
+        var cut = Render<FamilyEdit>();
+        cut.Find("[data-testid=fam-name]").Input("Curl");
+        AddVariation(cut, Equipment.Dumbbell);
+        cut.Find("[data-testid=var-seated]").Change(true);
+        AddVariation(cut, Equipment.Dumbbell);
+        cut.Find("[data-testid=var-seated]").Change(false);
+        cut.Find("[data-testid=var-direction]").Change(nameof(Direction.Incline));
+        AddVariation(cut, Equipment.Dumbbell);
+        Assert.Equal(["Dumbbell Curl", "Seated Dumbbell Curl", "Incline Dumbbell Curl"], RowTexts(cut));
+
+        cut.Find("[data-testid=var-seated]").Change(true);
+        AddVariation(cut, Equipment.Dumbbell);
+        AddVariation(cut, Equipment.Dumbbell);
+
+        Assert.Equal(4, RowTexts(cut).Length);
+        Assert.Equal("“Seated Incline Dumbbell Curl” is listed twice.", cut.Find("[data-testid=fam-error]").TextContent);
+    }
+
+    [Fact]
+    public void EveryOption_NamesInOrder()
+    {
+        var cut = Render<FamilyEdit>();
+        cut.Find("[data-testid=fam-name]").Input("Curl");
+        cut.Find("[data-testid=var-single]").Change(true);
+        cut.Find("[data-testid=var-seated]").Change(true);
+        cut.Find("[data-testid=var-direction]").Change(nameof(Direction.Incline));
+        cut.Find("[data-testid=var-attachment]").Change(nameof(Attachment.Rope));
+
+        cut.Find("[data-testid=add-variation]").Click();
+
+        Assert.Equal(["Single Arm Seated Incline Rope Cable Curl"], RowTexts(cut));
+    }
+
+    [Fact]
+    public async Task SeatedIncline_SavedAndReopened_KeepsNameAndId()
+    {
+        var cut = Render<FamilyEdit>();
+        cut.Find("[data-testid=fam-name]").Input("Curl");
+        AddMuscle(cut, Muscle.Biceps, "1.0");
+        cut.Find("[data-testid=var-seated]").Change(true);
+        cut.Find("[data-testid=var-direction]").Change(nameof(Direction.Incline));
+        AddVariation(cut, Equipment.Dumbbell);
+        cut.Find("[data-testid=save-family]").Click();
+        var family = (await Families.GetAllAsync()).Single(f => f.Name == "Curl");
+        var saved = Assert.Single(await Families.GetVariationsAsync(family.Id));
+
+        var reopened = Render<FamilyEdit>(p => p.Add(x => x.Id, family.Id));
+        Assert.Equal(["Seated Incline Dumbbell Curl"], RowTexts(reopened));
+        reopened.Find("[data-testid=save-family]").Click();
+
+        var again = Assert.Single(await Families.GetVariationsAsync(family.Id));
+        Assert.Equal(saved.Id, again.Id);
+        Assert.Equal("Seated Incline Dumbbell Curl", again.Name);
+        Assert.True(again.Seated);
+        Assert.Equal(Direction.Incline, again.Direction);
+    }
+
+    [Fact]
+    public async Task Edit_AddingRemovedSeatedVariation_RestoresOnlyTheExactMatch()
+    {
+        var fam = await Hammer();
+        var id = ExerciseId("Dumbbell Hammer Curl");
+        await Exercises.SaveAsync((await Exercises.GetAsync(id))! with { IsArchived = true });
+        var cut = Render<FamilyEdit>(p => p.Add(x => x.Id, fam.Id));
+
+        cut.Find("[data-testid=var-seated]").Change(true);
+        AddVariation(cut, Equipment.Dumbbell);
+        cut.Find("[data-testid=save-family]").Click();
+
+        Assert.True((await Exercises.GetAsync(id))!.IsArchived);
+        Assert.NotEqual(id, ExerciseId("Seated Dumbbell Hammer Curl"));
     }
 
     [Fact]
