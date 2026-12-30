@@ -3,6 +3,7 @@
 @inject IPlanRepository PlanRepo
 @inject IRoutineRepository RoutineRepo
 @inject TimeProvider Time
+@inject ClockSetting Clock
 
 <PageTitle>Workout · Repwise</PageTitle>
 
@@ -60,7 +61,8 @@ else
 {
     <header class="mb-4">
         <h1 class="text-2xl font-bold">Workout</h1>
-        <p class="text-sm text-stone-400">Started @_active.StartedAt.ToLocalTime().ToString("ddd d MMM, HH:mm")</p>
+        @{ var startedAt = _active.StartedAt.ToLocalTime(); }
+        <p data-testid="started" class="text-sm text-stone-400">Started @startedAt.ToString("ddd d MMM"), @SetFormat.Clock(startedAt, _twelveHour)</p>
     </header>
 
     <FocusWorkout WorkoutId="_active.Id" InitialExerciseId="ExerciseQuery" OnChanged="SetsChanged" />
@@ -86,6 +88,7 @@ else
 
     private bool _loaded;
     private bool _busy;
+    private bool _twelveHour;
     private Guid? _finishedId;
 
     // The active workout.
@@ -117,6 +120,7 @@ else
     private async Task Reset()
     {
         _finishedId = null;
+        _twelveHour = await Clock.IsTwelveHourAsync();
         _active = await WorkoutRepo.GetActiveAsync();
         if (_active is null) await LoadStartScreen();
         else await CountSets();

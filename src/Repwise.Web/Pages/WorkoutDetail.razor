@@ -39,7 +39,7 @@ else
                     class="min-h-12 w-full rounded-xl border border-stone-700 font-semibold">@(_saved ? "Saved ✓" : "Save date & notes")</button>
         </section>
 
-        <WorkoutEditor WorkoutId="_workout.Id" />
+        <WorkoutEditor WorkoutId="_workout.Id" StartedAt="_workout.StartedAt" />
 
         <button type="button" data-testid="delete-workout" @onclick="Delete"
                 class="mt-8 min-h-12 w-full rounded-xl border border-red-500/50 font-semibold text-red-400 @(_confirmDelete ? "bg-red-500/15" : "")">

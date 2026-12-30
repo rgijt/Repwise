@@ -24,9 +24,9 @@ public class ExerciseLogPageTests : AppTestContext
         var sessions = cut.FindAll("[data-testid=log-session]");
         Assert.Equal(2, sessions.Count);
         Assert.Equal(["BW × 10 W", "BW + 10 kg × 8 PR", "BW + 10 kg × 6"],
-            sessions[0].QuerySelectorAll("[data-testid=log-set]").Select(e => Normalize(e.TextContent)));
+            sessions[0].QuerySelectorAll("[data-testid=log-set]").Select(e => Normalize(WithoutTime(e))));
         Assert.Equal(["BW + 5 kg × 8"],
-            sessions[1].QuerySelectorAll("[data-testid=log-set]").Select(e => Normalize(e.TextContent)));
+            sessions[1].QuerySelectorAll("[data-testid=log-set]").Select(e => Normalize(WithoutTime(e))));
     }
 
     [Fact]
@@ -142,7 +142,7 @@ public class ExerciseLogPageTests : AppTestContext
         Render<ExerciseLogPage>(p => p.Add(x => x.ExerciseId, exerciseId))
             .FindAll("[data-testid=log-set]")
             .Where(e => e.QuerySelector("[data-testid=pr-badge]") is not null)
-            .Select(e => Normalize(e.TextContent)[..^" PR".Length])
+            .Select(e => Normalize(WithoutTime(e))[..^" PR".Length])
             .ToList();
 
     [Fact]
@@ -190,6 +190,10 @@ public class ExerciseLogPageTests : AppTestContext
 
         Assert.Contains("No sets logged yet", cut.Markup);
     }
+
+    /// <summary>The row's text without the logged time, which SetTimeTests covers.</summary>
+    private static string WithoutTime(AngleSharp.Dom.IElement row) =>
+        row.TextContent.Replace(row.QuerySelector("[data-testid=set-time]")!.TextContent, "").TrimEnd();
 
     /// <summary>Drops the set number and collapses whitespace: "1 BW × 10 W" → "BW × 10 W".</summary>
     private static string Normalize(string text)

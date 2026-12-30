@@ -23,7 +23,7 @@ public class SettingsTests : AppTestContext
 
         var cut = Render<Settings>();
 
-        Assert.Equal(["Profile", "Backup", "Credits"], cut.FindAll("h2").Select(h => h.TextContent.Trim()));
+        Assert.Equal(["Profile", "Clock", "Backup", "Credits"], cut.FindAll("h2").Select(h => h.TextContent.Trim()));
         foreach (var id in new[] { "plan-row", "routine-row", "family-row", "new-plan", "new-routine" })
             Assert.Empty(cut.FindAll($"[data-testid={id}]"));
     }

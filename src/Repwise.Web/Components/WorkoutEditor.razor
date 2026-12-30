@@ -1,5 +1,6 @@
 @inject IExerciseRepository ExerciseRepo
 @inject IWorkoutRepository WorkoutRepo
+@inject ClockSetting Clock
 
 @if (_loaded)
 {
@@ -10,6 +11,7 @@
             <ExerciseCard @key="exercise.Id" Exercise="exercise"
                           Sets="_sets.Where(s => s.ExerciseId == exercise.Id).ToList()"
                           Previous="progress.Previous" Today="progress.Today" EarlierWorkingSets="progress.Earlier"
+                          TimesFor="StartedAt" TwelveHour="_twelveHour"
                           NotInPlan="WorkoutLayout.IsNotInPlan(_workout, exercise.Id)"
                           OnSwap="() => StartSwap(exercise.Id)" OnRemove="() => Remove(exercise.Id)"
                           OnLog="v => Log(exercise, v)" OnUpdate="Update" OnDelete="Delete" />
@@ -34,6 +36,8 @@
 
 @code {
     [Parameter, EditorRequired] public Guid WorkoutId { get; set; }
+    /// <summary>The workout's start as it is now saved: the cards show set times against this date.</summary>
+    [Parameter, EditorRequired] public DateTimeOffset StartedAt { get; set; }
     /// <summary>Raised after a set is added, changed or deleted, with this workout's set count.</summary>
     [Parameter] public EventCallback<int> OnChanged { get; set; }
 
@@ -41,6 +45,7 @@
 
     private bool _loaded;
     private bool _picking;
+    private bool _twelveHour;
     private Workout _workout = default!;
     private List<WorkoutSet> _sets = [];
     /// <summary>The card being swapped while the picker is open; null when the picker adds.</summary>
@@ -57,6 +62,7 @@
     {
         // Parent re-renders (e.g. after OnChanged) must not reload all history again.
         if (_loadedFor == WorkoutId) return;
+        _twelveHour = await Clock.IsTwelveHourAsync();
         await Load();
         _loadedFor = WorkoutId;
     }

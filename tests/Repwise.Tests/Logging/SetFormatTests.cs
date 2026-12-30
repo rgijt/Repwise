@@ -32,6 +32,53 @@ public class SetFormatTests
     public void Empty_IsEmptyString() => Assert.Equal("", SetFormat.Compact([]));
 }
 
+public class SetFormatLoggedAtTests
+{
+    private static readonly TimeZoneInfo PlusOne = TimeZoneInfo.CreateCustomTimeZone("+1", TimeSpan.FromHours(1), "+1", "+1");
+
+    private static DateTimeOffset Local(int day, int hour, int minute) =>
+        new(2026, 12, day, hour, minute, 0, TimeSpan.FromHours(1));
+
+    [Theory]
+    [InlineData(18, 42, false, "18:42")]
+    [InlineData(18, 42, true, "6:42 PM")]
+    [InlineData(8, 5, false, "08:05")]
+    [InlineData(8, 5, true, "8:05 AM")]
+    [InlineData(0, 0, false, "00:00")]
+    [InlineData(0, 0, true, "12:00 AM")]
+    [InlineData(12, 0, true, "12:00 PM")]
+    public void SameDay_TimeOnly(int hour, int minute, bool twelveHour, string expected) =>
+        Assert.Equal(expected, SetFormat.LoggedAt(Local(28, hour, minute).ToUniversalTime(), Local(28, 7, 0), twelveHour, PlusOne));
+
+    [Theory]
+    [InlineData(false, "29 Dec, 20:15")]
+    [InlineData(true, "29 Dec, 8:15 PM")]
+    public void OtherDay_PrefixesDate(bool twelveHour, string expected)
+    {
+        using var _ = new CultureScope("en-US");
+        Assert.Equal(expected, SetFormat.LoggedAt(Local(29, 20, 15), Local(28, 20, 0), twelveHour, PlusOne));
+    }
+
+    [Fact]
+    public void Day_IsTheLocalDay_NotTheUtcDay()
+    {
+        using var _ = new CultureScope("en-US");
+        // 00:30 local is still the previous day in UTC.
+        Assert.Equal("29 Dec, 00:30", SetFormat.LoggedAt(Local(29, 0, 30).ToUniversalTime(), Local(28, 23, 0), false, PlusOne));
+        Assert.Equal("00:30", SetFormat.LoggedAt(Local(29, 0, 30).ToUniversalTime(), Local(29, 0, 10), false, PlusOne));
+    }
+
+    [Fact]
+    public void TwelveHour_KeepsAmPm_InACultureWithoutIt()
+    {
+        using var _ = new CultureScope("nl-NL");
+        Assert.Equal("6:42 PM", SetFormat.LoggedAt(Local(28, 18, 42), Local(28, 18, 0), true, PlusOne));
+    }
+
+    [Fact]
+    public void NoStoredTime_IsNull() => Assert.Null(SetFormat.LoggedAt(default, Local(28, 18, 0), false, PlusOne));
+}
+
 public class SetFormatElapsedTests
 {
     [Theory]
