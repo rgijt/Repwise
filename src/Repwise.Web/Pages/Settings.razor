@@ -1,6 +1,7 @@
 @page "/settings"
 @inject BackupService Backup
 @inject FileDownloader Downloader
+@inject ClockSetting Clock
 @inject TimeProvider Time
 
 <PageTitle>Settings · Repwise</PageTitle>
@@ -11,6 +12,18 @@
 
 @* The key makes the section read the profile again after a backup is restored. *@
 <ProfileSection @key="_restores" />
+
+<section class="mb-6 space-y-3 rounded-2xl bg-stone-900 p-4">
+    <h2 class="text-lg font-semibold">Clock</h2>
+    <div class="flex gap-2">
+        @foreach (var twelve in new[] { false, true })
+        {
+            <button type="button" data-testid="@(twelve ? "clock-12" : "clock-24")" aria-pressed="@(_twelveHour == twelve ? "true" : "false")"
+                    @onclick="() => SetClock(twelve)"
+                    class="min-h-12 flex-1 rounded-xl border font-semibold @(_twelveHour == twelve ? "border-accent-400 bg-accent-400 text-stone-950" : "border-stone-700 text-stone-300 active:bg-stone-800")">@(twelve ? "12-hour" : "24-hour")</button>
+        }
+    </div>
+</section>
 
 <section class="mb-6 space-y-3 rounded-2xl bg-stone-900 p-4">
     <h2 class="text-lg font-semibold">Backup</h2>
@@ -62,6 +75,16 @@
     private string? _importError;
     private string? _importDone;
     private int _restores;
+    /// <summary>Null until the stored choice is read, so neither button is highlighted before that.</summary>
+    private bool? _twelveHour;
+
+    protected override async Task OnInitializedAsync() => _twelveHour = await Clock.IsTwelveHourAsync();
+
+    private async Task SetClock(bool twelveHour)
+    {
+        _twelveHour = twelveHour;
+        await Clock.SetTwelveHourAsync(twelveHour);
+    }
 
     private async Task Export()
     {

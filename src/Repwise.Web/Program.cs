@@ -21,6 +21,7 @@ builder.Services.AddSingleton<IProfileRepository, ProfileRepository>();
 builder.Services.AddSingleton<ExerciseCatalog>();
 builder.Services.AddSingleton<BackupService>();
 builder.Services.AddSingleton<FileDownloader>();
+builder.Services.AddSingleton<ClockSetting>();
 
 var host = builder.Build();
 

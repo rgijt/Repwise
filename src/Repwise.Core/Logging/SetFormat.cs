@@ -24,6 +24,24 @@ public static class SetFormat
         return elapsed.TotalHours >= 1 ? $@"{(int)elapsed.TotalHours}:{elapsed:mm\:ss}" : elapsed.ToString(@"m\:ss");
     }
 
+    /// <summary>A local time of day: "18:42", or "6:42 PM" on the 12-hour clock.</summary>
+    public static string Clock(DateTimeOffset local, bool twelveHour) =>
+        local.ToString(twelveHour ? "h:mm tt" : "HH:mm", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// When a set was logged, in <paramref name="zone"/>: "18:42", or "29 Dec, 20:15" when that is another day
+    /// than the workout's. Null without a stored time.
+    /// </summary>
+    public static string? LoggedAt(DateTimeOffset completedAt, DateTimeOffset workoutStartedAt, bool twelveHour, TimeZoneInfo zone)
+    {
+        if (completedAt == default) return null;
+        var logged = TimeZoneInfo.ConvertTime(completedAt, zone);
+        var time = Clock(logged, twelveHour);
+        return logged.Date == TimeZoneInfo.ConvertTime(workoutStartedAt, zone).Date
+            ? time
+            : $"{logged.ToString("d MMM", CultureInfo.CurrentCulture)}, {time}";
+    }
+
     /// <summary>"12 Dec · 80 kg × 8", or "12 Dec · BW + 10 kg × 8" for a bodyweight exercise.</summary>
     public static string Recent(RecentSet recent, ProgressionType type = ProgressionType.Weighted) =>
         $"{recent.Date.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture)} · {Entry(recent.Set, type)}";

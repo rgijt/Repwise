@@ -39,6 +39,7 @@ public abstract class AppTestContext : BunitContext
         Services.AddSingleton<IProfileRepository>(Profiles);
         Services.AddSingleton(new BackupService(Store, Time));
         Services.AddSingleton<FileDownloader>();
+        Services.AddSingleton<ClockSetting>();
         JSInterop.Mode = JSRuntimeMode.Loose;
         new ExerciseCatalog(Store, Time).EnsureAsync().GetAwaiter().GetResult();
     }
