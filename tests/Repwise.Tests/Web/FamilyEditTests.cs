@@ -610,4 +610,29 @@ public class FamilyEditTests : AppTestContext
         var cut = Render<ExerciseEdit>(p => p.Add(x => x.Id, Guid.NewGuid()));
         Assert.Contains("Exercise not found.", cut.Markup);
     }
+
+    [Fact]
+    public void RestTime_NewAndExistingExercise_ShowTwoMinutes()
+    {
+        var existing = SeedCatalog.Families[0].Id;
+
+        Assert.Equal("120", Render<FamilyEdit>().Find("[data-testid=fam-rest]").GetAttribute("value"));
+        Assert.Equal("120", Render<FamilyEdit>(p => p.Add(x => x.Id, existing)).Find("[data-testid=fam-rest]").GetAttribute("value"));
+    }
+
+    [Fact]
+    public async Task RestTime_IsSaved_AndShownAgain()
+    {
+        var cut = Render<FamilyEdit>();
+        cut.Find("[data-testid=fam-name]").Input("Nordic Curl 2");
+        AddMuscle(cut, Muscle.Hamstrings, "1.0");
+        cut.Find("[data-testid=fam-rest]").Change("90");
+        cut.Find("[data-testid=save-family]").Click();
+        var id = (await Families.GetAllAsync()).Single(f => f.Name == "Nordic Curl 2").Id;
+
+        var again = Render<FamilyEdit>(p => p.Add(x => x.Id, id));
+
+        Assert.Equal("90", again.Find("[data-testid=fam-rest]").GetAttribute("value"));
+        Assert.Equal("1:30", again.Find("[data-testid=fam-rest] option[value='90']").TextContent);
+    }
 }

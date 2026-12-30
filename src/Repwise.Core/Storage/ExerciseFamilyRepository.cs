@@ -34,6 +34,9 @@ public sealed class ExerciseFamilyRepository(IRecordStore store, TimeProvider ti
             if (name.Length == 0) Fail("Give the exercise a name.");
             if (!targets.Any(t => t.Factor == 1.0m)) Fail("Pick at least one primary muscle.");
             if (targets.GroupBy(t => t.Muscle).Any(g => g.Count() > 1)) Fail("Each muscle can be listed only once.");
+            if (family.RestSeconds is < ExerciseFamily.MinRestSeconds or > ExerciseFamily.MaxRestSeconds
+                || family.RestSeconds % ExerciseFamily.RestStepSeconds != 0)
+                Fail("Rest time must be 0:15 to 10:00, in steps of 15 seconds.");
             if (live.Count == 0) Fail("Add at least one variation.");
             foreach (var v in live)
             {

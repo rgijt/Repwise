@@ -31,7 +31,7 @@ public class ProfileBackupTests
         await Backup.ImportAsync(json);
 
         Assert.Equal(saved, await Profiles.GetAsync());
-        Assert.Equal(7, JsonNode.Parse(json)!["schemaVersion"]!.GetValue<int>());
+        Assert.Equal(8, JsonNode.Parse(json)!["schemaVersion"]!.GetValue<int>());
     }
 
     [Theory]

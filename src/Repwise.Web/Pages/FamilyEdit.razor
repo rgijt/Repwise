@@ -25,6 +25,17 @@ else
                    class="mt-1 h-12 w-full rounded-xl border border-stone-700 bg-stone-800 px-3 text-base" />
         </label>
 
+        <label class="block">
+            <span class="text-xs font-medium uppercase tracking-wide text-stone-400">Rest time</span>
+            <select data-testid="fam-rest" value="@_restSeconds" @onchange="e => _restSeconds = int.Parse(e.Value!.ToString()!, CultureInfo.InvariantCulture)"
+                    class="mt-1 h-12 w-full rounded-xl border border-stone-700 bg-stone-800 px-2 text-base">
+                @for (var s = ExerciseFamily.MinRestSeconds; s <= ExerciseFamily.MaxRestSeconds; s += ExerciseFamily.RestStepSeconds)
+                {
+                    <option value="@s">@SetFormat.Elapsed(TimeSpan.FromSeconds(s))</option>
+                }
+            </select>
+        </label>
+
         <div>
             <span class="text-xs font-medium uppercase tracking-wide text-stone-400">Muscles trained</span>
             <ul class="mt-1 space-y-2">
@@ -158,6 +169,7 @@ else
     private bool _loaded;
     private ExerciseFamily? _family;
     private string _name = "";
+    private int _restSeconds = ExerciseFamily.DefaultRestSeconds;
     private List<TargetRow> _targets = [];
     private List<VariationRow> _variations = [];
     private Equipment _addEquipment = EquipmentInfo.UiOrder[0];
@@ -176,6 +188,7 @@ else
             if (_family is not null)
             {
                 _name = _family.Name;
+                _restSeconds = _family.RestSeconds;
                 _targets = _family.Targets.Select(t => new TargetRow(t.Muscle, t.Factor)).ToList();
                 var existing = await FamilyRepo.GetVariationsAsync(id);
                 var sets = await WorkoutRepo.GetAllSetsAsync();
@@ -279,8 +292,8 @@ else
         var targets = Targets();
         var now = Time.GetUtcNow();
         var family = _family is not null
-            ? _family with { Name = _name, Targets = targets }
-            : new ExerciseFamily { Id = Guid.NewGuid(), Name = _name, Targets = targets, IsCustom = true };
+            ? _family with { Name = _name, Targets = targets, RestSeconds = _restSeconds }
+            : new ExerciseFamily { Id = Guid.NewGuid(), Name = _name, Targets = targets, IsCustom = true, RestSeconds = _restSeconds };
         var variations = rows.Select(v => v.Existing is { } e
             ? !v.Removed ? e with { IsArchived = false }
               : v.Used || e.IsArchived ? e with { IsArchived = true }

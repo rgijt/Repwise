@@ -11,7 +11,7 @@ A workout logger used on the phone **during** a workout. It answers three questi
 ## Features that work today
 
 - **Workout** (`/`): today's card from the active routine, start a workout, log sets with prefilled values, focus view, workout timer, edit or remove exercises, summary.
-- **Routines and plans** (`/routine`, `/library/routines`, `/library/plans`): weekly routine with day strip and upcoming days, expected sets per plan exercise (default 3) used in muscle counts and shown during the workout, routine overview with Exercises, Muscles and History tabs.
+- **Routines and plans** (`/routine`, `/library/routines`, `/library/plans`): weekly routine with day strip and upcoming days, a rest circle beside the timer (rest time per exercise, default 2:00), expected sets per plan exercise (default 3) used in muscle counts and shown during the workout, routine overview with Exercises, Muscles and History tabs.
 - **History** (`/history`): past workouts, workout detail and editing.
 - **Progression** (`/progression`): three sections shown as small tabs beside the title, Workouts (same list as `/history`, with a floating "+" button to add a past workout; `?tab=history`), Exercises (every exercise with search and muscle filter) and Muscles (sets and strength per muscle group). Swipe sideways or tap to switch. One time filter (all time, this week, last week, past 4 weeks or a custom range) applies to all three and is not stored. The last section is remembered in `localStorage` (not in the backup).
 - **Exercise pages** (`/exercises/{id}`): per-exercise progress chart, best sets and personal records, logging page per exercise. `/exercises` redirects to Progression.
@@ -19,7 +19,7 @@ A workout logger used on the phone **during** a workout. It answers three questi
 - **Muscle counts**: sets per muscle in the workout summary, a routine's Muscles view and Progression; compound lifts count toward secondary muscles.
 - **Exercise library** (`/library/exercises`, `/library/families`): seeded catalogue of exercise families with variations, equipment, attachments, single arm.
 - **Profile** (Settings): optional picture, username, height, email and date of birth, stored on the device.
-- **Backup** (Settings): export and import a JSON backup (schema version 7).
+- **Backup** (Settings): export and import a JSON backup (schema version 8).
 
 ## Stack and folders
 

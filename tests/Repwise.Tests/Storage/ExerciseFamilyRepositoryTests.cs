@@ -272,4 +272,27 @@ public class ExerciseFamilyRepositoryTests
         Assert.True((await Repo.GetVariationsAsync(family.Id)).Single().IsArchived);
         Assert.NotNull(await Repo.GetAsync(family.Id));
     }
+
+    [Theory]
+    [InlineData(15)]
+    [InlineData(90)]
+    [InlineData(600)]
+    public async Task SaveAsync_AcceptsRestTimeInRange(int seconds)
+    {
+        var (saved, _) = await Repo.SaveAsync(Family() with { RestSeconds = seconds }, [Var(Equipment.Dumbbell)]);
+
+        Assert.Equal(seconds, (await Repo.GetAsync(saved.Id))!.RestSeconds);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(14)]
+    [InlineData(100)]
+    [InlineData(615)]
+    public async Task SaveAsync_RefusesOtherRestTimes(int seconds)
+    {
+        Assert.Equal("Rest time must be 0:15 to 10:00, in steps of 15 seconds.",
+            await Error(Family() with { RestSeconds = seconds }, Var(Equipment.Dumbbell)));
+        await AssertStoreEmpty();
+    }
 }
