@@ -786,6 +786,105 @@ public class RoutineOverviewPageTests : AppTestContext
             cut.FindAll("[data-testid^=count-]").Select(e => e.GetAttribute("data-testid")));
     }
 
+    private static string[] CycleDays(IRenderedComponent<RoutineOverviewPage> cut) =>
+        cut.FindAll("[data-testid=cycle-day]").Select(d => $"{In(d, "cycle-day-label")}: {In(d, "cycle-day-what")}").ToArray();
+
+    [Fact]
+    public async Task CycleDays_ListsEveryDay_TodayMarked()
+    {
+        var cut = Open(await Routine());
+
+        Assert.Equal(["Day 1: Chest A", "Day 2: Legs A", "Day 3: Rest"], CycleDays(cut));
+        // Started Thu 17 Dec, so Fri 18 Dec is day 2.
+        var today = Assert.Single(cut.FindAll("[data-testid=cycle-day][aria-current=date]"));
+        Assert.Equal("Day 2", In(today, "cycle-day-label"));
+        Assert.Equal("Today", In(today, "cycle-day-today"));
+        Assert.Single(cut.FindAll("[data-testid=cycle-day-today]"));
+    }
+
+    [Fact]
+    public async Task CycleDays_BetweenFigureAndLinks()
+    {
+        var days = Open(await Routine()).Find("[data-testid=cycle-days]");
+
+        Assert.Equal("figure-link", days.PreviousElementSibling!.GetAttribute("data-testid"));
+        Assert.NotNull(days.NextElementSibling!.QuerySelector("[data-testid=home-link]"));
+    }
+
+    [Fact]
+    public async Task CycleDays_IgnoreChangesToSingleDates()
+    {
+        var routine = await Routine();
+        await Routines.SkipAsync(routine.Id, D(12, 18));
+
+        Assert.Equal(["Day 1: Chest A", "Day 2: Legs A", "Day 3: Rest"], CycleDays(Open(routine)));
+    }
+
+    [Fact]
+    public async Task CycleDays_Draft_ListedWithoutToday()
+    {
+        var cut = Open(await Routine(draft: true));
+
+        Assert.Equal(3, CycleDays(cut).Length);
+        Assert.Empty(cut.FindAll("[data-testid=cycle-day][aria-current]"));
+    }
+
+    [Fact]
+    public async Task CycleDays_NoDays_ShowsHint()
+    {
+        var cut = Open(await Routine(draft: true, noDays: true));
+
+        Assert.Empty(cut.FindAll("[data-testid=cycle-day]"));
+        Assert.Equal("No days yet.", cut.Find("[data-testid=cycle-days-empty]").TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task CycleDays_DeletedPlan_ReadsPlanRemoved()
+    {
+        var routine = await Routine();
+        await Plans.DeleteAsync(_legs.Id);
+
+        Assert.Equal("Day 2: Plan removed", CycleDays(Open(routine))[1]);
+    }
+
+    [Fact]
+    public async Task Counts_WorkoutsExpected_WithEndDate()
+    {
+        // Chest, Legs, rest from 17 Dec: training on 17, 18, 20, 21, 23 and 24 Dec.
+        var routine = await Routine(end: D(12, 25));
+        await Log(D(12, 17), _chest, ("Barbell Bench Press", 80, 8));
+
+        var workouts = Open(routine).Find("[data-testid=count-workouts]");
+
+        Assert.Equal("1", In(workouts, "count"));
+        Assert.Equal("/ 6", In(workouts, "expected"));
+        Assert.Null(workouts.QuerySelector("svg[data-icon=infinity]"));
+    }
+
+    [Fact]
+    public async Task Counts_SetsExpected_WithEndDate()
+    {
+        // Six training days of one exercise with the default 3 sets.
+        var routine = await Routine(end: D(12, 25));
+        await Log(D(12, 17), _chest, ("Barbell Bench Press", 80, 8));
+
+        var sets = Open(routine).Find("[data-testid=count-sets]");
+
+        Assert.Equal("1", In(sets, "count"));
+        Assert.Equal("/ 18", In(sets, "expected"));
+    }
+
+    [Fact]
+    public async Task Counts_WorkoutsAndSetsExpected_NoEndDate_ShowInfinityIcon()
+    {
+        var cut = Open(await Routine());
+
+        Assert.NotNull(cut.Find("[data-testid=count-sets] [data-testid=expected] svg[data-icon=infinity]"));
+        var icon = cut.Find("[data-testid=count-workouts]").QuerySelector("[data-testid=expected] svg[data-icon=infinity]");
+        Assert.NotNull(icon);
+        Assert.Equal("no end date", icon.GetAttribute("aria-label"));
+    }
+
     [Fact]
     public async Task Counts_HaveIcons()
     {

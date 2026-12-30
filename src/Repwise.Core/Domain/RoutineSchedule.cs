@@ -27,6 +27,23 @@ public static class RoutineSchedule
         }
     }
 
+    /// <summary>
+    /// The training days from start to end, with skipped and replaced dates applied.
+    /// Null without an end date: the routine has no fixed number of days.
+    /// </summary>
+    public static IEnumerable<RoutineDay>? TrainingDays(Routine r)
+    {
+        if (r.EndDate is not { } end) return null;
+        if (r.StartDate is not { } start) return [];
+        return Enumerable.Range(0, Math.Max(end.DayNumber - start.DayNumber + 1, 0))
+            .Select(i => Resolve(r, start.AddDays(i)))
+            .OfType<RoutineDay>()
+            .Where(d => d.Kind == RoutineDayKind.Train);
+    }
+
+    /// <summary>How many workouts the routine holds from start to end; null without an end date.</summary>
+    public static int? ExpectedWorkouts(Routine r) => TrainingDays(r)?.Count();
+
     public static bool Overlaps(Routine a, Routine b)
     {
         if (a.StartDate is not { } aStart || b.StartDate is not { } bStart) return false;

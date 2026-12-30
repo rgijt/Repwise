@@ -20,6 +20,33 @@ public class RoutineScheduleTests
 
 
     [Fact]
+    public void ExpectedWorkouts_NoEndDate_IsNull() => Assert.Null(RoutineSchedule.ExpectedWorkouts(R()));
+
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(3, 2)]
+    [InlineData(4, 3)]
+    [InlineData(10, 8)]
+    public void ExpectedWorkouts_CountsTrainingDays_StartToEndInclusive(int endDay, int expected) =>
+        Assert.Equal(expected, RoutineSchedule.ExpectedWorkouts(R(end: D(12, endDay))));
+
+    [Fact]
+    public void ExpectedWorkouts_AppliesDayChanges()
+    {
+        var skipped = new RoutineDayChange(D(12, 1), DayChangeKind.Skip);
+        var toRest = new RoutineDayChange(D(12, 2), DayChangeKind.Replace);
+        var restToPlan = new RoutineDayChange(D(12, 3), DayChangeKind.Replace, X);
+
+        Assert.Equal(2, RoutineSchedule.ExpectedWorkouts(R(end: D(12, 4), changes: [skipped])));
+        Assert.Equal(2, RoutineSchedule.ExpectedWorkouts(R(end: D(12, 4), changes: [toRest])));
+        Assert.Equal(4, RoutineSchedule.ExpectedWorkouts(R(end: D(12, 4), changes: [restToPlan])));
+    }
+
+    [Fact]
+    public void ExpectedWorkouts_NoDays_IsZero() =>
+        Assert.Equal(0, RoutineSchedule.ExpectedWorkouts(R(end: D(12, 10)) with { Days = [] }));
+
+    [Fact]
     public void Resolve_BeforeStart_IsNull() => Assert.Null(RoutineSchedule.Resolve(R(), D(11, 30)));
 
     [Fact]

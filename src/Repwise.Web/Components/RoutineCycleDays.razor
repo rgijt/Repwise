@@ -1,0 +1,42 @@
+@*
+    The routine's own pattern, day 1 to the last, as a list; today's day is marked while the routine runs.
+    Changes to single dates are not shown here: they belong to a date, not to the pattern.
+*@
+<section data-testid="cycle-days" class="rounded-2xl bg-stone-900 p-3">
+    <h2 class="text-xs font-semibold uppercase tracking-wider text-stone-400">Routine days</h2>
+    @if (Routine.Days.Count == 0)
+    {
+        <p data-testid="cycle-days-empty" class="mt-2 text-sm text-stone-400">No days yet.</p>
+    }
+    else
+    {
+        var today = RoutineSchedule.Resolve(Routine, Today)?.DayNumber;
+        <ol class="mt-1 divide-y divide-stone-800">
+            @for (var i = 0; i < Routine.Days.Count; i++)
+            {
+                var number = i + 1;
+                var planId = Routine.Days[i];
+                var isToday = number == today;
+                <li data-testid="cycle-day" aria-current="@(isToday ? "date" : null)"
+                    class="flex min-h-10 items-center gap-3 text-sm">
+                    <span data-testid="cycle-day-label" class="w-14 shrink-0 tabular-nums @(isToday ? "font-semibold text-accent-300" : "text-stone-400")">Day @number</span>
+                    <span data-testid="cycle-day-what" class="min-w-0 flex-1 truncate @(planId is { } id && Plans.ContainsKey(id) ? "font-semibold" : "text-stone-400")">@What(planId)</span>
+                    @if (isToday)
+                    {
+                        <span data-testid="cycle-day-today" class="shrink-0 rounded-full bg-accent-400/15 px-2 text-xs font-semibold text-accent-300">Today</span>
+                    }
+                </li>
+            }
+        </ol>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Routine Routine { get; set; } = null!;
+    /// <summary>Plans by id, archived included; a day whose plan is missing reads "Plan removed".</summary>
+    [Parameter, EditorRequired] public IReadOnlyDictionary<Guid, WorkoutPlan> Plans { get; set; } = null!;
+    [Parameter, EditorRequired] public DateOnly Today { get; set; }
+
+    private string What(Guid? planId) =>
+        planId is not { } id ? "Rest" : Plans.TryGetValue(id, out var plan) ? plan.Name : "Plan removed";
+}

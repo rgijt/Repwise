@@ -24,7 +24,7 @@
                      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/></svg>
                 Workouts
             </span>
-            <span data-testid="count" class="block text-3xl font-extrabold tabular-nums">@Report.Workouts.Count</span>
+            <DoneOfExpected Done="Report.Workouts.Count" Expected="RoutineSchedule.ExpectedWorkouts(Routine)" />
             <span class="block text-xs font-semibold text-accent-400">History ›</span>
         </a>
         <a data-testid="count-sets" href="@(TabHref("exercises") + "&view=all")" class="rounded-2xl bg-stone-900 p-3 active:bg-stone-800">
@@ -33,7 +33,7 @@
                      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5"/></svg>
                 Sets
             </span>
-            <span data-testid="count" class="block text-3xl font-extrabold tabular-nums">@Report.Workouts.Sum(w => w.WorkingSets)</span>
+            <DoneOfExpected Done="Report.Workouts.Sum(w => w.WorkingSets)" Expected="Report.ExpectedSets" />
             <span class="block text-xs font-semibold text-accent-400">All sets ›</span>
         </a>
         <a data-testid="count-prs" href="@(TabHref("exercises") + "&view=prs")" class="rounded-2xl bg-stone-900 p-3 active:bg-stone-800">
@@ -51,6 +51,8 @@
         <h2 class="mb-2 text-xs font-semibold uppercase tracking-wider text-stone-400">Planned per cycle</h2>
         <BodyFigure Planned="Report.Planned" />
     </a>
+
+    <RoutineCycleDays Routine="Routine" Plans="Plans" Today="Today" />
 
     <nav class="divide-y divide-stone-800 overflow-hidden rounded-2xl bg-stone-900">
         @foreach (var (tab, query, label) in Links)

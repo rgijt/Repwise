@@ -36,13 +36,15 @@ public sealed record MuscleExercises(Muscle Muscle, BodyPart BodyPart, int Count
 public sealed record PlannedExercise(Exercise Exercise, IReadOnlyList<WorkoutPlan> Plans);
 
 /// <param name="Range">The elapsed range, or null before the start or for a draft.</param>
+/// <param name="ExpectedSets">The plans' expected sets over every training day from start to end, or null without an end date.</param>
 public sealed record RoutineOverviewReport(
     Period? Range,
     IReadOnlyList<RoutineWorkout> Workouts,
     IReadOnlyList<RoutineExercise> Exercises,
     PlannedSpread Planned,
     IReadOnlyList<MuscleExercises> MuscleExercises,
-    IReadOnlyList<PlannedExercise> PlannedExercises);
+    IReadOnlyList<PlannedExercise> PlannedExercises,
+    int? ExpectedSets);
 
 /// <summary>Everything the routine overview shows, from data the repositories already return.</summary>
 public static class RoutineOverview
@@ -80,7 +82,16 @@ public static class RoutineOverview
         return new RoutineOverviewReport(range, rows, ExercisesOf(range, workouts, inRoutine, setsByWorkout, exercises, timeZone),
             PlannedOf(routine, plans, exercises),
             MuscleExercisesOf(routine, plans, exercises),
-            PlannedExercisesOf(routine, plans, exercises));
+            PlannedExercisesOf(routine, plans, exercises),
+            ExpectedSetsOf(routine, plans, exercises));
+    }
+
+    /// <summary>Unlike the per-cycle numbers, day changes are applied. Deleted plans and exercises add nothing.</summary>
+    private static int? ExpectedSetsOf(Routine routine, IReadOnlyDictionary<Guid, WorkoutPlan> plans,
+        IReadOnlyDictionary<Guid, Exercise> exercises)
+    {
+        var setsPerPlan = plans.ToDictionary(p => p.Key, p => p.Value.ExerciseIds.Where(exercises.ContainsKey).Sum(p.Value.SetsFor));
+        return RoutineSchedule.TrainingDays(routine)?.Sum(d => d.PlanId is { } id ? setsPerPlan.GetValueOrDefault(id) : 0);
     }
 
     /// <summary>

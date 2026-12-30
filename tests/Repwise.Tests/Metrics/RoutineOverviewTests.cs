@@ -70,6 +70,22 @@ public class RoutineOverviewTests
         Assert.Equal(new Period(D(12, 14), D(12, 16)), RoutineOverview.ElapsedRange(Ppl(end: D(12, 16)), Today));
 
     [Fact]
+    public void ExpectedSets_NoEndDate_IsNull() => Assert.Null(Build(Ppl()).ExpectedSets);
+
+    [Fact]
+    public void ExpectedSets_SumsPlanSets_OverTrainingDays_WithDayChanges()
+    {
+        // 14-18 Dec: Chest, Legs, rest, Chest, Legs; one exercise of 3 sets (the default) in each plan.
+        Assert.Equal(12, Build(Ppl(end: D(12, 18))).ExpectedSets);
+        Assert.Equal(9, Build(Ppl(end: D(12, 18), changes: new RoutineDayChange(D(12, 14), DayChangeKind.Skip))).ExpectedSets);
+        Assert.Equal(15, Build(Ppl(end: D(12, 18), changes: new RoutineDayChange(D(12, 16), DayChangeKind.Replace, _legsA.Id))).ExpectedSets);
+    }
+
+    [Fact]
+    public void ExpectedSets_DeletedPlan_AddsNothing() =>
+        Assert.Equal(0, Build(Ppl(end: D(12, 18)) with { Days = [Guid.NewGuid()] }).ExpectedSets);
+
+    [Fact]
     public void Workouts_InsideRange_NewestFirst()
     {
         Log(At(D(12, 13)));
