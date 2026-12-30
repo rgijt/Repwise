@@ -411,17 +411,17 @@ public class RoutineOverviewTests
     {
         var p = Planned(WithDays(_chestA.Id, null));
 
-        Assert.Equal(1m, p.PerMuscle[Muscle.Chest]);
-        Assert.Equal(0.5m, p.PerMuscle[Muscle.Triceps]);
+        Assert.Equal(3m, p.PerMuscle[Muscle.Chest]);
+        Assert.Equal(1.5m, p.PerMuscle[Muscle.Triceps]);
         Assert.Equal(0m, p.PerMuscle[Muscle.Quads]);
-        Assert.Equal(1m, p.PerBodyPart[BodyPart.Chest]);
-        Assert.Equal(0.5m, p.PerBodyPart[BodyPart.Arms]);
+        Assert.Equal(3m, p.PerBodyPart[BodyPart.Chest]);
+        Assert.Equal(1.5m, p.PerBodyPart[BodyPart.Arms]);
         Assert.Equal(0m, p.PerBodyPart[BodyPart.Legs]);
     }
 
     [Fact]
     public void Planned_RepeatedPlanCountsTwice() =>
-        Assert.Equal(2m, Planned(WithDays(_chestA.Id, _chestA.Id)).PerMuscle[Muscle.Chest]);
+        Assert.Equal(6m, Planned(WithDays(_chestA.Id, _chestA.Id)).PerMuscle[Muscle.Chest]);
 
     [Fact]
     public void Planned_DeletedPlanAndMissingExerciseAddNothing()
@@ -431,8 +431,8 @@ public class RoutineOverviewTests
 
         var p = Planned(WithDays(withGhost.Id, Guid.NewGuid()), plans);
 
-        Assert.Equal(1m, p.PerMuscle[Muscle.Chest]);
-        Assert.Equal(1m, p.PerBodyPart.Values.Max());
+        Assert.Equal(3m, p.PerMuscle[Muscle.Chest]);
+        Assert.Equal(3m, p.PerBodyPart.Values.Max());
     }
 
     [Fact]
@@ -440,14 +440,14 @@ public class RoutineOverviewTests
     {
         var archived = _chestA with { IsArchived = true };
         var p = Planned(WithDays(archived.Id), new() { [archived.Id] = archived });
-        Assert.Equal(1m, p.PerMuscle[Muscle.Chest]);
+        Assert.Equal(3m, p.PerMuscle[Muscle.Chest]);
     }
 
     [Fact]
     public void Planned_IgnoresDayChanges()
     {
         var routine = WithDays(_chestA.Id) with { Changes = [new RoutineDayChange(D(12, 14), DayChangeKind.Replace, null)] };
-        Assert.Equal(1m, Planned(routine).PerMuscle[Muscle.Chest]);
+        Assert.Equal(3m, Planned(routine).PerMuscle[Muscle.Chest]);
     }
 
     [Fact]
@@ -455,15 +455,15 @@ public class RoutineOverviewTests
     {
         var p = Planned(WithDays(_legsA.Id));
 
-        Assert.Equal(1m, p.PerBodyPart[BodyPart.Legs]);
-        Assert.Equal(0.5m, p.PerBodyPart[BodyPart.Back]);
-        Assert.Equal(1m, p.PerMuscle[Muscle.Quads]);
-        Assert.Equal(0.5m, p.PerMuscle[Muscle.Glutes]);
+        Assert.Equal(3m, p.PerBodyPart[BodyPart.Legs]);
+        Assert.Equal(1.5m, p.PerBodyPart[BodyPart.Back]);
+        Assert.Equal(3m, p.PerMuscle[Muscle.Quads]);
+        Assert.Equal(1.5m, p.PerMuscle[Muscle.Glutes]);
     }
 
     [Fact]
     public void Planned_DraftWithoutStart_StillComputed() =>
-        Assert.Equal(1m, Planned(WithDays(_chestA.Id) with { StartDate = null }).PerMuscle[Muscle.Chest]);
+        Assert.Equal(3m, Planned(WithDays(_chestA.Id) with { StartDate = null }).PerMuscle[Muscle.Chest]);
 
     [Fact]
     public void Planned_NoDays_AllZero()
@@ -507,7 +507,7 @@ public class RoutineOverviewTests
 
         var rows = Rows(WithDays(chest.Id), [chest]);
 
-        Assert.Equal(2, Row(rows, Muscle.Chest).Count);
+        Assert.Equal(6, Row(rows, Muscle.Chest).Count);
         Assert.Equal(["Barbell Bench Press", "Dip"], Names(Row(rows, Muscle.Chest).Primary));
         Assert.Equal(0, Row(rows, Muscle.Triceps).Count);
         Assert.Empty(Row(rows, Muscle.Triceps).Primary);
@@ -522,7 +522,7 @@ public class RoutineOverviewTests
 
         var chest = Row(Rows(WithDays(a.Id, b.Id), [a, b]), Muscle.Chest);
 
-        Assert.Equal(2, chest.Count);
+        Assert.Equal(6, chest.Count);
         Assert.Equal([("Barbell Bench Press", 2)], chest.Primary.Select(u => (u.Exercise.Name, u.Times)));
     }
 
@@ -530,7 +530,7 @@ public class RoutineOverviewTests
     public void MuscleExercises_PlanOnTwoDays_CountsTwice()
     {
         var a = PlanOf("Chest A", Ex("Barbell Bench Press"));
-        Assert.Equal(2, Row(Rows(WithDays(a.Id, null, a.Id), [a]), Muscle.Chest).Count);
+        Assert.Equal(6, Row(Rows(WithDays(a.Id, null, a.Id), [a]), Muscle.Chest).Count);
     }
 
     [Fact]
@@ -542,8 +542,8 @@ public class RoutineOverviewTests
 
         var rows = Rows(WithDays(plan.Id), [plan], exercises);
 
-        Assert.Equal(1, Row(rows, Muscle.Chest).Count);
-        Assert.Equal(1, Row(rows, Muscle.Triceps).Count);
+        Assert.Equal(3, Row(rows, Muscle.Chest).Count);
+        Assert.Equal(3, Row(rows, Muscle.Triceps).Count);
     }
 
     [Fact]
@@ -553,8 +553,8 @@ public class RoutineOverviewTests
 
         var rows = Rows(WithDays(plan.Id, Guid.NewGuid()), [plan]);
 
-        Assert.Equal(1, Row(rows, Muscle.Chest).Count);
-        Assert.Equal(1, rows.Sum(r => r.Count));
+        Assert.Equal(3, Row(rows, Muscle.Chest).Count);
+        Assert.Equal(3, rows.Sum(r => r.Count));
     }
 
     [Fact]
@@ -573,7 +573,40 @@ public class RoutineOverviewTests
         var a = PlanOf("Chest A", Ex("Barbell Bench Press"));
         var routine = WithDays(a.Id) with { StartDate = null, Changes = [new RoutineDayChange(D(12, 14), DayChangeKind.Skip)] };
 
-        Assert.Equal(1, Row(Rows(routine, [a]), Muscle.Chest).Count);
+        Assert.Equal(3, Row(Rows(routine, [a]), Muscle.Chest).Count);
+    }
+
+    // ---- Expected sets ----
+
+    [Fact]
+    public void Sets_PlanNumberIsUsed_UnsetCountsThree()
+    {
+        var press = Custom("Press", (Muscle.Chest, 1.0m));
+        var squat = Custom("Squat", (Muscle.Quads, 1.0m));
+        var plan = PlanOf("P", press, squat) with { SetsPerExercise = new Dictionary<Guid, int> { [press.Id] = 4 } };
+        var exercises = new Dictionary<Guid, Exercise> { [press.Id] = press, [squat.Id] = squat };
+
+        var report = RoutineOverview.Build(WithDays(plan.Id), new Dictionary<Guid, WorkoutPlan> { [plan.Id] = plan }, _workouts, _sets, exercises, Today, Amsterdam);
+
+        Assert.Equal(4, Row(report.MuscleExercises, Muscle.Chest).Count);
+        Assert.Equal(3, Row(report.MuscleExercises, Muscle.Quads).Count);
+        Assert.Equal(4m, report.Planned.PerMuscle[Muscle.Chest]);
+        Assert.Equal(3m, report.Planned.PerMuscle[Muscle.Quads]);
+    }
+
+    [Fact]
+    public void Sets_PlanOnTwoDays_AddsBoth_SecondaryCountsHalf()
+    {
+        var press = Custom("Press", (Muscle.Chest, 1.0m), (Muscle.Triceps, 0.5m));
+        var plan = PlanOf("P", press) with { SetsPerExercise = new Dictionary<Guid, int> { [press.Id] = 4 } };
+        var exercises = new Dictionary<Guid, Exercise> { [press.Id] = press };
+
+        var report = RoutineOverview.Build(WithDays(plan.Id, null, plan.Id), new Dictionary<Guid, WorkoutPlan> { [plan.Id] = plan }, _workouts, _sets, exercises, Today, Amsterdam);
+
+        Assert.Equal(8, Row(report.MuscleExercises, Muscle.Chest).Count);
+        Assert.Equal(0, Row(report.MuscleExercises, Muscle.Triceps).Count);
+        Assert.Equal(4m, report.Planned.PerMuscle[Muscle.Triceps]);
+        Assert.Equal(4m, report.Planned.PerBodyPart[BodyPart.Arms]);
     }
 
     // ---- Exercises in the routine's plans ----

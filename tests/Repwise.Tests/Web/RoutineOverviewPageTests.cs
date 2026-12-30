@@ -328,14 +328,14 @@ public class RoutineOverviewPageTests : AppTestContext
         cut.FindAll("[data-testid=muscle-row]").Single(r => r.GetAttribute("data-muscle") == muscle.ToString());
 
     [Fact]
-    public async Task Muscles_DefaultSort_MostExercisesFirst()
+    public async Task Muscles_DefaultSort_MostSetsFirst()
     {
         var cut = Open(await SplitRoutine(), "?tab=muscles");
 
         var rows = cut.FindAll("[data-testid=muscle-row]");
         Assert.Equal(18, rows.Count);
         Assert.Equal(["Chest", "Lower back", "Triceps"], MuscleNames(cut).Take(3));
-        Assert.Equal(["3", "2", "1"], rows.Take(3).Select(r => In(r, "muscle-count")));
+        Assert.Equal(["9", "6", "3"], rows.Take(3).Select(r => In(r, "muscle-count")));
         Assert.Contains("opacity-60", MuscleRow(cut, Muscle.Calves).ClassName);
         Assert.DoesNotContain("opacity-60", MuscleRow(cut, Muscle.Chest).ClassName);
         Assert.Equal("Count", cut.Find("[data-testid=sort]").GetAttribute("value"));
@@ -378,7 +378,7 @@ public class RoutineOverviewPageTests : AppTestContext
         var cut = Open(await SplitRoutine(chestTwice: true), "?tab=muscles");
 
         var chest = MuscleRow(cut, Muscle.Chest);
-        Assert.Equal("6", In(chest, "muscle-count"));
+        Assert.Equal("18", In(chest, "muscle-count"));
         Assert.Contains("Bench Press ×2", chest.TextContent);
     }
 
@@ -407,7 +407,7 @@ public class RoutineOverviewPageTests : AppTestContext
         var names = MuscleNames(cut);
         Assert.Equal(["Triceps", "Lower back", "Chest"], names.TakeLast(3));
         Assert.Equal("Abs", names[0]);
-        Assert.Equal(["Most exercises", "Fewest exercises", "A–Z", "Z–A"],
+        Assert.Equal(["Most sets", "Fewest sets", "A–Z", "Z–A"],
             cut.FindAll("[data-testid=sort] option").Select(o => o.TextContent.Trim()));
     }
 

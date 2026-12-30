@@ -13,6 +13,10 @@
                     <span>last time: @SetFormat.Compact(Previous.WorkingSets)</span>
                 }
             </p>
+            @if (ExpectedSets is { } expected)
+            {
+                <p data-testid="expected-sets" class="text-sm font-semibold tabular-nums text-stone-300">@Sets.Count(s => !s.IsWarmup) / @expected sets</p>
+            }
         </div>
         @if (Today?.ChangeFromPrevious is { } change)
         {
@@ -138,6 +142,8 @@
     /// <summary>Shown only while the card has no sets.</summary>
     [Parameter] public EventCallback OnRemove { get; set; }
     [Parameter] public bool NotInPlan { get; set; }
+    /// <summary>When set, shows working sets done against this number. A guide only: it limits nothing.</summary>
+    [Parameter] public int? ExpectedSets { get; set; }
     /// <summary>When set, replaces the "last time" line with these sets from earlier workouts.</summary>
     [Parameter] public IReadOnlyList<RecentSet>? Recent { get; set; }
 

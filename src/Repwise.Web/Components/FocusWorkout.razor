@@ -42,6 +42,7 @@
                               Sets="_sets.Where(s => s.ExerciseId == exercise.Id).ToList()"
                               Previous="progress.Previous" Today="progress.Today" EarlierWorkingSets="progress.Earlier"
                               Recent="progress.Recent"
+                              ExpectedSets="_workout.ExpectedSets.TryGetValue(exercise.Id, out var expected) ? expected : null"
                               NotInPlan="WorkoutLayout.IsNotInPlan(_workout, exercise.Id)"
                               OnSwap="StartSwap" OnRemove="Remove"
                               OnLog="v => Log(exercise, v)" OnUpdate="Update" OnDelete="Delete" />

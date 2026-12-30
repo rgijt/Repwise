@@ -19,15 +19,15 @@ public sealed record RoutineExercise(Exercise Exercise, IReadOnlyList<RoutineSet
     public RoutineSet? Pr => Sets.SingleOrDefault(s => s.IsPr);
 }
 
-/// <summary>Exercises per cycle, weighted by target factor (primary 1.0, secondary 0.5).</summary>
+/// <summary>Expected sets per cycle, weighted by target factor (primary 1.0, secondary 0.5).</summary>
 public sealed record PlannedSpread(IReadOnlyDictionary<Muscle, decimal> PerMuscle, IReadOnlyDictionary<BodyPart, decimal> PerBodyPart);
 
 /// <summary>An exercise and how many times it appears in one cycle of a routine.</summary>
 public sealed record ExerciseUse(Exercise Exercise, int Times);
 
 /// <summary>
-/// One muscle's exercises in a routine's cycle. <see cref="Count"/> counts every occurrence of an exercise with this
-/// muscle as a primary target; <see cref="Secondary"/> lists those that train it as a secondary target (not counted).
+/// One muscle's exercises in a routine's cycle. <see cref="Count"/> sums the expected sets of every occurrence of an
+/// exercise with this muscle as a primary target; <see cref="Secondary"/> lists those that train it as a secondary target (not counted).
 /// Both lists are A–Z with each exercise once.
 /// </summary>
 public sealed record MuscleExercises(Muscle Muscle, BodyPart BodyPart, int Count, IReadOnlyList<ExerciseUse> Primary, IReadOnlyList<ExerciseUse> Secondary);
@@ -121,15 +121,16 @@ public static class RoutineOverview
 
     /// <summary>
     /// Every exercise occurrence in one cycle of the current pattern: training days whose plan exists, each of its
-    /// exercises that exists (archived included). Day changes are ignored.
+    /// exercises that exists (archived included), with that plan's expected sets. Day changes are ignored.
     /// </summary>
-    private static List<Exercise> CycleExercises(Routine routine, IReadOnlyDictionary<Guid, WorkoutPlan> plans,
+    private static List<(Exercise Exercise, int Sets)> CycleExercises(Routine routine, IReadOnlyDictionary<Guid, WorkoutPlan> plans,
         IReadOnlyDictionary<Guid, Exercise> exercises) =>
         routine.Days
             .Where(id => id is { } pid && plans.ContainsKey(pid))
-            .SelectMany(id => plans[id!.Value].ExerciseIds)
-            .Where(exercises.ContainsKey)
-            .Select(id => exercises[id])
+            .Select(id => plans[id!.Value])
+            .SelectMany(plan => plan.ExerciseIds
+                .Where(exercises.ContainsKey)
+                .Select(id => (exercises[id], plan.SetsFor(id))))
             .ToList();
 
     /// <summary>Each exercise in the cycle's plans once, A–Z, with the plans that contain it.</summary>
@@ -155,6 +156,7 @@ public static class RoutineOverview
         var cycle = CycleExercises(routine, plans, exercises);
 
         List<ExerciseUse> Uses(Muscle muscle, Func<decimal, bool> factor) => cycle
+            .Select(x => x.Exercise)
             .Where(e => e.Targets.Any(t => t.Muscle == muscle && factor(t.Factor)))
             .GroupBy(e => e.Id)
             .Select(g => new ExerciseUse(g.First(), g.Count()))
@@ -165,13 +167,15 @@ public static class RoutineOverview
         {
             var primary = Uses(muscle, f => f >= 1.0m);
             var secondary = Uses(muscle, f => f < 1.0m);
-            return new MuscleExercises(muscle, MuscleGroups.BodyPartOf(muscle), primary.Sum(u => u.Times), primary, secondary);
+            var ids = primary.Select(u => u.Exercise.Id).ToHashSet();
+            var sets = cycle.Where(x => ids.Contains(x.Exercise.Id)).Sum(x => x.Sets);
+            return new MuscleExercises(muscle, MuscleGroups.BodyPartOf(muscle), sets, primary, secondary);
         }).ToList();
     }
 
     /// <summary>
-    /// One cycle of the current pattern: each plan exercise adds its target factors. Day changes are ignored.
-    /// Per body part an exercise counts once, with its largest factor there (as MuscleVolume counts a set).
+    /// One cycle of the current pattern: each expected set of a plan exercise adds its target factors.
+    /// Day changes are ignored. Per body part a set counts once, with its largest factor there (as MuscleVolume does).
     /// </summary>
     private static PlannedSpread PlannedOf(Routine routine, IReadOnlyDictionary<Guid, WorkoutPlan> plans,
         IReadOnlyDictionary<Guid, Exercise> exercises)
@@ -179,10 +183,11 @@ public static class RoutineOverview
         var planned = CycleExercises(routine, plans, exercises);
 
         var perMuscle = Enum.GetValues<Muscle>().ToDictionary(m => m, _ => 0m);
-        foreach (var target in planned.SelectMany(e => e.Targets))
-            perMuscle[target.Muscle] += target.Factor;
+        foreach (var (exercise, sets) in planned)
+            foreach (var target in exercise.Targets)
+                perMuscle[target.Muscle] += target.Factor * sets;
 
-        var perBodyPart = Enum.GetValues<BodyPart>().ToDictionary(part => part, part => planned.Sum(e => e.Targets
+        var perBodyPart = Enum.GetValues<BodyPart>().ToDictionary(part => part, part => planned.Sum(x => x.Sets * x.Exercise.Targets
             .Where(t => MuscleGroups.BodyPartOf(t.Muscle) == part)
             .Select(t => t.Factor)
             .DefaultIfEmpty(0m)

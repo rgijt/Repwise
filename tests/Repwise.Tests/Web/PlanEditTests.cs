@@ -51,6 +51,37 @@ public class PlanEditTests : AppTestContext
         Assert.EndsWith("/library", Uri);
     }
 
+    private static string[] SetValues(IRenderedComponent<PlanEdit> cut) =>
+        cut.FindAll("[data-testid=plan-exercise-sets]").Select(e => e.GetAttribute("value") ?? "").ToArray();
+
+    [Fact]
+    public async Task Sets_DefaultThree_SelectedNumberSavedAndShownAgain()
+    {
+        var plan = await Saved("Back", "Barbell Row", "Cable Lat Pulldown");
+        var cut = Render<PlanEdit>(p => p.Add(x => x.Id, plan.Id));
+        Assert.Equal(["3", "3"], SetValues(cut));
+        Assert.Equal(10, cut.FindAll("[data-testid=plan-exercise-sets]")[0].QuerySelectorAll("option").Length);
+
+        cut.FindAll("[data-testid=plan-exercise-sets]")[1].Change("4");
+        cut.Find("[data-testid=save-plan]").Click();
+
+        Assert.Equal(4, (await Plans.GetAsync(plan.Id))!.SetsFor(ExerciseId("Cable Lat Pulldown")));
+        Assert.Equal(["3", "4"], SetValues(Render<PlanEdit>(p => p.Add(x => x.Id, plan.Id))));
+    }
+
+    [Fact]
+    public async Task Sets_FollowTheirExercise_WhenReorderedOrRemoved()
+    {
+        var plan = await Saved("Back", "Barbell Row", "Cable Lat Pulldown");
+        var cut = Render<PlanEdit>(p => p.Add(x => x.Id, plan.Id));
+        cut.FindAll("[data-testid=plan-exercise-sets]")[0].Change("5");
+
+        DragRow(cut, 0, 60);
+        Assert.Equal(["3", "5"], SetValues(cut));
+        cut.FindAll("[data-testid=remove-plan-exercise]")[0].Click();
+        Assert.Equal(["5"], SetValues(cut));
+    }
+
     [Fact]
     public async Task DragHandles_Reorder()
     {

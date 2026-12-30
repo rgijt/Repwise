@@ -41,6 +41,62 @@ public class FocusWorkoutTests : AppTestContext
         cut.Find("[data-testid=log-set]").Click();
     }
 
+    private static string Expected(IRenderedComponent<WorkoutPage> cut) =>
+        cut.Find("[data-testid=expected-sets]").TextContent.Trim();
+
+    [Fact]
+    public async Task ExpectedSets_CountWorkingSets_AndMayBeExceeded()
+    {
+        var press = ExerciseId("Machine Incline Chest Press");
+        await Workouts.StartAsync(await Plans.SaveAsync(new WorkoutPlan
+        {
+            Id = Guid.NewGuid(), Name = "P", ExerciseIds = [press],
+            SetsPerExercise = new Dictionary<Guid, int> { [press] = 4 },
+        }));
+        var cut = Render<WorkoutPage>();
+        Assert.Equal("0 / 4 sets", Expected(cut));
+
+        var workout = (await Workouts.GetActiveAsync())!;
+        await Workouts.AddSetAsync(workout.Id, press, 20, 10, true);
+        LogSet(cut, "40", "8");
+        LogSet(cut, "40", "8");
+        Assert.Equal("2 / 4 sets", Expected(cut));
+
+        for (var i = 0; i < 3; i++) LogSet(cut, "40", "8");
+        Assert.Equal("5 / 4 sets", Expected(cut));
+        Assert.Equal(6, (await Workouts.GetSetsAsync(workout.Id)).Count);
+    }
+
+    [Fact]
+    public async Task ExpectedSets_FinishingWithFewerSets_IsNotBlocked()
+    {
+        await StartChestDay();
+        var cut = Render<WorkoutPage>();
+        LogSet(cut, "40", "8");
+
+        cut.Find("[data-testid=finish-workout]").Click();
+
+        Assert.Null(await Workouts.GetActiveAsync());
+    }
+
+    [Fact]
+    public async Task ExpectedSets_NotShownForAddedOrSwappedInExercise()
+    {
+        await StartChestDay();
+        var cut = Render<WorkoutPage>();
+        Assert.Equal("0 / 3 sets", Expected(cut));
+
+        cut.Find("[data-testid=swap-exercise]").Click();
+        Pick(cut, "Push-Up");
+        Assert.Empty(cut.FindAll("[data-testid=expected-sets]"));
+
+        OpenList(cut);
+        cut.Find("[data-testid=add-exercise]").Click();
+        Pick(cut, "Barbell Squat");
+        Assert.Equal("Barbell Squat", Current(cut));
+        Assert.Empty(cut.FindAll("[data-testid=expected-sets]"));
+    }
+
     [Fact]
     public async Task PlanWorkout_ShowsOnlyFirstExercise()
     {
