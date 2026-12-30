@@ -1,11 +1,18 @@
 @inject IExerciseRepository ExerciseRepo
 @inject IWorkoutRepository WorkoutRepo
+@inject IExerciseFamilyRepository FamilyRepo
 
 @if (_loaded)
 {
     <div class="sticky top-0 z-20 -mx-4 mb-4 bg-stone-950/95 px-4 pb-3 pt-1 backdrop-blur">
         <div class="flex items-center justify-between gap-3">
-            <WorkoutTimer StartedAt="_workout.StartedAt" />
+            <div class="flex items-center gap-3">
+                <WorkoutTimer StartedAt="_workout.StartedAt" />
+                @if (_rest is { } rest)
+                {
+                    <RestCircle LoggedAt="rest.LoggedAt" RestSeconds="rest.Seconds" />
+                }
+            </div>
             <button type="button" data-testid="exercise-list-button" @onclick="() => _listOpen = true"
                     class="min-h-11 rounded-xl border border-stone-700 px-4 font-semibold text-stone-200 active:bg-stone-800">@(_workout.PlanId is null ? "Exercises" : "Plan")</button>
         </div>
@@ -120,6 +127,8 @@
     private List<Exercise> _order = [];
     private Dictionary<Guid, CardProgress> _progress = [];
     private int _index;
+    /// <summary>The rest running since the latest logged set; null before the first one.</summary>
+    private (DateTimeOffset LoggedAt, int Seconds)? _rest;
     private string _slide = "";
     private double _touchX, _touchY;
     private bool _touching;
@@ -144,6 +153,11 @@
 
         _order = WorkoutLayout.CardOrder(_workout, _sets)
             .Where(exercises.ContainsKey).Select(id => exercises[id]).ToList();
+
+        var last = RestTimer.LastLogged(_sets);
+        _rest = last is null
+            ? null
+            : (last.CompletedAt, RestTimer.SecondsFor(exercises.GetValueOrDefault(last.ExerciseId), await FamilyRepo.GetAllAsync()));
 
         _progress = _order.ToDictionary(e => e.Id, e =>
         {

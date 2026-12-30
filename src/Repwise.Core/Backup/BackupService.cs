@@ -9,9 +9,10 @@ namespace Repwise.Core.Backup;
 public sealed class BackupService(IRecordStore store, TimeProvider time)
 {
     /// <summary>2 adds plans, 3 adds routines, 4 adds exercise families, 5 adds the profile,
-    /// 6 adds seated and direction to exercises, 7 adds expected sets to plans and workouts.
+    /// 6 adds seated and direction to exercises, 7 adds expected sets to plans and workouts,
+    /// 8 adds the rest time to exercise families.
     /// Older files are still restored (without what they lack); they leave the profile on the phone as it is.</summary>
-    public const int SchemaVersion = 7;
+    public const int SchemaVersion = 8;
 
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
     {

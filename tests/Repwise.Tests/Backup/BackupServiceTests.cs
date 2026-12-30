@@ -106,7 +106,7 @@ public class BackupServiceTests
         await SeedData();
         using var doc = JsonDocument.Parse(await Backup.ExportAsync());
 
-        Assert.Equal(7, doc.RootElement.GetProperty("schemaVersion").GetInt32());
+        Assert.Equal(8, doc.RootElement.GetProperty("schemaVersion").GetInt32());
         var routine = Assert.Single(doc.RootElement.GetProperty("routines").EnumerateArray(), r => r.GetProperty("name").GetString() == "PPL");
         Assert.Equal("2026-12-01", routine.GetProperty("startDate").GetString());
         Assert.Equal(2, routine.GetProperty("changes").GetArrayLength());
@@ -235,8 +235,8 @@ public class BackupServiceTests
     public async Task Import_NewerVersion_SaysWhichVersionsWork()
     {
         var e = await Assert.ThrowsAsync<BackupFormatException>(() => Backup.ImportAsync(
-            """{"schemaVersion":8,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[],"routines":[],"families":[]}"""));
-        Assert.Equal("This backup has version 8; this app can restore versions 1 to 7.", e.Message);
+            """{"schemaVersion":9,"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[],"routines":[],"families":[]}"""));
+        Assert.Equal("This backup has version 9; this app can restore versions 1 to 8.", e.Message);
     }
 
     [Fact]
@@ -287,12 +287,12 @@ public class BackupServiceTests
     }
 
     [Fact]
-    public async Task Export_IncludesFamilies_AndSchema7()
+    public async Task Export_IncludesFamilies_AndSchema8()
     {
         await SeedData();
         using var doc = JsonDocument.Parse(await Backup.ExportAsync());
 
-        Assert.Equal(7, doc.RootElement.GetProperty("schemaVersion").GetInt32());
+        Assert.Equal(8, doc.RootElement.GetProperty("schemaVersion").GetInt32());
         Assert.Contains(doc.RootElement.GetProperty("families").EnumerateArray(),
             f => f.GetProperty("name").GetString() == "Bench Press");
     }
@@ -382,5 +382,36 @@ public class BackupServiceTests
         var bench = Assert.Single(exercises, e => e.Id == set.ExerciseId);
         Assert.Equal("Barbell Bench Press", bench.Name);
         Assert.Contains(await _store.GetAllAsync<ExerciseFamily>(StoreNames.Families), f => f.Id == bench.FamilyId);
+    }
+
+    [Theory]
+    [InlineData(6)]
+    [InlineData(7)]
+    public async Task Import_FileWithoutRestTimes_GivesTwoMinutes(int version)
+    {
+        var id = Guid.NewGuid();
+        var json = $$"""
+        {"schemaVersion":{{version}},"exportedAt":"2026-12-18T10:00:00+00:00","exercises":[],"workouts":[],"sets":[],"plans":[],"routines":[],
+         "families":[{"id":"{{id}}","name":"My Curl","targets":[{"muscle":"Biceps","factor":1.0}],"isCustom":true}],"profiles":[]}
+        """;
+
+        await Backup.ImportAsync(json);
+
+        var families = await _store.GetAllAsync<ExerciseFamily>(StoreNames.Families);
+        Assert.Contains(families, f => f.Id == id);
+        Assert.All(families, f => Assert.Equal(120, f.RestSeconds));
+    }
+
+    [Fact]
+    public async Task RoundTrip_KeepsRestTime()
+    {
+        var family = new ExerciseFamily { Id = Guid.NewGuid(), Name = "My Curl", Targets = [new(Muscle.Biceps, 1.0m)], IsCustom = true, RestSeconds = 180 };
+        await new ExerciseFamilyRepository(_store, _time).SaveAsync(family, [new Exercise { Id = Guid.NewGuid(), Name = "x", Equipment = Equipment.Dumbbell }]);
+        var json = await Backup.ExportAsync();
+        await ClearAll();
+
+        await Backup.ImportAsync(json);
+
+        Assert.Equal(180, Assert.Single(await _store.GetAllAsync<ExerciseFamily>(StoreNames.Families), f => f.Id == family.Id).RestSeconds);
     }
 }
