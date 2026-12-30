@@ -407,6 +407,18 @@ public class RoutineOverviewTests
         RoutineOverview.Build(routine, plans ?? Plans, _workouts, _sets, exercises ?? Exercises, Today, Amsterdam).Planned;
 
     [Fact]
+    public void Planned_FourSets_AddTwoToASecondaryMuscle()
+    {
+        var bench = Ex("Barbell Bench Press");
+        var plan = PlanOf("Four", bench) with { SetsPerExercise = new Dictionary<Guid, int> { [bench.Id] = 4 } };
+
+        var p = Planned(WithDays(plan.Id), new() { [plan.Id] = plan });
+
+        Assert.Equal(4m, p.PerMuscle[Muscle.Chest]);
+        Assert.Equal(2m, p.PerMuscle[Muscle.Triceps]);
+    }
+
+    [Fact]
     public void Planned_CountsFactorsPerCycle()
     {
         var p = Planned(WithDays(_chestA.Id, null));
