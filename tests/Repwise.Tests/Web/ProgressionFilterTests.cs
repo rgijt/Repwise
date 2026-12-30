@@ -55,7 +55,7 @@ public class ProgressionFilterTests : AppTestContext
     }
 
     [Theory]
-    [InlineData(100, "History", "animate-slide-from-left")]
+    [InlineData(100, "Workouts", "animate-slide-from-left")]
     [InlineData(-100, "Muscles", "animate-slide-from-right")]
     public void Swipe_SelectsTheNeighbour_SlidesAndRemembersIt(double dx, string section, string slide)
     {
@@ -64,14 +64,15 @@ public class ProgressionFilterTests : AppTestContext
         Swipe(cut, dx, 10);
 
         cut.WaitForAssertion(() => Assert.Equal(section, Selected(cut)));
-        Assert.EndsWith($"progression?tab={section.ToLowerInvariant()}", Nav.Uri);
-        Assert.Equal(["repwise.progressionSection", section.ToLowerInvariant()],
+        var key = section == "Workouts" ? "history" : section.ToLowerInvariant();
+        Assert.EndsWith($"progression?tab={key}", Nav.Uri);
+        Assert.Equal(["repwise.progressionSection", key],
             JSInterop.Invocations["localStorage.setItem"].Last().Arguments);
         Assert.NotEmpty(cut.FindAll($".{slide}"));
     }
 
     [Theory]
-    [InlineData("history", "History", 100, 0)]
+    [InlineData("history", "Workouts", 100, 0)]
     [InlineData("muscles", "Muscles", -100, 0)]
     [InlineData("exercises", "Exercises", 49, 0)]
     [InlineData("exercises", "Exercises", -80, 120)]
@@ -93,7 +94,7 @@ public class ProgressionFilterTests : AppTestContext
 
         cut.Find("[data-testid=section-history]").Click();
 
-        cut.WaitForAssertion(() => Assert.Equal("History", Selected(cut)));
+        cut.WaitForAssertion(() => Assert.Equal("Workouts", Selected(cut)));
         Assert.Empty(cut.FindAll("[class*=animate-slide]"));
     }
 

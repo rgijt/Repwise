@@ -21,16 +21,78 @@ public class ProgressionPageTests : AppTestContext
     [Theory]
     [InlineData(null)]
     [InlineData("nonsense")]
-    public void NoRememberedSection_SelectsHistory(string? stored)
+    public void NoRememberedSection_SelectsWorkouts(string? stored)
     {
         if (stored is not null) Stored(stored);
         Nav.NavigateTo("progression");
 
         var cut = Render<Progression>();
 
-        Assert.Equal("History", Selected(cut));
+        Assert.Equal("Workouts", Selected(cut));
         cut.FindComponent<HistoryList>();
         cut.Find("[data-testid=add-past]");
+    }
+
+    [Fact]
+    public void RememberedHistory_SelectsWorkouts()
+    {
+        Stored("history");
+        Nav.NavigateTo("progression");
+
+        var cut = Render<Progression>();
+
+        Assert.Equal("Workouts", Selected(cut));
+        Assert.Equal(["Workouts", "Exercises", "Muscles"],
+            cut.FindAll("[data-testid=section-tabs] button").Select(b => b.TextContent));
+    }
+
+    [Fact]
+    public void WorkoutsSection_HasOnlyTheFloatingAddButton()
+    {
+        Nav.NavigateTo("progression?tab=history");
+
+        var cut = Render<Progression>();
+
+        Assert.Equal("Add past workout", Assert.Single(cut.FindAll("[data-testid=add-past]")).GetAttribute("aria-label"));
+        Assert.DoesNotContain("+ Past workout", cut.Markup);
+    }
+
+    [Theory]
+    [InlineData("exercises")]
+    [InlineData("muscles")]
+    public void OtherSections_HaveNoAddButton(string tab)
+    {
+        Nav.NavigateTo($"progression?tab={tab}");
+
+        Assert.Empty(Render<Progression>().FindAll("[data-testid=add-past]"));
+    }
+
+    [Fact]
+    public async Task AddButton_OpensTheFocusedForm_ForYesterdayEvening_AndAddsTheWorkout()
+    {
+        Nav.NavigateTo("progression");
+        var cut = Render<Progression>();
+
+        cut.Find("[data-testid=add-past]").Click();
+
+        var yesterday = Time.GetUtcNow().ToLocalTime().Date.AddDays(-1);
+        Assert.StartsWith($"{yesterday:yyyy-MM-dd}T18:00", cut.Find("[data-testid=past-date]").GetAttribute("value"));
+        JSInterop.VerifyFocusAsyncInvoke();
+
+        cut.Find("[data-testid=create-past]").Click();
+
+        var created = Assert.Single(await Workouts.GetAllAsync());
+        Assert.Equal(yesterday.AddHours(18), created.StartedAt.ToLocalTime().DateTime);
+        Assert.EndsWith($"history/{created.Id}", Nav.Uri);
+    }
+
+    [Fact]
+    public void HistoryPage_KeepsItsHeadingAndTextButton()
+    {
+        var cut = Render<History>();
+
+        Assert.Equal("History", cut.Find("h1").TextContent);
+        Assert.Equal("+ Past workout", cut.Find("[data-testid=add-past]").TextContent);
     }
 
     [Fact]
@@ -60,7 +122,7 @@ public class ProgressionPageTests : AppTestContext
     }
 
     [Fact]
-    public async Task HistorySection_ShowsTheSameRowsAsHistoryPage()
+    public async Task WorkoutsSection_ShowsTheSameRowsAsHistoryPage()
     {
         await Workouts.CreatePastAsync(Time.GetUtcNow().AddDays(-1));
         Nav.NavigateTo("progression");
