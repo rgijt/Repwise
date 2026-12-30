@@ -25,6 +25,20 @@ public class PlanRepositoryTests
     }
 
     [Fact]
+    public async Task Save_DropsSetsOfRemovedExercises_AndKeepsThemInRange()
+    {
+        var saved = await Repo.SaveAsync(Plan("P", A, B) with
+        {
+            SetsPerExercise = new Dictionary<Guid, int> { [A] = 0, [B] = 11, [C] = 5 },
+        });
+
+        var loaded = (await Repo.GetAsync(saved.Id))!;
+        Assert.Equal([A, B], loaded.SetsPerExercise.Keys);
+        Assert.Equal(1, loaded.SetsFor(A));
+        Assert.Equal(10, loaded.SetsFor(B));
+    }
+
+    [Fact]
     public async Task Save_EmptyName_Throws()
     {
         await Assert.ThrowsAsync<ArgumentException>(() => Repo.SaveAsync(Plan("  ", A)));

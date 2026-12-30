@@ -31,7 +31,7 @@ public static class BodyMap
     public static IReadOnlyList<Muscle> MusclesOf(string side, string slug) =>
         Regions.TryGetValue(slug, out var e) ? (side == "front" ? e.Front : e.Back) : [];
 
-    /// <summary>Exercises per cycle shown by a region: the sum of its muscles. Null for regions the app doesn't track.</summary>
+    /// <summary>Sets per cycle shown by a region: the sum of its muscles. Null for regions the app doesn't track.</summary>
     public static decimal? Value(string side, string slug, PlannedSpread planned)
     {
         var muscles = MusclesOf(side, slug);

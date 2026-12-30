@@ -66,6 +66,16 @@ public class BodyFigureTests : BunitContext
     }
 
     [Fact]
+    public void Component_FourAgainstThreeSets_UsesTheTwoStrongestColours()
+    {
+        var cut = Render<BodyFigure>(p => p.Add(x => x.Planned, Spread((Muscle.Chest, 4), (Muscle.Quads, 3))));
+
+        Assert.All(cut.FindAll("path[data-slug=chest]"), e => Assert.Equal("#f2711f", e.GetAttribute("fill")));
+        Assert.All(cut.FindAll("path[data-slug=quadriceps]"), e => Assert.Equal("#ff8a3d", e.GetAttribute("fill")));
+        Assert.NotEmpty(cut.FindAll("path[data-slug=quadriceps]"));
+    }
+
+    [Fact]
     public void Component_OnlySideDelts_ColorsShoulders()
     {
         var cut = Render<BodyFigure>(p => p.Add(x => x.Planned, Spread((Muscle.SideDelts, 1))));

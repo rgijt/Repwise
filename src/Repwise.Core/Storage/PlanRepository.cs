@@ -18,10 +18,12 @@ public sealed class PlanRepository(IRecordStore store, TimeProvider time) : IPla
         if (name.Length == 0) throw new ArgumentException("A plan needs a name.", nameof(plan));
 
         var now = time.GetUtcNow();
+        var exerciseIds = plan.ExerciseIds.Distinct().ToList();
         var saved = plan with
         {
             Name = name,
-            ExerciseIds = plan.ExerciseIds.Distinct().ToList(),
+            ExerciseIds = exerciseIds,
+            SetsPerExercise = exerciseIds.Where(plan.SetsPerExercise.ContainsKey).ToDictionary(id => id, plan.SetsFor),
             CreatedAt = plan.CreatedAt == default ? now : plan.CreatedAt,
             UpdatedAt = now,
         };

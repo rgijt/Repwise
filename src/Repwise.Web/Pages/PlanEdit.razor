@@ -32,7 +32,15 @@ else if (_loaded)
             <ItemList TItem="Guid" Items="_exerciseIds" Removable Reorderable ListTestId="plan-exercises" RowTestId="plan-exercise"
                       RemoveTestId="remove-plan-exercise" Label="NameOf">
                 <span class="w-5 text-sm text-stone-500">@context.Position</span>
-                <span data-testid="plan-exercise-name" class="min-w-0 flex-1 truncate">@NameOf(context.Item)</span>
+                <span data-testid="plan-exercise-name" class="line-clamp-2 min-w-0 flex-1 leading-tight">@NameOf(context.Item)</span>
+                <select data-testid="plan-exercise-sets" aria-label="Sets for @NameOf(context.Item)"
+                        @bind:get="SetsOf(context.Item)" @bind:set="sets => _sets[context.Item] = sets"
+                        class="h-11 w-24 shrink-0 rounded-xl border border-stone-700 bg-stone-800 px-2 text-sm font-medium text-stone-200">
+                    @for (var n = WorkoutPlan.MinSets; n <= WorkoutPlan.MaxSets; n++)
+                    {
+                        <option value="@n">@DisplayNames.Count(n, "set")</option>
+                    }
+                </select>
             </ItemList>
             <button type="button" data-testid="add-plan-exercise" @onclick="() => _picking = true"
                     class="mt-2 flex min-h-12 w-full items-center justify-center rounded-xl border-2 border-dashed border-stone-700 font-semibold text-stone-200 active:bg-stone-900">
@@ -76,6 +84,7 @@ else if (_loaded)
     private string _name = "";
     // Edits stay local until Save.
     private List<Guid> _exerciseIds = [];
+    private Dictionary<Guid, int> _sets = [];
     private Dictionary<Guid, string> _names = [];
     private bool _picking;
     private bool _confirmDelete;
@@ -92,12 +101,15 @@ else if (_loaded)
             {
                 _name = _existing.Name;
                 _exerciseIds = _existing.ExerciseIds.ToList();
+                _sets = _existing.SetsPerExercise.ToDictionary();
             }
         }
         _loaded = true;
     }
 
     private string NameOf(Guid id) => _names.GetValueOrDefault(id, "Unknown exercise");
+
+    private int SetsOf(Guid id) => _sets.GetValueOrDefault(id, WorkoutPlan.DefaultSets);
 
     private void Picked(Exercise exercise)
     {
@@ -112,8 +124,8 @@ else if (_loaded)
         if (string.IsNullOrWhiteSpace(_name)) { _error = "Give the plan a name."; return; }
         _saving = true;
         var plan = _existing is not null
-            ? _existing with { Name = _name, ExerciseIds = _exerciseIds.ToList() }
-            : new WorkoutPlan { Id = Guid.NewGuid(), Name = _name, ExerciseIds = _exerciseIds.ToList() };
+            ? _existing with { Name = _name, ExerciseIds = _exerciseIds.ToList(), SetsPerExercise = _sets }
+            : new WorkoutPlan { Id = Guid.NewGuid(), Name = _name, ExerciseIds = _exerciseIds.ToList(), SetsPerExercise = _sets };
         await PlanRepo.SaveAsync(plan);
         Nav.NavigateTo("library");
     }

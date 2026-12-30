@@ -26,6 +26,7 @@ public sealed class WorkoutRepository(IRecordStore store, TimeProvider time) : I
             PlanName = plan?.Name,
             PlannedExerciseIds = plan?.ExerciseIds.ToList() ?? [],
             ExerciseIds = plan?.ExerciseIds.ToList() ?? [],
+            ExpectedSets = plan?.ExerciseIds.Distinct().ToDictionary(id => id, plan.SetsFor) ?? [],
         });
     });
 

@@ -20,6 +20,27 @@ public class WorkoutRepositoryTests
     }
 
     [Fact]
+    public async Task Start_CopiesExpectedSets_ThreeWhenUnset_AndLaterPlanEditsDoNotChangeThem()
+    {
+        var other = Guid.NewGuid();
+        var plan = new WorkoutPlan
+        {
+            Id = Guid.NewGuid(), Name = "P", ExerciseIds = [Bench, other],
+            SetsPerExercise = new Dictionary<Guid, int> { [Bench] = 4 },
+        };
+        var plans = new PlanRepository(_store, _time);
+        var w = await Repo.StartAsync(await plans.SaveAsync(plan));
+
+        await plans.SaveAsync(plan with { SetsPerExercise = new Dictionary<Guid, int> { [Bench] = 5 } });
+        await Repo.AddExerciseAsync(w.Id, Guid.NewGuid());
+
+        var active = (await Repo.GetActiveAsync())!;
+        Assert.Equal(2, active.ExpectedSets.Count);
+        Assert.Equal(4, active.ExpectedSets[Bench]);
+        Assert.Equal(3, active.ExpectedSets[other]);
+    }
+
+    [Fact]
     public async Task Finish_SetsEndedAt_AndClearsActive()
     {
         var w = await Repo.StartAsync();
